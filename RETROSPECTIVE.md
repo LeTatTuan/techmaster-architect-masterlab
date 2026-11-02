@@ -102,3 +102,25 @@ src/modules/caching/
 - **Khuyến nghị khắc phục (Best Practice)**:
   - Chỉ nên dùng **Fine-grained Personal Access Token** với thời hạn ngắn (ví dụ: 7 - 30 ngày) và giới hạn quyền duy nhất trên 1 repository được chỉ định.
   - Sử dụng tính năng Secrets tích hợp của nền tảng (nếu có) thay vì gửi token trực tiếp trong câu chat.
+
+---
+
+## 7. Tiêu Chuẩn Ngôn Ngữ: Technical Hybrid (Song Ngữ Kỹ Thuật Thực Chiến)
+
+### Luận Điểm Kiến Trúc:
+- **Ưu tiên tiếng Anh cho từ khóa kỹ thuật**: Các thuật ngữ như `RESP3 PUSH Frame`, `CLIENT TRACKING on`, `BCAST Mode`, `HTTP/2 Multiplexing Streams`, `Protobuf Wire Format`, `Saga Orchestration`, `Pivot Step`, `Transactional Outbox`, `Semantic Lock` phải giữ nguyên 100% bằng tiếng Anh để không gây sai lệch hiểu biết (misleading), đồng thời sát với tài liệu RFC/Whitepaper chính thống.
+- **Ưu tiên tiếng Việt cho phần diễn giải & bối cảnh**: Toàn bộ giải thích cơ chế, bối cảnh thực tế (real-world pain points), so sánh đánh đổi (trade-offs), câu hỏi phỏng vấn và hướng dẫn chạy lab được chuyển tải bằng tiếng Việt đời thực, sắc bén, trực quan và dễ tiếp cận đối với kỹ sư Việt Nam.
+- **Loại bỏ hoàn toàn AI Slop**: Không dùng ngôn từ dịch máy vô hồn, sáo rỗng hay khoa trương kiểu chatbot. Tất cả nội dung tập trung vào: *Cơ chế hoạt động là gì? Sự cố xảy ra ở đâu? Đánh đổi thế nào?*.
+
+---
+
+## 8. Đúc Kết Skill Specification Cho Các Dự Án Tiếp Theo
+
+Toàn bộ quy trình và tiêu chuẩn xây dựng repo đã được đúc kết thành playbook chuẩn hóa tại tệp:
+👉 `/.skills/masterlab-architecture/SKILL.md`
+
+Playbook này cho phép:
+1. Tái sử dụng ngay lập tức cho các chủ đề tiếp theo (Rate Limiting, Event-Driven CQRS, Distributed Locking, v.v.).
+2. Đồng bộ tiêu chuẩn chất lượng (Quality Gate) giữa các kỹ sư và AI agent khi tiếp tục mở rộng dự án.
+3. Đảm bảo tính nhất quán tuyệt đối về cấu trúc thư mục, chuẩn 7 phân khu, thiết kế Cockpit và quy trình đẩy mã nguồn lên GitHub.
+
