@@ -8,6 +8,7 @@ export type TopicId = 'caching' | 'grpc' | 'saga';
 export type SectionId = 
   | 'evolution'
   | 'primitives'
+  | 'sequence_contracts'
   | 'sandbox'
   | 'case_studies'
   | 'glossary'
@@ -231,6 +232,53 @@ export interface MentalModelCard {
   };
 }
 
+// 8. Sequence & Contracts Specification
+export interface SequenceLifeline {
+  id: string;
+  label: string;
+  sublabel: string;
+  role: string;
+  color: 'cyan' | 'blue' | 'emerald' | 'amber' | 'violet' | 'rose' | 'slate';
+  iconName: string;
+  techStack: string;
+}
+
+export interface SequenceMessageContract {
+  title: string;
+  protocol: 'RESP3' | 'gRPC Protobuf v3' | 'HTTP/2 Framed' | 'JSON-REST' | 'Kafka Event' | 'PostgreSQL Wire';
+  schemaCode: string;
+  schemaLang: 'protobuf' | 'redis' | 'json' | 'typescript' | 'sql';
+  wirePayload: string;
+  decodedJson: string;
+  headers?: Record<string, string>;
+  trailers?: Record<string, string>;
+  statusLine?: string;
+  architecturalNotes: string[];
+}
+
+export interface SequenceMessage {
+  id: string;
+  stepNumber: number;
+  from: string;
+  to: string;
+  label: string;
+  sublabel?: string;
+  type: 'sync_call' | 'sync_reply' | 'async_push' | 'stream_data' | 'error_trailer' | 'internal_compute';
+  latencyEstimate?: string;
+  contract: SequenceMessageContract;
+}
+
+export interface SequenceScenario {
+  id: string;
+  topicId: TopicId;
+  title: string;
+  badge: string;
+  description: string;
+  architecturalGoal: string;
+  lifelines: SequenceLifeline[];
+  messages: SequenceMessage[];
+}
+
 // Full Topic Bundle
 export interface FullTopicData {
   id: TopicId;
@@ -248,4 +296,6 @@ export interface FullTopicData {
   codeLab: CodeLabSample[];
   quizzes: QuizQuestion[];
   mentalModel: MentalModelCard;
+  sequenceScenarios?: SequenceScenario[];
 }
+

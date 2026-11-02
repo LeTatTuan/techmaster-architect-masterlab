@@ -15,6 +15,7 @@ import { CaseStudiesSection } from './components/sections/CaseStudiesSection';
 import { GlossarySection } from './components/sections/GlossarySection';
 import { RoadmapSection } from './components/sections/RoadmapSection';
 import { CodeLabQuizSection } from './components/sections/CodeLabQuizSection';
+import { SequenceContractsSection } from './components/sections/SequenceContractsSection';
 
 import { cachingModule } from './modules/caching';
 import { grpcModule } from './modules/grpc';
@@ -212,7 +213,7 @@ export default function App() {
               </span>
               <span className="text-slate-400 dark:text-slate-600">·</span>
               <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-                Chuẩn 7 Phân Khu Concurrency Hub
+                Chuẩn 8 Phân Khu Concurrency Hub
               </span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold font-display tracking-tight text-slate-900 dark:text-white">
@@ -250,6 +251,10 @@ export default function App() {
             }}
             onChangeSpeed={(s) => setSpeed(s)}
           />
+        )}
+
+        {activeSection === 'sequence_contracts' && (
+          <SequenceContractsSection topicId={currentTopic} />
         )}
 
         {activeSection === 'sandbox' && (
