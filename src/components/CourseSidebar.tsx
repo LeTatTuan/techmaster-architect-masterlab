@@ -9,6 +9,7 @@ import {
   DatabaseZap,
   Network,
   GitFork,
+  MailCheck,
   Compass,
   Cpu,
   Workflow,
@@ -66,6 +67,14 @@ export const COURSE_TOPICS: CourseTopicMeta[] = [
     accentText: 'text-emerald-600 dark:text-emerald-400',
     accentBg: 'bg-emerald-500/12 dark:bg-emerald-500/15',
   },
+  {
+    id: 'outbox',
+    code: '04',
+    label: 'Outbox & JetStream',
+    shortLabel: 'Outbox',
+    accentText: 'text-amber-600 dark:text-amber-400',
+    accentBg: 'bg-amber-500/12 dark:bg-amber-500/15',
+  },
 ];
 
 export const COURSE_SECTIONS: CourseSectionMeta[] = [
@@ -85,8 +94,10 @@ function renderTopicIcon(topicId: TopicId, className = 'w-4 h-4') {
     case 'grpc':
       return <Network className={className} />;
     case 'saga':
-    default:
       return <GitFork className={className} />;
+    case 'outbox':
+    default:
+      return <MailCheck className={className} />;
   }
 }
 
@@ -215,7 +226,7 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
         {!compact && (
           <div className="px-2 pb-1 flex items-center justify-between">
             <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">
-              Giáo Trình · 3 Chủ Đề
+              Giáo Trình · {COURSE_TOPICS.length} Chủ Đề
             </span>
             <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
               {totalVisited}/{totalSlots}

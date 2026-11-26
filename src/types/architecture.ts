@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export type TopicId = 'caching' | 'grpc' | 'saga';
+export type TopicId = 'caching' | 'grpc' | 'saga' | 'outbox';
 
 export type SectionId = 
   | 'evolution'
@@ -42,7 +42,7 @@ export interface NodeConnection {
   from: string;
   to: string;
   label: string;
-  protocol: 'RESP3' | 'HTTP/2 gRPC' | 'HTTPS/REST' | 'Kafka Event' | 'SQL';
+  protocol: 'RESP3' | 'HTTP/2 gRPC' | 'HTTPS/REST' | 'Kafka Event' | 'NATS JetStream' | 'SQL';
   bidirectional?: boolean;
 }
 
@@ -244,7 +244,7 @@ export interface SequenceLifeline {
 
 export interface SequenceMessageContract {
   title: string;
-  protocol: 'RESP3' | 'gRPC Protobuf v3' | 'HTTP/2 Framed' | 'JSON-REST' | 'Kafka Event' | 'PostgreSQL Wire';
+  protocol: 'RESP3' | 'gRPC Protobuf v3' | 'HTTP/2 Framed' | 'JSON-REST' | 'Kafka Event' | 'NATS JetStream' | 'PostgreSQL Wire';
   schemaCode: string;
   schemaLang: 'protobuf' | 'redis' | 'json' | 'typescript' | 'sql';
   wirePayload: string;

@@ -58,6 +58,13 @@ const TOPIC_NODE_BOXES: Record<TopicId, Record<string, BoxRect>> = {
     inventory_service: { x: 328, y: 276, w: 224, h: 120 },
     payment_service: { x: 612, y: 276, w: 224, h: 120 },
   },
+  outbox: {
+    business_api: { x: 44, y: 80, w: 200, h: 112 },
+    postgres_outbox: { x: 44, y: 268, w: 200, h: 120 },
+    polling_publisher: { x: 320, y: 268, w: 228, h: 120 },
+    nats_jetstream: { x: 320, y: 80, w: 228, h: 112 },
+    consumer_inbox: { x: 624, y: 172, w: 212, h: 128 },
+  },
 };
 
 const TOPIC_ZONES: Record<TopicId, TrustZone[]> = {
@@ -74,6 +81,11 @@ const TOPIC_ZONES: Record<TopicId, TrustZone[]> = {
   saga: [
     { id: 'zone_orch', label: 'ORCHESTRATION CONTROL PLANE', x: 304, y: 40, w: 272, h: 176 },
     { id: 'zone_mesh', label: 'PARTICIPATING MICROSERVICES · LOCAL ACID DB', x: 24, y: 236, w: 832, h: 180 },
+  ],
+  outbox: [
+    { id: 'zone_producer', label: 'PRODUCER TIER · ATOMIC TX', x: 24, y: 40, w: 240, h: 372 },
+    { id: 'zone_relay', label: 'RELAY & BROKER · JETSTREAM', x: 296, y: 40, w: 276, h: 372 },
+    { id: 'zone_consumer', label: 'CONSUMER · IDEMPOTENT INBOX', x: 604, y: 40, w: 252, h: 372 },
   ],
 };
 

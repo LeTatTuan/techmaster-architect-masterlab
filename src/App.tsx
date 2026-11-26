@@ -21,18 +21,21 @@ import { SequenceContractsSection } from './components/sections/SequenceContract
 import { cachingModule } from './modules/caching';
 import { grpcModule } from './modules/grpc';
 import { sagaModule } from './modules/saga';
+import { outboxModule } from './modules/outbox';
 import { getFeynmanGuideByTopic } from './data/feynmanSlideData';
 
 import {
   DatabaseZap,
   Network,
   GitFork,
+  MailCheck,
 } from 'lucide-react';
 
 const DEFAULT_VISITED: Record<TopicId, SectionId[]> = {
   caching: ['evolution'],
   grpc: [],
   saga: [],
+  outbox: [],
 };
 
 function loadVisitedSections(): Record<TopicId, SectionId[]> {
@@ -44,6 +47,7 @@ function loadVisitedSections(): Record<TopicId, SectionId[]> {
       caching: Array.isArray(parsed?.caching) ? parsed.caching : ['evolution'],
       grpc: Array.isArray(parsed?.grpc) ? parsed.grpc : [],
       saga: Array.isArray(parsed?.saga) ? parsed.saga : [],
+      outbox: Array.isArray(parsed?.outbox) ? parsed.outbox : [],
     };
   } catch {
     return DEFAULT_VISITED;
@@ -137,10 +141,15 @@ export default function App() {
           icon: <Network className="w-5 h-5 text-violet-500 dark:text-violet-400" />,
         };
       case 'saga':
-      default:
         return {
           ...sagaModule,
           icon: <GitFork className="w-5 h-5 text-emerald-500 dark:text-emerald-400" />,
+        };
+      case 'outbox':
+      default:
+        return {
+          ...outboxModule,
+          icon: <MailCheck className="w-5 h-5 text-amber-500 dark:text-amber-400" />,
         };
     }
   };

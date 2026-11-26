@@ -899,6 +899,298 @@ export const feynmanGuides: Record<TopicId, FeynmanGuide> = {
       },
     },
   },
+
+  outbox: {
+    topicId: 'outbox',
+    oneSentenceEssence:
+      'Transactional Outbox ghi trạng thái nghiệp vụ và bản ghi sự kiện trong cùng 1 transaction PostgreSQL để diệt tận gốc Dual-Write; Polling Publisher (`SKIP LOCKED` + Lease) chuyển thư sang NATS JetStream ở ngoài DB transaction, và Consumer ghi Inbox (`processed_events`) cùng nghiệp vụ trước khi `AckExplicit`.',
+    everydayAnalogy: {
+      title: 'Sổ kế toán gắn liền Hộp thư đi, Bưu tá có biên lai & Sổ chấm nhận chống trùng',
+      story:
+        'Hãy tưởng tượng một cửa hàng thương mại điện tử: nếu thu ngân vừa ghi đơn hàng vào sổ kế toán (PostgreSQL) rồi tự chạy ra bưu điện gửi phiếu giao kho (NATS), lỡ giữa đường kẹt xe hay ngất xỉu thì sổ đã ghi đơn nhưng kho không bao giờ nhận được phiếu (Dual-Write!). Giải pháp là đặt ngay một chiếc "Hộp thư đi" (Outbox Table) trên cùng mặt bàn: thu ngân ghi đơn và bỏ phiếu vào hộp trong đúng 1 thao tác nguyên tử. Sau đó, đội bưu tá (Polling Publisher) chia nhau bốc từng phong bì có ký nhận hạn giữ (Lease + SKIP LOCKED) mang ra bưu cục (NATS JetStream) lấy biên lai (`PubAck`). Ở đầu nhận, thủ kho luôn ghi mã thư vào "Sổ chấm nhận" (Consumer Inbox) trước khi xuất hàng để dù bưu điện có giao nhầm 2 bản cũng không bao giờ xuất kho 2 lần.',
+      mappings: [
+        {
+          everydayConcept: 'Ghi sổ kế toán + bỏ phiếu vào Hộp thư đi cùng 1 lúc',
+          everydayShort: 'Sổ + Hộp thư đi',
+          systemEquivalent: 'Atomic PostgreSQL Biz + Outbox Tx',
+          systemShort: 'Atomic Biz + Outbox',
+          whyItMatches: 'Cùng thành công hoặc cùng hủy trong 1 ACID transaction, triệt tiêu lỗi mất sự kiện (Dual-Write).',
+        },
+        {
+          everydayConcept: 'Đội bưu tá chia nhau bốc thư có hạn giữ (Lease)',
+          everydayShort: 'Bưu tá gom thư',
+          systemEquivalent: 'Polling Publisher (SKIP LOCKED + Fencing)',
+          systemShort: 'Publisher (SKIP LOCKED)',
+          whyItMatches: 'Chạy ngoài DB transaction để không làm tắc DB, có `claim_generation` chặn nhân viên cũ ghi đè.',
+        },
+        {
+          everydayConcept: 'Bưu cục lưu chuyển có mã thư & biên lai gửi',
+          everydayShort: 'Bưu cục + Biên lai',
+          systemEquivalent: 'NATS JetStream (`Nats-Msg-Id` + `PubAck`)',
+          systemShort: 'JetStream + PubAck',
+          whyItMatches: 'Lưu bền sự kiện phân tán, khử trùng nóng trong dedup window và gửi lại khi Consumer chưa ACK.',
+        },
+        {
+          everydayConcept: 'Sổ chấm nhận mã thư của thủ kho chống xuất kép',
+          everydayShort: 'Sổ chấm chống trùng',
+          systemEquivalent: 'Consumer Inbox (`processed_events` + `AckExplicit`)',
+          systemShort: 'Consumer Inbox + ACK',
+          whyItMatches: 'Commit nguyên tử cùng dữ liệu đích rồi mới gửi ACK, đảm bảo xử lý trùng không gây tác dụng phụ.',
+        },
+      ],
+    },
+    misconceptions: [
+      {
+        myth: '"Outbox đã chuyển sang `PUBLISHED` nghĩa là hệ thống phía sau đã xử lý xong nghiệp vụ rồi."',
+        mythShort: 'Outbox PUBLISHED = Nghiệp vụ đã hoàn tất',
+        productionReality:
+          'Sai hoàn toàn! `PUBLISHED` chỉ xác nhận NATS JetStream đã trả `PubAck`. Consumer có thể chưa nhận, đang lag, đang retry hoặc bị lỗi. Phải tách bạch 3 trạng thái: `PUBLISHED` ≠ `Consumer ACK` ≠ `Business Completion`.',
+        realityShort: 'PUBLISHED chỉ là JetStream đã nhận PubAck ≠ Consumer đã xử lý xong',
+        riskTag: 'STATE CONFUSION',
+      },
+      {
+        myth: '"Đã gửi kèm header `Nats-Msg-Id` thì NATS đảm bảo exactly-once, không cần làm bảng Consumer Inbox nữa."',
+        mythShort: 'Có Nats-Msg-Id rồi thì bỏ qua Consumer Inbox',
+        productionReality:
+          'NATS dedup chỉ hoạt động trong cửa sổ thời gian ngắn trên broker và KHÔNG bảo vệ khi Consumer commit xong DB rồi crash trước `ACK` (JetStream sẽ redeliver) hoặc khi Replay sự kiện từ Archive.',
+        realityShort: 'NATS dedup chỉ là lớp phụ → Bắt buộc có Consumer Inbox commit chung DB Tx',
+        riskTag: 'DOUBLE SIDE-EFFECT',
+      },
+      {
+        myth: '"Gặp Poison Event chỉ cần gọi `msg.term()` là JetStream tự đẩy sang Dead-Letter Queue (DLQ)."',
+        mythShort: 'Gọi Term() là JetStream tự đưa vào DLQ',
+        productionReality:
+          '`Term()` chỉ báo JetStream ngừng gửi lại message đó — KHÔNG có DLQ tự động! Ứng dụng bắt buộc phải ghi bền vào bảng/stream Quarantine (idempotent) TRƯỚC khi gọi `msg.term()`, nếu không sẽ mất trắng dữ liệu.',
+        realityShort: 'Term() KHÔNG tự tạo DLQ → Phải ghi Durable Quarantine trước khi Term()',
+        riskTag: 'SILENT DATA LOSS',
+      },
+    ],
+    firstPrinciples: [
+      {
+        number: '01',
+        title: 'Nguyên tử cục bộ, tách mạng ra ngoài DB Transaction',
+        explanation:
+          'Business + Outbox commit chung 1 PostgreSQL Tx; Polling Publisher claim ngắn (`SKIP LOCKED`) rồi COMMIT trước khi gọi NATS.',
+      },
+      {
+        number: '02',
+        title: 'At-Least-Once + Idempotent Consumer đa lớp',
+        explanation:
+          'Chấp nhận duplicate xảy ra khi crash sau PubAck hoặc trước ACK; chặn trùng bằng `Nats-Msg-Id` + Atomic Inbox (`processed_events`) + Replay-aligned Retention.',
+      },
+      {
+        number: '03',
+        title: 'Ordering, Fencing & Quarantine là thiết kế tầng ứng dụng',
+        explanation:
+          'JetStream không tự giữ thứ tự aggregate hay tự tạo DLQ: cần Head-of-line claim, Consumer sequence check, Fencing Token và Durable Quarantine trước `Term()`.',
+      },
+    ],
+    teachBack: {
+      prompt:
+        'Giải thích trong 3–4 câu: Vì sao không gọi NATS ngay trong DB transaction? Sự khác nhau giữa `Outbox PUBLISHED` và `Consumer ACK` là gì? Và vì sao có `Nats-Msg-Id` vẫn phải giữ bảng Consumer Inbox khớp Replay Horizon?',
+      sampleHint:
+        'Mạch 3 ý: (1) Giữ DB Tx khi gọi mạng làm cạn pool → dùng Polling Publisher ngoài Tx, (2) PUBLISHED mới là PubAck của Broker ≠ Consumer xong việc, (3) Crash trước ACK & Replay ngoài dedup window cần Inbox giữ đủ Replay Horizon.',
+      rubricCheckpoints: [
+        'Giải thích được lý do tách publish khỏi DB transaction (tránh cạn PostgreSQL connection pool & row lock khi Broker chậm).',
+        'Phân biệt chính xác `Outbox PUBLISHED` (broker đã trả `PubAck`) với `Consumer ACK` và `Business Completion`.',
+        'Nêu đúng vai trò bổ trợ của `Nats-Msg-Id` và lý do bắt buộc có Consumer Inbox commit chung DB Tx với retention khớp Replay Horizon.',
+      ],
+    },
+    speakerCues: [
+      'Click 4 khối trên sơ đồ 2 tầng ELI5: nhấn mạnh "Hộp thư đi đặt chung bàn với Sổ kế toán" chính là linh hồn triệt tiêu Dual-Write.',
+      'Ở Slide 2, bấm qua 3 thế hệ để chỉ rõ: Naive Dual-Write mất đơn, Publish trong Tx làm chết DB Pool, còn bỏ Inbox gây trừ tiền kép.',
+      'Slide 3: hỏi người nghe "Gọi `msg.term()` trên NATS JetStream thì message đi đâu?" trước khi lật thẻ #3!',
+      'Slide 4: chạy luồng chuẩn 4 bước rồi bấm lần lượt 3 nút Tiêm lỗi (`Crash sau PubAck`, `Crash trước ACK`, `Poison Event`) để minh họa sống trên sơ đồ 5 node.',
+      'Slide 5: chỉ vào khung `OPT` (reclaim sau crash) và bấm mở Wire Frame để xem câu SQL `FOR UPDATE SKIP LOCKED` + `Nats-Msg-Id` thật.',
+      'Slide 6: bấm nút Counterexample "Telemetry / Monolith 1 DB" để nhấn mạnh tư duy Senior: KHÔNG dùng Outbox ở nơi không cần thiết!',
+      'Slide 7: nhấn mạnh số liệu thực tế trên 3 domain (Order, Subscription, Inventory) — đặc biệt `DROP Partition < 50ms` thay cho `DELETE` gây lag Vacuum.',
+      'Slide 8: dành 2 phút cho người học tự giải thích lại 3 ý cốt lõi rồi bấm nhảy thẳng sang 3 bài Lab PostgreSQL + TypeScript.',
+    ],
+    visualDeck: {
+      eraFlows: [
+        {
+          id: 'era_dual_write',
+          era: 'Thế hệ 1',
+          title: 'Naive Dual-Write (DB rồi gọi NATS)',
+          metricBadge: '0.4% Ghost Orders',
+          bottleneckNodeIndex: 1,
+          flowNodes: ['PostgreSQL COMMIT', 'Crash Trước Publish', 'Downstream Mất Event'],
+          bottleneckReason: 'Crash giữa 2 hệ thống độc lập làm DB đã lưu đơn nhưng Broker không bao giờ nhận được sự kiện.',
+        },
+        {
+          id: 'era_tx_io',
+          era: 'Thế hệ 2',
+          title: 'Gọi NATS Bên Trong DB Transaction',
+          metricBadge: 'DB Pool 98% Full',
+          bottleneckNodeIndex: 1,
+          flowNodes: ['API Open Tx', 'Wait NATS I/O (Lock Held)', 'PostgreSQL Pool Exhausted'],
+          bottleneckReason: 'Broker lag vài trăm ms làm giữ connection & row lock dây chuyền, kéo sập cả API chính.',
+        },
+        {
+          id: 'era_no_inbox',
+          era: 'Thế hệ 3',
+          title: 'Outbox Có Publish Nhưng Bỏ Inbox',
+          metricBadge: 'Double Charge',
+          bottleneckNodeIndex: 2,
+          flowNodes: ['Outbox → JetStream', 'Crash Trước ACK / Replay', 'Consumer Xử Lý Kép'],
+          bottleneckReason: 'Redelivery hoặc Replay quá dedup window không bị chặn ở DB đích → trừ tiền/xuất kho 2 lần.',
+        },
+      ],
+      faultPresets: [
+        {
+          id: 'fault_pub_crash',
+          label: 'Crash sau PubAck',
+          shortTag: 'Dup Publish',
+          impactSummary: 'Publisher chết sau PubAck trước khi ghi PUBLISHED → Hết Lease reclaim & chặn trùng qua Nats-Msg-Id + Inbox.',
+          affectedNodes: {
+            business_api: 'success',
+            postgres_outbox: 'invalidated',
+            polling_publisher: 'failed',
+            nats_jetstream: 'active',
+            consumer_inbox: 'idle',
+          },
+          faultPackets: [
+            {
+              id: 'fp_ob_1',
+              from: 'polling_publisher',
+              to: 'nats_jetstream',
+              label: 'RE-PUB Nats-Msg-Id (Dup)',
+              payload: 'Lease expired reclaim',
+              type: 'invalidation',
+              color: '#f59e0b',
+            },
+          ],
+        },
+        {
+          id: 'fault_ack_crash',
+          label: 'Crash trước ACK',
+          shortTag: 'Inbox Dedup',
+          impactSummary: 'Consumer COMMIT xong nhưng chết trước `msg.ack()` → JetStream redeliver, `processed_events` chặn sạch side-effect kép!',
+          affectedNodes: {
+            business_api: 'idle',
+            postgres_outbox: 'success',
+            polling_publisher: 'success',
+            nats_jetstream: 'processing',
+            consumer_inbox: 'invalidated',
+          },
+          faultPackets: [
+            {
+              id: 'fp_ob_2',
+              from: 'nats_jetstream',
+              to: 'consumer_inbox',
+              label: 'REDELIVER #2 → INBOX BLOCKED',
+              payload: 'ON CONFLICT DO NOTHING',
+              type: 'response',
+              color: '#10b981',
+            },
+          ],
+        },
+        {
+          id: 'fault_poison',
+          label: 'Poison Event',
+          shortTag: 'Quarantine',
+          impactSummary: 'Lỗi `INVALID_SCHEMA` vĩnh viễn → Ghi Durable `event_quarantine` (idempotent) TRƯỚC khi gọi `msg.term()`!',
+          affectedNodes: {
+            business_api: 'idle',
+            postgres_outbox: 'success',
+            polling_publisher: 'idle',
+            nats_jetstream: 'active',
+            consumer_inbox: 'failed',
+          },
+          faultPackets: [
+            {
+              id: 'fp_ob_3',
+              from: 'consumer_inbox',
+              to: 'nats_jetstream',
+              label: 'SAVE QUARANTINE → +TERM',
+              payload: 'Unblock aggregate safely',
+              type: 'error',
+              color: '#f43f5e',
+            },
+          ],
+        },
+      ],
+      tradeoffDimensions: [
+        'Không mất sự kiện',
+        'Đơn giản hạ tầng',
+        'Kiểm soát Ordering',
+        'Độ trễ cực thấp',
+        'Dễ vận hành / Audit',
+      ],
+      tradeoffSolutions: [
+        {
+          id: 'polling_outbox',
+          name: 'Polling Outbox + JetStream',
+          isPrimary: true,
+          scores: [98, 86, 95, 76, 92],
+          oneLineVerdict: 'Baseline tốt nhất (Decision 01–02): an toàn, dễ vận hành, làm chủ ordering & metadata.',
+        },
+        {
+          id: 'cdc_debezium',
+          name: 'CDC / Debezium (WAL)',
+          scores: [98, 42, 72, 96, 55],
+          oneLineVerdict: 'Độ trễ cực thấp nhưng hạ tầng phức tạp & có rủi ro WAL replication slot bloat.',
+        },
+        {
+          id: 'direct_publish',
+          name: 'Direct Publish (No Outbox)',
+          scores: [30, 98, 35, 99, 85],
+          oneLineVerdict: 'Counterexample: chỉ dùng cho log/telemetry chấp nhận mất, cấm dùng cho nghiệp vụ lõi.',
+        },
+      ],
+      contextScenarios: [
+        {
+          id: 'ctx_order_pay',
+          label: 'Order / Payment / Inventory (Multi-DB)',
+          recommendedSolutionId: 'polling_outbox',
+          reason: 'Triệt tiêu Dual-Write, giữ hạ tầng gọn (PG + NATS), dễ kiểm soát Fencing, Ordering & Quarantine.',
+        },
+        {
+          id: 'ctx_ultra_low_lat',
+          label: '100k+ events/s cần < 20ms & có team CDC',
+          recommendedSolutionId: 'cdc_debezium',
+          reason: 'Đọc thẳng PostgreSQL WAL tránh tải polling query lặp lại ở lưu lượng siêu lớn.',
+        },
+        {
+          id: 'ctx_counterexample',
+          label: 'Counterexample: Clickstream / Log Analytics',
+          recommendedSolutionId: 'direct_publish',
+          reason: 'Chấp nhận mất 0.1% sự kiện thì KHÔNG nên gánh chi phí bảng Outbox + Partition Cleanup.',
+        },
+      ],
+      impactMetrics: [
+        {
+          label: 'Tỷ lệ mất sự kiện đồng bộ (Ghost Orders)',
+          beforeLabel: '0.42% / ngày',
+          afterLabel: '0.00%',
+          beforePct: 88,
+          afterPct: 3,
+          deltaTag: '-100%',
+        },
+        {
+          label: 'Chiếm dụng DB Connection Pool khi Broker lag',
+          beforeLabel: '98% (Timeout)',
+          afterLabel: '16% (Ổn định)',
+          beforePct: 98,
+          afterPct: 16,
+          deltaTag: '-84%',
+        },
+        {
+          label: 'Thời gian dọn 100M dòng Outbox cũ',
+          beforeLabel: '4 giờ (DELETE)',
+          afterLabel: '< 50 ms (DROP)',
+          beforePct: 95,
+          afterPct: 4,
+          deltaTag: '-99.9%',
+        },
+      ],
+      caseFlow3Steps: {
+        problemShort: 'Dual-Write mất 0.42% đơn & DELETE Outbox gây lag autovacuum 4 giờ',
+        solutionShort: 'Atomic Outbox + SKIP LOCKED + JetStream + Inbox + Time Partitioning',
+        outcomeShort: '0 mất đơn, 0 trừ tiền kép, DB pool 16%, dọn partition < 50 ms',
+      },
+    },
+  },
 };
 
 export function getFeynmanGuideByTopic(topicId: TopicId): FeynmanGuide {

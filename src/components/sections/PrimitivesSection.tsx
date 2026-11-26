@@ -114,6 +114,23 @@ export const PrimitivesSection: React.FC<PrimitivesSectionProps> = ({
     'Saga Orchestrator sẵn sàng. Chọn kịch bản lỗi (nếu muốn) rồi kích hoạt đơn hàng.',
   ]);
 
+  // 4. Outbox & JetStream Sandbox
+  const [outboxFaults, setOutboxFaults] = useState({
+    crashAfterPubAck: false,
+    crashBeforeAck: false,
+    poisonEvent: false,
+  });
+  const [outboxMetrics, setOutboxMetrics] = useState({
+    pending: 0,
+    published: 0,
+    dedupBlocked: 0,
+    quarantined: 0,
+  });
+  const [outboxSeq, setOutboxSeq] = useState(0);
+  const [outboxLogs, setOutboxLogs] = useState<string[]>([
+    'Transactional Outbox + NATS JetStream sẵn sàng. Chạy lần lượt 3 bước hoặc bật tiêm lỗi để kiểm chứng.',
+  ]);
+
   // Transient live packets animated on the shared topology canvas
   const [sandboxPackets, setSandboxPackets] = useState<PacketItem[]>([]);
   const [sandboxNodeStatuses, setSandboxNodeStatuses] = useState<
@@ -586,6 +603,267 @@ export const PrimitivesSection: React.FC<PrimitivesSectionProps> = ({
     setSagaLogs(['Đã đặt lại Saga Orchestrator về trạng thái INIT.']);
   };
 
+  // --- Outbox & JetStream Sandbox Handlers ---
+  const handleOutboxAtomicWrite = () => {
+    const nextSeq = outboxSeq + 1;
+    const evtId = `evt-${1000 + nextSeq}`;
+    setOutboxSeq(nextSeq);
+    setOutboxMetrics((prev) => ({ ...prev, pending: prev.pending + 1 }));
+    setSandboxPackets([
+      {
+        id: `sb-ob-write-${Date.now()}`,
+        from: 'business_api',
+        to: 'postgres_outbox',
+        label: `TX: orders + outbox (${evtId})`,
+        payload: 'COMMIT',
+        type: 'commit',
+        color: '#10b981',
+      },
+    ]);
+    setSandboxNodeStatuses({
+      business_api: 'success',
+      postgres_outbox: 'processing',
+      polling_publisher: 'idle',
+      nats_jetstream: 'idle',
+      consumer_inbox: 'idle',
+    });
+    setOutboxLogs((prev) => [
+      `[ATOMIC TX] BEGIN → INSERT orders + INSERT outbox_events(${evtId}, NEW) → COMMIT thành công (1 Tx duy nhất).`,
+      ...prev.slice(0, 7),
+    ]);
+  };
+
+  const handleOutboxPollPublish = () => {
+    if (outboxMetrics.pending <= 0) {
+      setSandboxPackets([]);
+      setSandboxNodeStatuses({
+        postgres_outbox: 'idle',
+        polling_publisher: 'idle',
+      });
+      setOutboxLogs((prev) => [
+        '[POLL EMPTY] Bảng outbox_events chưa có dòng NEW. Bấm "1. Atomic Biz + Outbox" trước.',
+        ...prev.slice(0, 7),
+      ]);
+      return;
+    }
+
+    const evtId = `evt-${1000 + outboxSeq}`;
+
+    if (outboxFaults.crashAfterPubAck) {
+      setOutboxMetrics((prev) => ({
+        ...prev,
+        pending: Math.max(0, prev.pending - 1),
+        published: prev.published + 1,
+        dedupBlocked: prev.dedupBlocked + 1,
+      }));
+      setSandboxPackets([
+        {
+          id: `sb-ob-c1-${Date.now()}`,
+          from: 'postgres_outbox',
+          to: 'polling_publisher',
+          label: 'RECLAIM SKIP LOCKED (gen+1)',
+          payload: evtId,
+          type: 'request',
+          color: '#f59e0b',
+        },
+        {
+          id: `sb-ob-c2-${Date.now()}`,
+          from: 'polling_publisher',
+          to: 'nats_jetstream',
+          label: `REPUBLISH Nats-Msg-Id: ${evtId}`,
+          payload: 'DEDUP',
+          type: 'compensate',
+          color: '#f59e0b',
+        },
+        {
+          id: `sb-ob-c3-${Date.now()}`,
+          from: 'nats_jetstream',
+          to: 'polling_publisher',
+          label: 'PubAck {duplicate: true}',
+          payload: 'DEDUP_OK',
+          type: 'commit',
+          color: '#10b981',
+        },
+      ]);
+      setSandboxNodeStatuses({
+        business_api: 'idle',
+        postgres_outbox: 'success',
+        polling_publisher: 'invalidated',
+        nats_jetstream: 'success',
+        consumer_inbox: 'idle',
+      });
+      setOutboxLogs((prev) => [
+        `[CRASH SAU PUBACK → RECOVERED] Relay A crash trước khi ghi PUBLISHED → Lease hết hạn, Relay B reclaim với Fencing Token & gửi lại Nats-Msg-Id=${evtId} → JetStream chặn trùng (duplicate: true).`,
+        ...prev.slice(0, 7),
+      ]);
+      return;
+    }
+
+    setOutboxMetrics((prev) => ({
+      ...prev,
+      pending: Math.max(0, prev.pending - 1),
+      published: prev.published + 1,
+    }));
+    setSandboxPackets([
+      {
+        id: `sb-ob-p1-${Date.now()}`,
+        from: 'postgres_outbox',
+        to: 'polling_publisher',
+        label: 'FOR UPDATE SKIP LOCKED',
+        payload: evtId,
+        type: 'request',
+        color: '#06b6d4',
+      },
+      {
+        id: `sb-ob-p2-${Date.now()}`,
+        from: 'polling_publisher',
+        to: 'nats_jetstream',
+        label: `PUBLISH Nats-Msg-Id: ${evtId}`,
+        payload: 'OUTSIDE_TX',
+        type: 'response',
+        color: '#f59e0b',
+      },
+      {
+        id: `sb-ob-p3-${Date.now()}`,
+        from: 'nats_jetstream',
+        to: 'polling_publisher',
+        label: 'PubAck OK → UPDATE PUBLISHED',
+        payload: 'ACK',
+        type: 'commit',
+        color: '#10b981',
+      },
+    ]);
+    setSandboxNodeStatuses({
+      business_api: 'idle',
+      postgres_outbox: 'success',
+      polling_publisher: 'success',
+      nats_jetstream: 'success',
+      consumer_inbox: 'idle',
+    });
+    setOutboxLogs((prev) => [
+      `[PUBACK OK] Claim bằng FOR UPDATE SKIP LOCKED → Publish ${evtId} ngoài DB Tx → nhận PubAck từ JetStream → UPDATE PUBLISHED.`,
+      ...prev.slice(0, 7),
+    ]);
+  };
+
+  const handleOutboxConsumerInbox = () => {
+    if (outboxMetrics.published <= 0) {
+      setSandboxPackets([]);
+      setSandboxNodeStatuses({ consumer_inbox: 'idle' });
+      setOutboxLogs((prev) => [
+        '[CONSUMER IDLE] JetStream chưa có sự kiện đã PubAck. Chạy Bước 1 → Bước 2 trước.',
+        ...prev.slice(0, 7),
+      ]);
+      return;
+    }
+
+    const evtId = `evt-${1000 + Math.max(1, outboxSeq)}`;
+
+    if (outboxFaults.poisonEvent) {
+      setOutboxMetrics((prev) => ({ ...prev, quarantined: prev.quarantined + 1 }));
+      setSandboxPackets([
+        {
+          id: `sb-ob-q1-${Date.now()}`,
+          from: 'nats_jetstream',
+          to: 'consumer_inbox',
+          label: `DELIVER Poison (${evtId})`,
+          payload: 'BAD_SCHEMA',
+          type: 'error',
+          color: '#f43f5e',
+        },
+        {
+          id: `sb-ob-q2-${Date.now()}`,
+          from: 'consumer_inbox',
+          to: 'nats_jetstream',
+          label: 'COMMIT event_quarantine → +TERM',
+          payload: 'TERM',
+          type: 'error',
+          color: '#f43f5e',
+        },
+      ]);
+      setSandboxNodeStatuses({
+        nats_jetstream: 'processing',
+        consumer_inbox: 'failed',
+      });
+      setOutboxLogs((prev) => [
+        `[POISON EVENT → QUARANTINED] Lỗi schema vĩnh viễn (${evtId}) → lưu bền vững vào event_quarantine TRƯỚC khi gửi +TERM để không tắc stream và không mất audit.`,
+        ...prev.slice(0, 7),
+      ]);
+      return;
+    }
+
+    if (outboxFaults.crashBeforeAck) {
+      setOutboxMetrics((prev) => ({ ...prev, dedupBlocked: prev.dedupBlocked + 1 }));
+      setSandboxPackets([
+        {
+          id: `sb-ob-d1-${Date.now()}`,
+          from: 'nats_jetstream',
+          to: 'consumer_inbox',
+          label: `REDELIVER ${evtId} (AckWait)`,
+          payload: 'RETRY_2',
+          type: 'compensate',
+          color: '#f59e0b',
+        },
+        {
+          id: `sb-ob-d2-${Date.now()}`,
+          from: 'consumer_inbox',
+          to: 'nats_jetstream',
+          label: 'ON CONFLICT DO NOTHING → +ACK',
+          payload: 'DEDUP_SAFE',
+          type: 'commit',
+          color: '#10b981',
+        },
+      ]);
+      setSandboxNodeStatuses({
+        nats_jetstream: 'success',
+        consumer_inbox: 'invalidated',
+      });
+      setOutboxLogs((prev) => [
+        `[CRASH TRƯỚC ACK → INBOX DEDUP] Consumer commit DB xong nhưng crash trước ACK → JetStream giao lại ${evtId} → processed_events chặn trùng, bỏ qua side-effect → gửi +ACK.`,
+        ...prev.slice(0, 7),
+      ]);
+      return;
+    }
+
+    setSandboxPackets([
+      {
+        id: `sb-ob-ok1-${Date.now()}`,
+        from: 'nats_jetstream',
+        to: 'consumer_inbox',
+        label: `PULL FETCH ${evtId} (AckExplicit)`,
+        payload: 'DELIVER',
+        type: 'request',
+        color: '#06b6d4',
+      },
+      {
+        id: `sb-ob-ok2-${Date.now()}`,
+        from: 'consumer_inbox',
+        to: 'nats_jetstream',
+        label: 'COMMIT Inbox+Biz → +ACK',
+        payload: 'ACK_OK',
+        type: 'commit',
+        color: '#10b981',
+      },
+    ]);
+    setSandboxNodeStatuses({
+      nats_jetstream: 'success',
+      consumer_inbox: 'success',
+    });
+    setOutboxLogs((prev) => [
+      `[INBOX + ACK OK] INSERT processed_events(${evtId}) + Business Tx thành công → gửi AckExplicit về JetStream.`,
+      ...prev.slice(0, 7),
+    ]);
+  };
+
+  const handleResetOutbox = () => {
+    setOutboxFaults({ crashAfterPubAck: false, crashBeforeAck: false, poisonEvent: false });
+    setOutboxMetrics({ pending: 0, published: 0, dedupBlocked: 0, quarantined: 0 });
+    setOutboxSeq(0);
+    setSandboxPackets([]);
+    setSandboxNodeStatuses({});
+    setOutboxLogs(['Đã đặt lại Sandbox Transactional Outbox + NATS JetStream về trạng thái sạch.']);
+  };
+
   // Compute live topology nodes for Live Sandbox mode
   const sandboxNodes = useMemo<NodeItem[]>(() => {
     return baseNodes.map((n) => {
@@ -662,6 +940,49 @@ export const PrimitivesSection: React.FC<PrimitivesSectionProps> = ({
         }
       }
 
+      if (topicId === 'outbox') {
+        if (n.id === 'postgres_outbox') {
+          return {
+            ...n,
+            status,
+            memoryData: {
+              pending_rows: String(outboxMetrics.pending),
+              claim_mode: 'SKIP LOCKED',
+            },
+          };
+        }
+        if (n.id === 'polling_publisher') {
+          return {
+            ...n,
+            status,
+            memoryData: {
+              crash_fault: outboxFaults.crashAfterPubAck ? 'ON' : 'OFF',
+              published_ok: String(outboxMetrics.published),
+            },
+          };
+        }
+        if (n.id === 'nats_jetstream') {
+          return {
+            ...n,
+            status,
+            memoryData: {
+              stream_events: String(outboxMetrics.published),
+              dedup_blocked: String(outboxMetrics.dedupBlocked),
+            },
+          };
+        }
+        if (n.id === 'consumer_inbox') {
+          return {
+            ...n,
+            status,
+            memoryData: {
+              inbox_dedup: String(outboxMetrics.dedupBlocked),
+              quarantined: String(outboxMetrics.quarantined),
+            },
+          };
+        }
+      }
+
       return { ...n, status };
     });
   }, [
@@ -677,6 +998,8 @@ export const PrimitivesSection: React.FC<PrimitivesSectionProps> = ({
     grpcMetrics,
     sagaState,
     sagaFault,
+    outboxMetrics,
+    outboxFaults,
   ]);
 
   const displayedNodes = workspaceMode === 'guided' ? nodes : sandboxNodes;
@@ -758,6 +1081,8 @@ export const PrimitivesSection: React.FC<PrimitivesSectionProps> = ({
                   ? handleResetCaching
                   : topicId === 'grpc'
                   ? handleResetGrpc
+                  : topicId === 'outbox'
+                  ? handleResetOutbox
                   : handleResetSaga
               }
               className="px-2.5 py-1 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center gap-1.5 whitespace-nowrap shrink-0"
@@ -826,6 +1151,8 @@ export const PrimitivesSection: React.FC<PrimitivesSectionProps> = ({
                       ? 'Live Caching & Invalidation Sandbox'
                       : topicId === 'grpc'
                       ? 'Live REST vs gRPC Multiplexing Lab'
+                      : topicId === 'outbox'
+                      ? 'Live Outbox Relay & JetStream Sandbox'
                       : 'Live Saga Orchestrator & Fault Injection'}
                   </h4>
                 </div>
@@ -1111,6 +1438,170 @@ export const PrimitivesSection: React.FC<PrimitivesSectionProps> = ({
                               log.includes('ROLLBACK') || log.includes('ABORT')
                                 ? 'text-amber-300'
                                 : log.includes('COMMITTED')
+                                ? 'text-emerald-400'
+                                : 'text-slate-300'
+                            }
+                          >
+                            {log}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* OUTBOX & JETSTREAM SANDBOX CONTROLS */}
+                {topicId === 'outbox' && (
+                  <div className="flex flex-col gap-3.5">
+                    {/* 3 Lifecycle Action Buttons */}
+                    <div className="flex flex-col gap-2">
+                      <span className="text-[10.5px] font-mono uppercase tracking-wider text-slate-500">
+                        Vòng đời sự kiện (chạy tuần tự 1 → 2 → 3)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleOutboxAtomicWrite}
+                        className="w-full px-3.5 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold flex items-center justify-between gap-2 transition-colors"
+                      >
+                        <span className="flex items-center gap-2">
+                          <Play className="w-3.5 h-3.5" />
+                          <span>1. Atomic Biz + Outbox</span>
+                        </span>
+                        <span className="font-mono text-[10px] opacity-85">1 DB Tx</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleOutboxPollPublish}
+                        className="w-full px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold flex items-center justify-between gap-2 transition-colors"
+                      >
+                        <span className="flex items-center gap-2">
+                          <Zap className="w-3.5 h-3.5" />
+                          <span>2. Poll &amp; Publish (SKIP LOCKED)</span>
+                        </span>
+                        <span className="font-mono text-[10px] opacity-85">PubAck</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleOutboxConsumerInbox}
+                        className="w-full px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-between gap-2 transition-colors"
+                      >
+                        <span className="flex items-center gap-2">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>3. Consumer Inbox &amp; ACK</span>
+                        </span>
+                        <span className="font-mono text-[10px] opacity-85">AckExplicit</span>
+                      </button>
+                    </div>
+
+                    {/* 3 Fault Injection Toggles */}
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-[10.5px] font-mono uppercase tracking-wider text-slate-500">
+                        Công tắc tiêm lỗi (Fault Injection)
+                      </span>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOutboxFaults((prev) => ({
+                              ...prev,
+                              crashAfterPubAck: !prev.crashAfterPubAck,
+                            }))
+                          }
+                          className={`px-2 py-2 rounded-lg border text-[11px] font-medium transition-colors text-left flex items-center gap-1.5 ${
+                            outboxFaults.crashAfterPubAck
+                              ? 'bg-amber-50 dark:bg-amber-950/35 border-amber-500/60 text-amber-800 dark:text-amber-200 font-semibold'
+                              : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                          }`}
+                        >
+                          <Flame className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">Crash sau PubAck</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOutboxFaults((prev) => ({
+                              ...prev,
+                              crashBeforeAck: !prev.crashBeforeAck,
+                              poisonEvent: !prev.crashBeforeAck ? false : prev.poisonEvent,
+                            }))
+                          }
+                          className={`px-2 py-2 rounded-lg border text-[11px] font-medium transition-colors text-left flex items-center gap-1.5 ${
+                            outboxFaults.crashBeforeAck
+                              ? 'bg-amber-50 dark:bg-amber-950/35 border-amber-500/60 text-amber-800 dark:text-amber-200 font-semibold'
+                              : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                          }`}
+                        >
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">Crash trước ACK</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOutboxFaults((prev) => ({
+                              ...prev,
+                              poisonEvent: !prev.poisonEvent,
+                              crashBeforeAck: !prev.poisonEvent ? false : prev.crashBeforeAck,
+                            }))
+                          }
+                          className={`px-2 py-2 rounded-lg border text-[11px] font-medium transition-colors text-left flex items-center gap-1.5 ${
+                            outboxFaults.poisonEvent
+                              ? 'bg-rose-50 dark:bg-rose-950/35 border-rose-500/60 text-rose-800 dark:text-rose-200 font-semibold'
+                              : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                          }`}
+                        >
+                          <Radio className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">Poison Event</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* 4 Tabular-Nums Metrics */}
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800">
+                        <div className="text-[10px] font-mono uppercase text-slate-500">Outbox Pending</div>
+                        <div className="text-lg font-bold font-mono tabular-nums text-cyan-600 dark:text-cyan-400">
+                          {outboxMetrics.pending}
+                        </div>
+                      </div>
+                      <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800">
+                        <div className="text-[10px] font-mono uppercase text-slate-500">Published (PubAck)</div>
+                        <div className="text-lg font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                          {outboxMetrics.published}
+                        </div>
+                      </div>
+                      <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800">
+                        <div className="text-[10px] font-mono uppercase text-slate-500">Inbox Dedup Blocked</div>
+                        <div className="text-lg font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400">
+                          {outboxMetrics.dedupBlocked}
+                        </div>
+                      </div>
+                      <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800">
+                        <div className="text-[10px] font-mono uppercase text-slate-500">Quarantined</div>
+                        <div className="text-lg font-bold font-mono tabular-nums text-rose-600 dark:text-rose-400">
+                          {outboxMetrics.quarantined}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Live Log Stream */}
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-[10.5px] font-mono uppercase tracking-wider text-slate-500">
+                        Nhật ký Outbox &amp; JetStream
+                      </span>
+                      <div className="rounded-lg bg-slate-950 border border-slate-800 p-3 font-mono text-[11px] text-slate-300 space-y-1.5 max-h-[140px] overflow-y-auto">
+                        {outboxLogs.map((log, i) => (
+                          <div
+                            key={i}
+                            className={
+                              log.includes('QUARANTINED')
+                                ? 'text-rose-400'
+                                : log.includes('RECOVERED') || log.includes('INBOX DEDUP')
+                                ? 'text-amber-300'
+                                : log.includes('OK') || log.includes('ATOMIC TX')
                                 ? 'text-emerald-400'
                                 : 'text-slate-300'
                             }

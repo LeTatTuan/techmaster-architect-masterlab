@@ -1161,6 +1161,450 @@ export const sagaSequenceScenarios: SequenceScenario[] = [
   }
 ];
 
+export const outboxSequenceScenarios: SequenceScenario[] = [
+  {
+    id: 'outbox_e2e_crash_recovery',
+    topicId: 'outbox',
+    title: '1. Atomic Outbox → SKIP LOCKED → JetStream → Consumer Inbox (kèm OPT Recovery)',
+    badge: 'Decision 01–08 & 14',
+    description:
+      'Luồng đầy đủ từ Producer ACID commit, Polling Publisher claim ngắn và publish ngoài DB transaction kèm `Nats-Msg-Id`, cho đến Consumer ghi `processed_events` trước khi `AckExplicit`.',
+    architecturalGoal:
+      'Tách biệt rạch ròi 3 trạng thái: Outbox PUBLISHED (PubAck) ≠ Consumer ACK ≠ Business Completion, và đảm bảo không giữ DB transaction mở khi gọi mạng.',
+    lifelines: [
+      {
+        id: 'api_pg',
+        label: 'Producer & PG',
+        sublabel: 'Biz + outbox_events',
+        role: 'Commit nguyên tử trạng thái nghiệp vụ & Outbox',
+        color: 'cyan',
+        iconName: 'Database',
+        techStack: 'PostgreSQL 16 ACID',
+      },
+      {
+        id: 'publisher',
+        label: 'Polling Publisher',
+        sublabel: 'SKIP LOCKED + Lease',
+        role: 'Claim ngắn, publish ngoài Tx & Fencing Token',
+        color: 'amber',
+        iconName: 'Cpu',
+        techStack: 'Node.js / pg + nats.js',
+      },
+      {
+        id: 'jetstream',
+        label: 'NATS JetStream',
+        sublabel: 'Stream ORDERS',
+        role: 'Lưu bền sự kiện, dedup Nats-Msg-Id & Redelivery',
+        color: 'violet',
+        iconName: 'Network',
+        techStack: 'NATS JetStream Raft',
+      },
+      {
+        id: 'consumer',
+        label: 'Consumer + Inbox',
+        sublabel: 'processed_events DB',
+        role: 'Idempotent Business Update & AckExplicit',
+        color: 'emerald',
+        iconName: 'Layers',
+        techStack: 'Consumer + PostgreSQL',
+      },
+    ],
+    fragments: [
+      {
+        id: 'frag_opt_reclaim',
+        operator: 'OPT',
+        guard: '[Publisher crash sau PubAck trước UPDATE → Reclaim & Dedup]',
+        fromStepIndex: 3,
+        toStepIndex: 3,
+        lifelineIds: ['api_pg', 'publisher', 'jetstream'],
+      },
+    ],
+    messages: [
+      {
+        id: 'ob_seq_1',
+        stepNumber: 1,
+        from: 'api_pg',
+        to: 'api_pg',
+        label: '1. BEGIN; INSERT order + outbox_events(NEW); COMMIT',
+        sublabel: 'Atomic Producer Tx (0 network call)',
+        type: 'internal_compute',
+        latencyEstimate: '1.2ms',
+        contract: {
+          title: 'Atomic Business + Outbox Write (Decision 01 & 06)',
+          protocol: 'PostgreSQL Wire',
+          schemaLang: 'sql',
+          statusLine: 'COMMIT (2 rows inserted atomically)',
+          schemaCode: `BEGIN;\nINSERT INTO orders (id, status, version) VALUES ('ord_101', 'CREATED', 1);\nINSERT INTO outbox_events (event_id, aggregate_type, aggregate_id, aggregate_version, event_type, event_version, status)\nVALUES ('evt_991a', 'order', 'ord_101', 1, 'created', 1, 'NEW');\nCOMMIT;`,
+          wirePayload: `Q\x00\x00\x00... BEGIN; INSERT orders; INSERT outbox_events; COMMIT;`,
+          decodedJson: JSON.stringify(
+            {
+              event_id: 'evt_991a',
+              aggregate_type: 'order',
+              aggregate_id: 'ord_101',
+              aggregate_version: 1,
+              event_version: 1,
+              status: 'NEW',
+            },
+            null,
+            2
+          ),
+          architecturalNotes: [
+            'Triệt tiêu Dual-Write: nếu rollback, cả bản ghi nghiệp vụ và Outbox đều không tồn tại.',
+            'Phân biệt 3 định danh: `event_id` (identity), `aggregate_version` (thứ tự state), `event_version` (schema version).',
+          ],
+        },
+      },
+      {
+        id: 'ob_seq_2',
+        stepNumber: 2,
+        from: 'publisher',
+        to: 'api_pg',
+        label: '2. Claim Head-of-Line (SKIP LOCKED · Lease 30s · gen=1)',
+        sublabel: 'Short Tx — COMMIT trước khi gọi NATS',
+        type: 'sync_call',
+        latencyEstimate: '1.5ms',
+        contract: {
+          title: 'Lease-Based Claiming + Fencing Token (Decision 08)',
+          protocol: 'PostgreSQL Wire',
+          schemaLang: 'sql',
+          statusLine: 'UPDATE 1 RETURNING * (TX COMMITTED)',
+          schemaCode: `UPDATE outbox_events\nSET status = 'PROCESSING', locked_by = 'pub-01',\n    locked_until = NOW() + INTERVAL '30s',\n    claim_generation = claim_generation + 1\nWHERE id IN (SELECT id FROM ... FOR UPDATE SKIP LOCKED LIMIT 50)\nRETURNING *; -- COMMIT NGAY!`,
+          wirePayload: `SKIP LOCKED CLAIM -> evt_991a (locked_by=pub-01, claim_generation=1)`,
+          decodedJson: JSON.stringify(
+            {
+              claimed_event_id: 'evt_991a',
+              locked_by: 'pub-01',
+              lease_ttl_sec: 30,
+              claim_generation: 1,
+              db_tx_open_during_publish: false,
+            },
+            null,
+            2
+          ),
+          architecturalNotes: [
+            'Transaction claim phải commit ngay để trả connection về PostgreSQL pool trước khi gọi NATS.',
+            '`claim_generation` đóng vai trò Fencing Token chặn stale publisher ghi đè trạng thái sau này.',
+          ],
+        },
+      },
+      {
+        id: 'ob_seq_3',
+        stepNumber: 3,
+        from: 'publisher',
+        to: 'jetstream',
+        label: '3. HPUB events.order.order.created [Nats-Msg-Id: evt_991a]',
+        sublabel: 'Publish ngoài DB Tx → nhận PubAck',
+        type: 'sync_call',
+        latencyEstimate: '2.1ms',
+        contract: {
+          title: 'NATS JetStream Publish + PubAck (Decision 05 & 13)',
+          protocol: 'NATS JetStream',
+          schemaLang: 'json',
+          statusLine: '+OK PubAck (stream=ORDERS, seq=41802)',
+          headers: {
+            'Nats-Msg-Id': 'evt_991a',
+            'X-Event-Version': '1',
+            'X-Aggregate-Version': '1',
+          },
+          schemaCode: `Subject: events.<domain>.<aggregate>.<event-type>\n-> events.order.order.created`,
+          wirePayload: `HPUB events.order.order.created 74 162\r\nNATS/1.0\r\nNats-Msg-Id: evt_991a\r\nX-Aggregate-Version: 1\r\n\r\n{"event_id":"evt_991a","order_id":"ord_101","total_cents":15000}\r\n--> {"stream":"ORDERS","seq":41802,"duplicate":false}`,
+          decodedJson: JSON.stringify(
+            {
+              stream: 'ORDERS',
+              subject: 'events.order.order.created',
+              seq: 41802,
+              nats_msg_id: 'evt_991a',
+              duplicate: false,
+            },
+            null,
+            2
+          ),
+          architecturalNotes: [
+            'Payload theo chuẩn Hybrid Event (Decision 12): tự đủ dữ liệu cốt lõi, immutable, hạn chế PII.',
+            '`PubAck` xác nhận JetStream đã lưu bền — chưa đồng nghĩa Consumer đã xử lý xong.',
+          ],
+        },
+      },
+      {
+        id: 'ob_seq_4',
+        stepNumber: 4,
+        from: 'publisher',
+        to: 'api_pg',
+        label: '4. UPDATE status=PUBLISHED WHERE claim_generation=1',
+        sublabel: 'Nếu crash trước bước này → Reclaim & Nats-Msg-Id dedup',
+        type: 'sync_call',
+        latencyEstimate: '0.9ms',
+        contract: {
+          title: 'Fenced PUBLISHED Update & Crash Recovery (Decision 08)',
+          protocol: 'PostgreSQL Wire',
+          schemaLang: 'sql',
+          statusLine: 'UPDATE 1 (Fencing Token matched)',
+          schemaCode: `UPDATE outbox_events\nSET status = 'PUBLISHED', published_at = NOW(), locked_by = NULL, locked_until = NULL\nWHERE id = $1 AND locked_by = 'pub-01' AND claim_generation = 1;`,
+          wirePayload: `UPDATE outbox_events SET status='PUBLISHED' WHERE claim_generation=1 -> 1 row`,
+          decodedJson: JSON.stringify(
+            {
+              outbox_status: 'PUBLISHED',
+              fencing_gen_checked: 1,
+              if_crashed_before_update: 'Lease expires -> Publisher-2 reclaims (gen=2) -> duplicate publish safe via Nats-Msg-Id + Inbox',
+            },
+            null,
+            2
+          ),
+          architecturalNotes: [
+            'Nếu Publisher-1 bị stall quá Lease và Publisher-2 đã nâng `claim_generation=2`, lệnh UPDATE của Publisher-1 trả `0 rows`.',
+            'Outbox `PUBLISHED` chỉ hoàn tất vòng đời phát tin; dọn dẹp dữ liệu sẽ chạy bằng Time Partition Drop riêng (Decision 19).',
+          ],
+        },
+      },
+      {
+        id: 'ob_seq_5',
+        stepNumber: 5,
+        from: 'jetstream',
+        to: 'consumer',
+        label: '5. Deliver seq=41802 → Atomic Inbox + Biz Commit',
+        sublabel: 'INSERT processed_events ON CONFLICT DO NOTHING',
+        type: 'async_push',
+        latencyEstimate: '3.4ms',
+        contract: {
+          title: 'Atomic Consumer Inbox + Business Mutation (Decision 05 & 14)',
+          protocol: 'PostgreSQL Wire',
+          schemaLang: 'sql',
+          statusLine: 'COMMIT (Inbox + Business updated atomically)',
+          schemaCode: `BEGIN;\nINSERT INTO processed_events(event_id, processed_at)\nVALUES ('evt_991a', NOW()) ON CONFLICT (event_id) DO NOTHING;\n-- Nếu rowCount = 1 mới chạy nghiệp vụ:\nUPDATE inventory_allocations SET reserved = reserved + 1 WHERE order_id = 'ord_101';\nCOMMIT;`,
+          wirePayload: `HMSG events.order.order.created 1 $JS.ACK.ORDERS.CON_INV.1.41802 74 162 ...`,
+          decodedJson: JSON.stringify(
+            {
+              inbox_inserted: true,
+              event_id: 'evt_991a',
+              business_committed: true,
+              ack_sent_before_commit: false,
+            },
+            null,
+            2
+          ),
+          architecturalNotes: [
+            'Nếu Consumer crash sau `COMMIT` nhưng trước `ACK`, JetStream sẽ redeliver và bảng `processed_events` chặn tuyệt đối side-effect lần 2.',
+            'Inbox retention phải khớp tối thiểu với Supported Replay Horizon (Decision 18).',
+          ],
+        },
+      },
+      {
+        id: 'ob_seq_6',
+        stepNumber: 6,
+        from: 'consumer',
+        to: 'jetstream',
+        label: '6. +ACK ($JS.ACK.ORDERS.CON_INV.1.41802)',
+        sublabel: 'AckExplicit CHỈ gửi sau khi DB COMMIT',
+        type: 'sync_reply',
+        latencyEstimate: '0.6ms',
+        contract: {
+          title: 'Post-Commit AckExplicit (Decision 14)',
+          protocol: 'NATS JetStream',
+          schemaLang: 'json',
+          statusLine: '+ACK Confirmed',
+          schemaCode: `msg.ack(); // Explicit ACK only after PostgreSQL COMMIT succeeds`,
+          wirePayload: `PUB $JS.ACK.ORDERS.CON_INV.1.41802.1732641000.0 4\r\n+ACK\r\n`,
+          decodedJson: JSON.stringify(
+            {
+              ack_type: 'AckExplicit',
+              stream_seq: 41802,
+              business_completion: true,
+            },
+            null,
+            2
+          ),
+          architecturalNotes: [
+            'Hoàn tất đủ 3 mốc: Outbox PUBLISHED → Business DB Commit → Consumer ACK.',
+          ],
+        },
+      },
+    ],
+  },
+  {
+    id: 'outbox_ordering_quarantine_seq',
+    topicId: 'outbox',
+    title: '2. Sequence Gap Detection (NakWithDelay) & Durable Quarantine trước Term()',
+    badge: 'Decision 10 & 15 · Senior',
+    description:
+      'Phân loại lỗi ở tầng Consumer: phát hiện thiếu `aggregate_version` phải `NakWithDelay` không bỏ qua ngầm; gặp Poison Event (lỗi schema/permanent) bắt buộc ghi Durable Quarantine trước khi `Term()`.',
+    architecturalGoal:
+      'Hiểu rõ JetStream không tự đảm bảo aggregate ordering và `Term()` không tự đưa message vào DLQ.',
+    lifelines: [
+      {
+        id: 'jetstream',
+        label: 'NATS JetStream',
+        sublabel: 'AckExplicit Delivery',
+        role: 'Quản lý redelivery, AckWait & Term',
+        color: 'violet',
+        iconName: 'Network',
+        techStack: 'NATS JetStream',
+      },
+      {
+        id: 'consumer',
+        label: 'Partitioned Consumer',
+        sublabel: 'Key: (agg_type, agg_id)',
+        role: 'Kiểm tra sequence & phân loại lỗi ứng dụng',
+        color: 'cyan',
+        iconName: 'Server',
+        techStack: 'Consumer Worker',
+      },
+      {
+        id: 'quarantine_db',
+        label: 'Quarantine & State DB',
+        sublabel: 'event_quarantine',
+        role: 'Lưu bền Poison Event & Audit Replay',
+        color: 'rose',
+        iconName: 'Database',
+        techStack: 'PostgreSQL',
+      },
+    ],
+    fragments: [
+      {
+        id: 'frag_alt_errors',
+        operator: 'ALT',
+        guard: '[Sequence Gap: received v3 > expected v2]',
+        elseGuard: '[Permanent / Invalid Schema → Poison Event]',
+        fromStepIndex: 1,
+        toStepIndex: 4,
+        dividerAfterStepIndex: 1,
+        lifelineIds: ['jetstream', 'consumer', 'quarantine_db'],
+      },
+    ],
+    messages: [
+      {
+        id: 'ob_err_1',
+        stepNumber: 1,
+        from: 'jetstream',
+        to: 'consumer',
+        label: '1. Deliver event (agg=ord_101, version=3)',
+        sublabel: 'Redelivery có thể đến lệch thứ tự',
+        type: 'async_push',
+        latencyEstimate: '1.1ms',
+        contract: {
+          title: 'Out-of-Order Message Arrival',
+          protocol: 'NATS JetStream',
+          schemaLang: 'json',
+          statusLine: 'DELIVERED (seq=41812)',
+          schemaCode: `{"event_id":"evt_993c","aggregate_id":"ord_101","aggregate_version":3}`,
+          wirePayload: `HMSG events.order.order.shipped ... {"aggregate_version":3}`,
+          decodedJson: JSON.stringify(
+            { aggregate_id: 'ord_101', received_version: 3, local_last_version: 1 },
+            null,
+            2
+          ),
+          architecturalNotes: [
+            'JetStream không tự đảm bảo application-level ordering khi có concurrent publisher hoặc redelivery.',
+          ],
+        },
+      },
+      {
+        id: 'ob_err_2',
+        stepNumber: 2,
+        from: 'consumer',
+        to: 'jetstream',
+        label: '2. -NAK {"delay": 2000ms} (Chờ v2, không bỏ qua gap)',
+        sublabel: 'NakWithDelay · Decision 10D',
+        type: 'sync_reply',
+        latencyEstimate: '0.7ms',
+        contract: {
+          title: 'Sequence Gap Handling via NakWithDelay',
+          protocol: 'NATS JetStream',
+          schemaLang: 'json',
+          statusLine: '-NAK with 2s backoff delay',
+          schemaCode: `if (envelope.aggregate_version > expectedVersion) {\n  msg.nak(2000); // Chờ version bị thiếu, không apply out-of-order\n}`,
+          wirePayload: `PUB $JS.ACK.ORDERS.CON_INV.1.41812 28\r\n-NAK {"delay":2000000000}\r\n`,
+          decodedJson: JSON.stringify(
+            { action: 'NakWithDelay', delay_ms: 2000, reason: 'SEQUENCE_GAP_EXPECTED_V2' },
+            null,
+            2
+          ),
+          architecturalNotes: [
+            'Principle #11: Không bao giờ âm thầm bỏ qua sequence gap hoặc áp dụng trạng thái ngược thứ tự.',
+          ],
+        },
+      },
+      {
+        id: 'ob_err_3',
+        stepNumber: 3,
+        from: 'jetstream',
+        to: 'consumer',
+        label: '3. Deliver Poison Event (INVALID_SCHEMA · seq=41815)',
+        sublabel: 'Lỗi vĩnh viễn — retry 100 lần vẫn fail',
+        type: 'error_trailer',
+        latencyEstimate: '1.0ms',
+        contract: {
+          title: 'Permanent / Schema Error Classification',
+          protocol: 'NATS JetStream',
+          schemaLang: 'json',
+          statusLine: 'INVALID_SCHEMA detected',
+          schemaCode: `{"event_id": null, "payload": "corrupted_json_missing_aggregate_id"}`,
+          wirePayload: `HMSG events.order.order.created ... {"event_id":null,"broken":true}`,
+          decodedJson: JSON.stringify(
+            { error_class: 'INVALID_SCHEMA', retryable: false, stream_seq: 41815 },
+            null,
+            2
+          ),
+          architecturalNotes: [
+            'Decision 07 & 15: Lỗi Permanent / Invalid Schema không được retry vô hạn vì sẽ block đầu chuỗi của aggregate.',
+          ],
+        },
+      },
+      {
+        id: 'ob_err_4',
+        stepNumber: 4,
+        from: 'consumer',
+        to: 'quarantine_db',
+        label: '4. INSERT event_quarantine ON CONFLICT DO NOTHING',
+        sublabel: 'Durable & Idempotent Quarantine TRƯỚC Term()',
+        type: 'sync_call',
+        latencyEstimate: '1.8ms',
+        contract: {
+          title: 'Durable Idempotent Quarantine Write (Decision 15)',
+          protocol: 'PostgreSQL Wire',
+          schemaLang: 'sql',
+          statusLine: 'INSERT 1 (Quarantined with Audit Metadata)',
+          schemaCode: `INSERT INTO event_quarantine(subject, stream_seq, error_class, raw_payload)\nVALUES ('events.order.order.created', 41815, 'INVALID_SCHEMA', $1)\nON CONFLICT (subject, stream_seq) DO NOTHING;`,
+          wirePayload: `INSERT INTO event_quarantine (seq=41815, error_class='INVALID_SCHEMA')`,
+          decodedJson: JSON.stringify(
+            { stream_seq: 41815, quarantined: true, idempotent_key: 'subject+stream_seq' },
+            null,
+            2
+          ),
+          architecturalNotes: [
+            'Nếu Consumer crash sau khi ghi Quarantine nhưng trước `Term()`, lần redeliver sau gặp `ON CONFLICT DO NOTHING` nên không tạo bản ghi quarantine trùng.',
+          ],
+        },
+      },
+      {
+        id: 'ob_err_5',
+        stepNumber: 5,
+        from: 'consumer',
+        to: 'jetstream',
+        label: '5. +TERM (Dừng redelivery sau khi đã lưu Quarantine)',
+        sublabel: 'Unblock Consumer & bắn Alert vận hành',
+        type: 'error_trailer',
+        latencyEstimate: '0.6ms',
+        contract: {
+          title: 'JetStream Terminate After Durable Quarantine',
+          protocol: 'NATS JetStream',
+          schemaLang: 'json',
+          statusLine: '+TERM Confirmed (Operator Alert Sent)',
+          schemaCode: `msg.term(); // Chỉ gọi SAU KHI Quarantine đã commit bền vững!`,
+          wirePayload: `PUB $JS.ACK.ORDERS.CON_INV.1.41815 5\r\n+TERM\r\n`,
+          decodedJson: JSON.stringify(
+            { action: 'TERM', dlq_persisted_before_term: true, replayable_after_fix: true },
+            null,
+            2
+          ),
+          architecturalNotes: [
+            '`Term()` không tự đẩy sang DLQ; nhờ bước 4 đã lưu Quarantine bền vững nên kỹ sư có thể kiểm tra lỗi, sửa schema và Replay có kiểm soát.',
+          ],
+        },
+      },
+    ],
+  },
+];
+
 export function getSequenceScenariosByTopic(topicId: string): SequenceScenario[] {
   switch (topicId) {
     case 'caching':
@@ -1169,6 +1613,8 @@ export function getSequenceScenariosByTopic(topicId: string): SequenceScenario[]
       return grpcSequenceScenarios;
     case 'saga':
       return sagaSequenceScenarios;
+    case 'outbox':
+      return outboxSequenceScenarios;
     default:
       return cachingSequenceScenarios;
   }
