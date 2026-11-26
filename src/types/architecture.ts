@@ -103,6 +103,44 @@ export interface ScenarioItem {
   steps: StepItem[];
 }
 
+export interface ApprovedDecisionItem {
+  code: string; // e.g. 'D01' .. 'D19'
+  group: 'architecture' | 'outbox_publisher' | 'schema_nats' | 'consumer_lifecycle';
+  title: string;
+  choice: string;
+  keyRules: string[];
+  caveat?: string;
+}
+
+export interface FailureMatrixGroup {
+  title: string;
+  subtitle: string;
+  rows: {
+    failurePoint: string;
+    expectedResult: string;
+  }[];
+}
+
+export interface PatternEssenceSummary {
+  whatIsIt: string;
+  whatItSolves: string;
+  whyNeeded: string;
+  significance: string;
+  pros: string[];
+  cons: string[];
+  caveats: string[];
+}
+
+export interface ImplementationPhaseItem {
+  phaseNumber: number;
+  title: string;
+  duration: string;
+  decisionsCovered: string[];
+  deliverables: string[];
+  exitCriteria: string[];
+  keyRisk: string;
+}
+
 // 1. Lý Do & Tiến Hóa
 export interface EvolutionData {
   coreProblemStatement: string;
@@ -112,6 +150,7 @@ export interface EvolutionData {
     criticalLimitation: string;
   }[];
   whyItMattersNow: string;
+  patternEssence?: PatternEssenceSummary;
   comparisonMatrix: {
     dimensions: string[];
     solutions: {
@@ -121,6 +160,8 @@ export interface EvolutionData {
       verdict: string;
     }[];
   };
+  approvedDecisions?: ApprovedDecisionItem[];
+  failureMatrices?: FailureMatrixGroup[];
 }
 
 // 4. Case Studies
@@ -303,6 +344,7 @@ export interface FullTopicData {
   caseStudies: CaseStudyItem[];
   glossary: KeywordItem[];
   roadmap: RoadmapLevel[];
+  implementationPlan?: ImplementationPhaseItem[];
   labs?: LabItem[];
   codeLab: CodeLabSample[];
   quizzes: QuizQuestion[];
@@ -396,6 +438,36 @@ export interface SlideVisualDeckData {
   };
 }
 
+export interface TenMinuteSlideSpec {
+  label: string;
+  durationSec: number;
+  timeLabel: string;
+  goal: string;
+  scriptBullets: string[];
+  qaTrap: string;
+}
+
+export interface DecisionPillarItem {
+  id: string;
+  title: string;
+  rangeLabel: string;
+  summary: string;
+  decisionCodes: string[];
+}
+
+export interface TenMinuteSlideConfig {
+  totalSeconds: number;
+  slideSpecs: TenMinuteSlideSpec[];
+  quickGlossaryIds: string[];
+  decisionPillars: DecisionPillarItem[];
+  hookHighlight: {
+    problemTitle: string;
+    patternDefinition: string;
+    meaningLine: string;
+    threeAnchors: { label: string; value: string; detail: string }[];
+  };
+}
+
 export interface FeynmanGuide {
   topicId: TopicId;
   oneSentenceEssence: string;
@@ -413,5 +485,6 @@ export interface FeynmanGuide {
   };
   speakerCues: string[];
   visualDeck: SlideVisualDeckData;
+  tenMinuteDeck?: TenMinuteSlideConfig;
 }
 

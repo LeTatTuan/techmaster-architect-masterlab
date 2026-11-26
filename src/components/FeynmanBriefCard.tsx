@@ -28,6 +28,11 @@ export const FeynmanBriefCard: React.FC<FeynmanBriefCardProps> = ({
   const [isExpanded, setIsExpanded] = useState(true);
 
   const primaryMyth = guide.misconceptions[0];
+  const isTenMinuteDeck = Boolean(guide.tenMinuteDeck);
+  const eli5SlideIndex = isTenMinuteDeck ? 1 : 0;
+  const mythsSlideIndex = isTenMinuteDeck ? 6 : 2;
+  const archSlideIndex = 3;
+  const teachBackSlideIndex = isTenMinuteDeck ? 9 : 7;
 
   return (
     <section
@@ -58,7 +63,7 @@ export const FeynmanBriefCard: React.FC<FeynmanBriefCardProps> = ({
             className="px-3 py-1.5 text-xs font-medium rounded-lg border border-cyan-500/35 bg-cyan-500/10 text-cyan-800 dark:text-cyan-200 hover:bg-cyan-500/20 transition-colors flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
           >
             <Presentation className="w-3.5 h-3.5" />
-            <span>Mở bài giảng Slide</span>
+            <span>{isTenMinuteDeck ? 'Mở Slide Keynote (10:00)' : 'Mở bài giảng Slide'}</span>
           </button>
 
           <button
@@ -99,7 +104,7 @@ export const FeynmanBriefCard: React.FC<FeynmanBriefCardProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => onOpenSlideAt(0)}
+                onClick={() => onOpenSlideAt(eli5SlideIndex)}
                 className="text-[11px] font-medium text-cyan-700 dark:text-cyan-400 hover:underline inline-flex items-center gap-1 self-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 rounded"
               >
                 <span>Xem bảng ánh xạ chi tiết</span>
@@ -125,7 +130,7 @@ export const FeynmanBriefCard: React.FC<FeynmanBriefCardProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => onOpenSlideAt(2)}
+                onClick={() => onOpenSlideAt(mythsSlideIndex)}
                 className="text-[11px] font-medium text-amber-700 dark:text-amber-400 hover:underline inline-flex items-center gap-1 self-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 rounded"
               >
                 <span>Xem cả {guide.misconceptions.length} ngộ nhận</span>
@@ -155,7 +160,7 @@ export const FeynmanBriefCard: React.FC<FeynmanBriefCardProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => onOpenSlideAt(3)}
+                onClick={() => onOpenSlideAt(archSlideIndex)}
                 className="text-[11px] font-medium text-violet-700 dark:text-violet-400 hover:underline inline-flex items-center gap-1 self-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 rounded"
               >
                 <span>Mở sơ đồ sống (Slide 4)</span>
@@ -178,7 +183,7 @@ export const FeynmanBriefCard: React.FC<FeynmanBriefCardProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => onOpenSlideAt(7)}
+                onClick={() => onOpenSlideAt(teachBackSlideIndex)}
                 className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 self-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 rounded"
               >
                 <span>Thử tự giảng & chấm 3 ý cốt lõi</span>

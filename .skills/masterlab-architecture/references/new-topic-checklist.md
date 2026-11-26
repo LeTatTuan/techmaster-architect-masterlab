@@ -24,8 +24,8 @@ Tài liệu tham chiếu cho `.skills/masterlab-architecture/SKILL.md`. Đọc f
 - [ ] Tạo `src/modules/<slug>/labs/lab1_*.ts`, `lab2_*.ts`, `lab3_*.ts` (Foundation, Advanced, Senior Edge-Case) có đủ `files`, `executionSteps` (simulated terminal output) và `architecturalTakeaway`.
 - [ ] Tạo `src/data/<slug>ModuleData.ts` chứa đủ:
   - `nodes` (3–5 node), `connections`, `scenarios` (tối thiểu 2–3 kịch bản kèm `inspector` raw wire & decoded).
-  - `evolution` (3 thời kỳ + ma trận so sánh 5 chiều ngắn gọn để hiển thị full-width không tràn ngang).
-  - `caseStudies`, `glossary`, `roadmap` (4 cấp Junior → Staff), `codeLab`, `quizzes`, `mentalModel`.
+  - `evolution` (3 thời kỳ + ma trận so sánh 5 chiều full-width; nếu có Design Handoff `.md` bắt buộc điền đủ 100% `approvedDecisions` và `failureMatrices`).
+  - `caseStudies` (≥ 3 domain examples đa dạng + ≥ 1 Counterexample rõ ràng), `glossary`, `roadmap` (giữ nguyên trạng thái `NOT STARTED` cho các topic mở), `codeLab`, `quizzes`, `mentalModel` (liệt kê đầy đủ toàn bộ `Non-Negotiable Principles`, không gộp mất).
 - [ ] Tạo `src/modules/<slug>/index.ts` xuất `<slug>Module: FullTopicData`.
 
 ### Bước 3 — Sơ Đồ Kiến Trúc Thuần SVG (`src/components/PacketFlowCanvas.tsx`)

@@ -20,6 +20,11 @@ import {
   CaseImpactVisual,
 } from './slides/SlideVisualBlocks';
 import {
+  HookEssenceVisual,
+  DecisionsAndGlossaryVisual,
+  ImplementationPlanSlideVisual,
+} from './slides/TenMinuteSlideBlocks';
+import {
   ChevronLeft,
   ChevronRight,
   X,
@@ -38,6 +43,9 @@ import {
   Terminal,
   Layers,
   AlertTriangle,
+  Clock,
+  BookOpen,
+  ShieldCheck,
 } from 'lucide-react';
 
 interface SlideDeckModeProps {
@@ -61,7 +69,20 @@ interface SlideDeckModeProps {
   onResetSim: () => void;
 }
 
-const SLIDE_LABELS = [
+type SlideKind =
+  | 'hook'
+  | 'eli5'
+  | 'evolution'
+  | 'myths'
+  | 'architecture'
+  | 'sequence'
+  | 'tradeoff'
+  | 'case_study'
+  | 'decisions'
+  | 'plan'
+  | 'teachback';
+
+const DEFAULT_8_SLIDE_LABELS = [
   '01 ELI5',
   '02 Tiến hóa',
   '03 Ngộ nhận',
@@ -71,6 +92,36 @@ const SLIDE_LABELS = [
   '07 Case Study',
   '08 Teach-Back',
 ];
+
+const DEFAULT_8_SLIDE_KINDS: SlideKind[] = [
+  'eli5',
+  'evolution',
+  'myths',
+  'architecture',
+  'sequence',
+  'tradeoff',
+  'case_study',
+  'teachback',
+];
+
+const TEN_MIN_SLIDE_KINDS: SlideKind[] = [
+  'hook',
+  'eli5',
+  'evolution',
+  'architecture',
+  'sequence',
+  'tradeoff',
+  'myths',
+  'decisions',
+  'plan',
+  'teachback',
+];
+
+function formatMmSs(totalSec: number): string {
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
 
 export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
   topicData,
@@ -92,16 +143,42 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
   onNextStep,
   onResetSim,
 }) => {
+  const tenMinConfig = guide.tenMinuteDeck;
+  const isTenMinDeck = Boolean(tenMinConfig);
+
+  const slideLabels = useMemo(
+    () =>
+      tenMinConfig
+        ? tenMinConfig.slideSpecs.map((s) => s.label)
+        : DEFAULT_8_SLIDE_LABELS,
+    [tenMinConfig]
+  );
+
+  const slideKinds: SlideKind[] = isTenMinDeck
+    ? TEN_MIN_SLIDE_KINDS
+    : DEFAULT_8_SLIDE_KINDS;
+
+  const totalSlides = slideLabels.length;
+
   const [slideIndex, setSlideIndex] = useState(
-    Math.max(0, Math.min(SLIDE_LABELS.length - 1, initialSlideIndex))
+    Math.max(0, Math.min(totalSlides - 1, initialSlideIndex))
   );
   const [showSpeakerNotes, setShowSpeakerNotes] = useState(false);
 
-  // Slide 4: 1-click Live Fault Injection & Inspect Popover
+  // 10-Minute Presenter Timer
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [timerRunning, setTimerRunning] = useState(false);
+
+  // Quick Glossary Popover (10-min deck Q&A) & 15 Principles Popover
+  const [glossaryPopoverOpen, setGlossaryPopoverOpen] = useState(false);
+  const [activeGlossaryId, setActiveGlossaryId] = useState<string>('');
+  const [showPrinciplesPopover, setShowPrinciplesPopover] = useState(false);
+
+  // Slide Architecture: 1-click Live Fault Injection & Inspect Popover
   const [activeFaultId, setActiveFaultId] = useState<string | null>(null);
   const [showArchDetails, setShowArchDetails] = useState(false);
 
-  // Slide 5: Sequence local playback & Wire Popover
+  // Slide Sequence: local playback & Wire Popover
   const sequenceScenarios = getSequenceScenariosByTopic(topicData.id);
   const [seqScenarioIdx, setSeqScenarioIdx] = useState(0);
   const [seqStepIdx, setSeqStepIdx] = useState(0);
@@ -109,7 +186,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
   const [showWireDrawer, setShowWireDrawer] = useState(false);
   const seqTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Slide 8: Teach-Back state (persisted per topic)
+  // Teach-Back state (persisted per topic)
   const storageKey = `techmaster_teachback_${topicData.id}`;
   const [teachBackText, setTeachBackText] = useState<string>(() => {
     try {
@@ -122,23 +199,53 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
   const [showRubric, setShowRubric] = useState(false);
   const [checkedRubrics, setCheckedRubrics] = useState<boolean[]>([false, false, false]);
 
+  const currentSlideKind: SlideKind = slideKinds[slideIndex] || slideKinds[0];
+  const currentTenMinSpec = tenMinConfig?.slideSpecs[slideIndex] || null;
+
+  const quickGlossaryTerms = useMemo(() => {
+    if (!tenMinConfig) return topicData.glossary.slice(0, 8);
+    const ordered = tenMinConfig.quickGlossaryIds
+      .map((id) => topicData.glossary.find((g) => g.id === id))
+      .filter((g): g is NonNullable<typeof g> => Boolean(g));
+    return ordered.length > 0 ? ordered : topicData.glossary.slice(0, 8);
+  }, [tenMinConfig, topicData.glossary]);
+
+  const activeGlossaryTerm =
+    quickGlossaryTerms.find((g) => g.id === activeGlossaryId) ||
+    quickGlossaryTerms[0] ||
+    null;
+
   // Reset per-topic states
   useEffect(() => {
+    setSlideIndex((prev) => Math.max(0, Math.min(totalSlides - 1, prev)));
     setActiveFaultId(null);
     setShowArchDetails(false);
     setSeqScenarioIdx(0);
     setSeqStepIdx(0);
     setSeqPlaying(false);
     setShowWireDrawer(false);
+    setGlossaryPopoverOpen(false);
+    setShowPrinciplesPopover(false);
     setShowHint(false);
     setShowRubric(false);
     setCheckedRubrics([false, false, false]);
+    setElapsedSec(0);
+    setTimerRunning(false);
     try {
       setTeachBackText(localStorage.getItem(`techmaster_teachback_${topicData.id}`) || '');
     } catch {
       setTeachBackText('');
     }
-  }, [topicData.id]);
+  }, [topicData.id, totalSlides]);
+
+  // 10:00 Presenter Timer Tick
+  useEffect(() => {
+    if (!timerRunning) return;
+    const interval = setInterval(() => {
+      setElapsedSec((prev) => prev + 1);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [timerRunning]);
 
   // Persist Teach-Back input
   useEffect(() => {
@@ -153,18 +260,19 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
   useEffect(() => {
     setShowArchDetails(false);
     setShowWireDrawer(false);
-    if (slideIndex !== 4 && seqPlaying) {
+    setShowPrinciplesPopover(false);
+    if (currentSlideKind !== 'sequence' && seqPlaying) {
       setSeqPlaying(false);
     }
-  }, [slideIndex, seqPlaying]);
+  }, [slideIndex, currentSlideKind, seqPlaying]);
 
   const activeSeqScenario = sequenceScenarios[seqScenarioIdx] || sequenceScenarios[0];
   const activeSeqMessages = activeSeqScenario?.messages || [];
   const activeSeqMessage = activeSeqMessages[seqStepIdx] || activeSeqMessages[0];
 
-  // Sequence playback timer inside Slide 5
+  // Sequence playback timer
   useEffect(() => {
-    if (seqPlaying && slideIndex === 4 && activeSeqMessages.length > 0) {
+    if (seqPlaying && currentSlideKind === 'sequence' && activeSeqMessages.length > 0) {
       seqTimerRef.current = setInterval(() => {
         setSeqStepIdx((prev) => {
           if (prev >= activeSeqMessages.length - 1) {
@@ -180,7 +288,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
     return () => {
       if (seqTimerRef.current) clearInterval(seqTimerRef.current);
     };
-  }, [seqPlaying, slideIndex, activeSeqMessages.length]);
+  }, [seqPlaying, currentSlideKind, activeSeqMessages.length]);
 
   // Keyboard shortcuts: Left / Right / N (Speaker Notes) / Escape
   useEffect(() => {
@@ -193,7 +301,11 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
 
       if (e.key === 'Escape') {
         e.preventDefault();
-        if (showArchDetails) {
+        if (glossaryPopoverOpen) {
+          setGlossaryPopoverOpen(false);
+        } else if (showPrinciplesPopover) {
+          setShowPrinciplesPopover(false);
+        } else if (showArchDetails) {
           setShowArchDetails(false);
         } else if (showWireDrawer) {
           setShowWireDrawer(false);
@@ -209,7 +321,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
 
       if (e.key === 'ArrowRight') {
         e.preventDefault();
-        setSlideIndex((prev) => Math.min(SLIDE_LABELS.length - 1, prev + 1));
+        setSlideIndex((prev) => Math.min(totalSlides - 1, prev + 1));
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         setSlideIndex((prev) => Math.max(0, prev - 1));
@@ -221,7 +333,15 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onExit, showArchDetails, showWireDrawer, showSpeakerNotes]);
+  }, [
+    onExit,
+    totalSlides,
+    glossaryPopoverOpen,
+    showPrinciplesPopover,
+    showArchDetails,
+    showWireDrawer,
+    showSpeakerNotes,
+  ]);
 
   const currentScenario =
     topicData.scenarios[selectedScenarioIndex] || topicData.scenarios[0];
@@ -231,7 +351,6 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
   const activeFault =
     guide.visualDeck.faultPresets.find((f) => f.id === activeFaultId) || null;
 
-  // Apply 1-click fault overlay on Slide 4 nodes & packets
   const slide4Nodes = useMemo(() => {
     if (!activeFault) return simulatedNodes;
     return simulatedNodes.map((n) => ({
@@ -249,14 +368,32 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
   const checkedCount = checkedRubrics.filter(Boolean).length;
   const isDark = theme === 'dark';
 
+  const slideNumPadded = String(slideIndex + 1).padStart(2, '0');
+
   const toggleRubricItem = (index: number) => {
     setCheckedRubrics((prev) => prev.map((v, i) => (i === index ? !v : v)));
   };
 
-  // Context-rich deep prose for the right-side Speaker Notes Drawer (moved off slide face!)
+  const handleOpenGlossaryTerm = (termId: string) => {
+    setActiveGlossaryId(termId);
+    setGlossaryPopoverOpen(true);
+  };
+
+  // Context-rich deep prose for the right-side Speaker Notes Drawer
   const renderSpeakerDeepNotes = () => {
-    switch (slideIndex) {
-      case 0:
+    switch (currentSlideKind) {
+      case 'hook':
+        return (
+          <div className="space-y-2">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold block">
+              Bối cảnh &amp; Bản chất Pattern
+            </span>
+            <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+              {guide.oneSentenceEssence}
+            </p>
+          </div>
+        );
+      case 'eli5':
         return (
           <div className="space-y-2">
             <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold block">
@@ -267,7 +404,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             </p>
           </div>
         );
-      case 1:
+      case 'evolution':
         return (
           <div className="space-y-2.5">
             <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold block">
@@ -281,14 +418,17 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             </p>
           </div>
         );
-      case 2:
+      case 'myths':
         return (
           <div className="space-y-2.5">
             <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold block">
               Giải thích sâu 3 ngộ nhận
             </span>
             {guide.misconceptions.map((m, i) => (
-              <div key={i} className="text-xs space-y-0.5 pb-2 border-b border-slate-200 dark:border-slate-800 last:border-none">
+              <div
+                key={i}
+                className="text-xs space-y-0.5 pb-2 border-b border-slate-200 dark:border-slate-800 last:border-none"
+              >
                 <p className="font-semibold text-slate-900 dark:text-slate-100">
                   #{i + 1} {m.mythShort}
                 </p>
@@ -299,14 +439,17 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             ))}
           </div>
         );
-      case 3:
+      case 'architecture':
         return (
           <div className="space-y-2.5">
             <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold block">
               3 Nguyên lý gốc (First Principles)
             </span>
             {guide.firstPrinciples.map((p) => (
-              <div key={p.number} className="text-xs space-y-0.5 pb-2 border-b border-slate-200 dark:border-slate-800 last:border-none">
+              <div
+                key={p.number}
+                className="text-xs space-y-0.5 pb-2 border-b border-slate-200 dark:border-slate-800 last:border-none"
+              >
                 <p className="font-semibold text-slate-900 dark:text-slate-100">
                   {p.number}. {p.title}
                 </p>
@@ -317,7 +460,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             ))}
           </div>
         );
-      case 4:
+      case 'sequence':
         return activeSeqMessage ? (
           <div className="space-y-2">
             <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold block">
@@ -333,20 +476,20 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             </ul>
           </div>
         ) : null;
-      case 5:
+      case 'tradeoff':
         return (
           <div className="space-y-2.5">
             <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold block">
-              Chân lý cốt lõi & System Invariants
+              Chân lý cốt lõi &amp; System Invariants
             </span>
             <p className="text-xs font-medium text-slate-800 dark:text-slate-200 leading-relaxed">
               {topicData.mentalModel.oneSentenceTruth}
             </p>
             <ul className="space-y-1.5 text-xs text-slate-600 dark:text-slate-400 pt-1">
-              {topicData.mentalModel.invariants.map((inv, idx) => (
+              {topicData.mentalModel.invariants.slice(0, 6).map((inv, idx) => (
                 <li key={idx} className="flex gap-1.5">
-                  <span className="font-mono text-cyan-600 dark:text-cyan-400 shrink-0">
-                    0{idx + 1}.
+                  <span className="font-mono text-cyan-600 dark:text-cyan-400 shrink-0 tabular-nums">
+                    {String(idx + 1).padStart(2, '0')}.
                   </span>
                   <span>{inv}</span>
                 </li>
@@ -354,7 +497,19 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             </ul>
           </div>
         );
-      case 6:
+      case 'decisions':
+        return (
+          <div className="space-y-2">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold block">
+              Gợi ý trả lời nhanh 19 Quyết định
+            </span>
+            <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+              Bấm trực tiếp các nút D01–D19 ngay trên mặt slide để soi nhanh lựa chọn và lưu ý của từng quyết định mà không cần rời chế độ trình chiếu.
+            </p>
+          </div>
+        );
+      case 'plan':
+      case 'case_study':
         return activeCaseStudy ? (
           <div className="space-y-2.5">
             <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold block">
@@ -370,7 +525,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             </ul>
           </div>
         ) : null;
-      case 7:
+      case 'teachback':
       default:
         return (
           <div className="space-y-2">
@@ -385,10 +540,19 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
     }
   };
 
+  // Timer color status for 10-minute presentation
+  const totalBudget = tenMinConfig?.totalSeconds ?? 600;
+  const timerTone =
+    elapsedSec > totalBudget
+      ? 'text-rose-700 dark:text-rose-300 border-rose-500/50 bg-rose-500/12'
+      : elapsedSec >= totalBudget - 90
+      ? 'text-amber-800 dark:text-amber-300 border-amber-500/50 bg-amber-500/12'
+      : 'text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900';
+
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-[#F8FAFC] dark:bg-[#070A12] text-slate-900 dark:text-slate-100 transition-colors relative">
       {/* Top Presenter Bar (56px) */}
-      <header className="h-14 shrink-0 z-30 flex items-center justify-between gap-4 px-4 sm:px-6 bg-white/95 dark:bg-[#080C16]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800/80">
+      <header className="h-14 shrink-0 z-30 flex items-center justify-between gap-3 px-4 sm:px-6 bg-white/95 dark:bg-[#080C16]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800/80">
         <div className="flex items-center gap-3 min-w-0">
           <span className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shrink-0">
             {topicData.icon}
@@ -396,12 +560,20 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
               <span className="text-cyan-700 dark:text-cyan-400 font-semibold">
-                Keynote · Visual-First
+                {isTenMinDeck ? '10-Min Keynote' : 'Keynote · Visual-First'}
               </span>
               <span>·</span>
               <span className="tabular-nums font-semibold text-slate-700 dark:text-slate-200">
-                {slideIndex + 1} / {SLIDE_LABELS.length}
+                {slideIndex + 1} / {totalSlides}
               </span>
+              {currentTenMinSpec && (
+                <>
+                  <span>·</span>
+                  <span className="tabular-nums text-amber-700 dark:text-amber-400 font-semibold">
+                    {currentTenMinSpec.timeLabel}
+                  </span>
+                </>
+              )}
             </div>
             <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate leading-tight">
               {topicData.name}
@@ -409,9 +581,13 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
           </div>
         </div>
 
-        {/* Center 8-Segment Discrete Progress */}
-        <div className="hidden md:grid grid-cols-8 gap-1.5 w-48 lg:w-64 shrink-0">
-          {SLIDE_LABELS.map((label, idx) => (
+        {/* Center Discrete Progress (8 or 10 segments) */}
+        <div
+          className={`hidden xl:grid gap-1.5 w-56 shrink-0 ${
+            totalSlides === 10 ? 'grid-cols-10' : 'grid-cols-8'
+          }`}
+        >
+          {slideLabels.map((label, idx) => (
             <button
               key={label}
               type="button"
@@ -430,13 +606,62 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
         </div>
 
         {/* Right Controls */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Live 10:00 Presenter Timer (for 10-Min Keynote Deck) */}
+          {isTenMinDeck && (
+            <div
+              className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono tabular-nums transition-colors ${timerTone}`}
+            >
+              <Clock className="w-3.5 h-3.5 shrink-0" />
+              <span className="font-semibold">
+                {formatMmSs(elapsedSec)} / {formatMmSs(totalBudget)}
+              </span>
+              <button
+                type="button"
+                onClick={() => setTimerRunning((r) => !r)}
+                aria-label={timerRunning ? 'Tạm dừng đồng hồ 10 phút' : 'Bắt đầu bấm giờ 10 phút'}
+                className="p-0.5 rounded hover:bg-black/10 dark:hover:bg-white/10"
+              >
+                {timerRunning ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTimerRunning(false);
+                  setElapsedSec(0);
+                }}
+                aria-label="Đặt lại đồng hồ 10 phút"
+                className="p-0.5 rounded hover:bg-black/10 dark:hover:bg-white/10"
+              >
+                <RotateCcw className="w-3 h-3" />
+              </button>
+            </div>
+          )}
+
+          {/* Quick Glossary Button (WAL, Replay, Quarantine...) */}
+          {isTenMinDeck && (
+            <button
+              type="button"
+              onClick={() => setGlossaryPopoverOpen((prev) => !prev)}
+              aria-pressed={glossaryPopoverOpen}
+              title="Tra nhanh thuật ngữ (WAL, Replay, Quarantine...)"
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+                glossaryPopoverOpen
+                  ? 'bg-cyan-500/15 border-cyan-500/45 text-cyan-800 dark:text-cyan-200'
+                  : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden md:inline">Thuật ngữ</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setShowSpeakerNotes((prev) => !prev)}
             aria-pressed={showSpeakerNotes}
             title="Bật/tắt Ghi chú giảng viên (Phím N)"
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+            className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
               showSpeakerNotes
                 ? 'bg-amber-500/15 border-amber-500/45 text-amber-800 dark:text-amber-200'
                 : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
@@ -478,12 +703,30 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
           key={`${topicData.id}-${slideIndex}`}
           className="flex-1 min-h-0 w-full rounded-2xl bg-white dark:bg-[#0B101D] border border-slate-200 dark:border-slate-800/90 p-5 sm:p-6 lg:p-7 flex flex-col gap-4 relative overflow-y-auto lg:overflow-hidden"
         >
-          {/* SLIDE 1: ELI5 2-TIER SVG ANALOGY FLOW */}
-          {slideIndex === 0 && (
+          {/* SLIDE: HOOK & PATTERN DEFINITION (10-Min Slide 01) */}
+          {currentSlideKind === 'hook' && tenMinConfig && (
+            <>
+              <div className="shrink-0 flex items-center justify-between gap-2">
+                <div>
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-rose-700 dark:text-rose-400 font-semibold block mb-1">
+                    Slide {slideNumPadded} · Hook &amp; Bản Chất Pattern ({currentTenMinSpec?.timeLabel})
+                  </span>
+                  <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold font-display tracking-tight text-slate-900 dark:text-white text-balance">
+                    Transactional Outbox + NATS JetStream giải quyết gì?
+                  </h2>
+                </div>
+              </div>
+              <HookEssenceVisual hook={tenMinConfig.hookHighlight} />
+            </>
+          )}
+
+          {/* SLIDE: ELI5 2-TIER SVG ANALOGY FLOW */}
+          {currentSlideKind === 'eli5' && (
             <>
               <div className="shrink-0">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-cyan-700 dark:text-cyan-400 font-semibold block mb-1">
-                  Slide 01 · Feynman Bước 1 — Ẩn dụ đời thường (ELI5)
+                  Slide {slideNumPadded} · Feynman Bước 1 — Ẩn dụ đời thường (ELI5)
+                  {currentTenMinSpec ? ` · ${currentTenMinSpec.timeLabel}` : ''}
                 </span>
                 <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold font-display tracking-tight text-slate-900 dark:text-white text-balance">
                   {guide.everydayAnalogy.title}
@@ -493,12 +736,13 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             </>
           )}
 
-          {/* SLIDE 2: INTERACTIVE 3-ERA BOTTLENECK FLOW */}
-          {slideIndex === 1 && (
+          {/* SLIDE: INTERACTIVE 3-ERA BOTTLENECK FLOW */}
+          {currentSlideKind === 'evolution' && (
             <>
               <div className="shrink-0">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-cyan-700 dark:text-cyan-400 font-semibold block mb-1">
-                  Slide 02 · Nỗi đau lịch sử & Điểm nghẽn (Bottleneck Flow)
+                  Slide {slideNumPadded} · Nỗi đau lịch sử &amp; Điểm nghẽn (Tại sao cần dùng?)
+                  {currentTenMinSpec ? ` · ${currentTenMinSpec.timeLabel}` : ''}
                 </span>
                 <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold font-display tracking-tight text-slate-900 dark:text-white text-balance">
                   Vì sao kiến trúc thế hệ cũ gãy khi tăng tải?
@@ -508,12 +752,13 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             </>
           )}
 
-          {/* SLIDE 3: INTERACTIVE MYTH -> REALITY FLIP CARDS */}
-          {slideIndex === 2 && (
+          {/* SLIDE: INTERACTIVE MYTH -> REALITY FLIP CARDS */}
+          {currentSlideKind === 'myths' && (
             <>
               <div className="shrink-0">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-amber-700 dark:text-amber-400 font-semibold block mb-1">
-                  Slide 03 · Feynman Bước 2 — Xóa lỗ hổng kiến thức
+                  Slide {slideNumPadded} · Feynman Bước 2 — Ngộ nhận &amp; Lưu ý chí mạng
+                  {currentTenMinSpec ? ` · ${currentTenMinSpec.timeLabel}` : ''}
                 </span>
                 <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold font-display tracking-tight text-slate-900 dark:text-white text-balance">
                   3 ngộ nhận khiến hệ thống sập trên Production
@@ -523,13 +768,14 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             </>
           )}
 
-          {/* SLIDE 4: FULL-FOCUS LIVE ARCHITECTURE + 1-CLICK FAULT INJECTION */}
-          {slideIndex === 3 && (
+          {/* SLIDE: FULL-FOCUS LIVE ARCHITECTURE + 1-CLICK FAULT INJECTION */}
+          {currentSlideKind === 'architecture' && (
             <>
               <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
                   <span className="text-[11px] font-mono uppercase tracking-wider text-violet-700 dark:text-violet-400 font-semibold">
-                    Slide 04 · Kiến trúc sống &amp; Tiêm lỗi 1-Click
+                    Slide {slideNumPadded} · Kiến trúc sống &amp; Tiêm lỗi 1-Click
+                    {currentTenMinSpec ? ` · ${currentTenMinSpec.timeLabel}` : ''}
                   </span>
                 </div>
 
@@ -628,7 +874,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
                 </div>
               </div>
 
-              {/* Maximized Live PacketFlowCanvas (~78% stage area) */}
+              {/* Maximized Live PacketFlowCanvas */}
               <div className="flex-1 min-h-[300px] flex flex-col justify-center">
                 <PacketFlowCanvas
                   topicId={topicData.id}
@@ -692,7 +938,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
                 </div>
               </div>
 
-              {/* Floating Inspect Popover for Slide 4 */}
+              {/* Floating Inspect Popover */}
               {showArchDetails && (
                 <div className="absolute bottom-16 right-6 z-20 w-[92%] sm:w-[440px] max-h-[65%] overflow-y-auto rounded-xl p-4 bg-slate-950 text-slate-100 border border-slate-700 shadow-2xl space-y-3">
                   <div className="flex items-center justify-between border-b border-slate-800 pb-2">
@@ -740,13 +986,14 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             </>
           )}
 
-          {/* SLIDE 5: FULL-FOCUS LIVE SEQUENCE + WIRE POPOVER */}
-          {slideIndex === 4 && activeSeqScenario && (
+          {/* SLIDE: FULL-FOCUS LIVE SEQUENCE + WIRE POPOVER */}
+          {currentSlideKind === 'sequence' && activeSeqScenario && (
             <>
               <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
                   <span className="text-[11px] font-mono uppercase tracking-wider text-cyan-700 dark:text-cyan-400 font-semibold block">
-                    Slide 05 · Sequence &amp; Hợp đồng mạng
+                    Slide {slideNumPadded} · Sequence &amp; Hợp đồng mạng
+                    {currentTenMinSpec ? ` · ${currentTenMinSpec.timeLabel}` : ''}
                   </span>
                 </div>
 
@@ -907,12 +1154,13 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             </>
           )}
 
-          {/* SLIDE 6: 5-DIMENSION VISUAL SCORE CHART + CONTEXT RECOMMENDER */}
-          {slideIndex === 5 && (
+          {/* SLIDE: 5-DIMENSION VISUAL SCORE CHART + CONTEXT RECOMMENDER */}
+          {currentSlideKind === 'tradeoff' && (
             <>
               <div className="shrink-0">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-400 font-semibold block mb-1">
-                  Slide 06 · Biểu đồ Đánh đổi 5 Chiều (Senior Trade-offs)
+                  Slide {slideNumPadded} · Biểu đồ Đánh đổi 5 Chiều &amp; Pros / Cons
+                  {currentTenMinSpec ? ` · ${currentTenMinSpec.timeLabel}` : ''}
                 </span>
                 <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold font-display tracking-tight text-slate-900 dark:text-white text-balance">
                   Chọn bối cảnh hệ thống để xem kiến trúc tối ưu
@@ -926,13 +1174,53 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             </>
           )}
 
-          {/* SLIDE 7: QUANTITATIVE BEFORE/AFTER IMPACT CHART */}
-          {slideIndex === 6 && activeCaseStudy && (
+          {/* SLIDE: 19 APPROVED DECISIONS (4 PILLARS) + QUICK GLOSSARY (10-Min Slide 08) */}
+          {currentSlideKind === 'decisions' &&
+            tenMinConfig &&
+            topicData.evolution.approvedDecisions && (
+              <>
+                <div className="shrink-0">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-amber-700 dark:text-amber-400 font-semibold block mb-1">
+                    Slide {slideNumPadded} · Bản đồ 19 Quyết Định Kiến Trúc &amp; Tra nhanh thuật ngữ ({currentTenMinSpec?.timeLabel})
+                  </span>
+                  <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold font-display tracking-tight text-slate-900 dark:text-white text-balance">
+                    19 Approved Decisions gom gọn trong 4 Trụ Cột
+                  </h2>
+                </div>
+                <DecisionsAndGlossaryVisual
+                  pillars={tenMinConfig.decisionPillars}
+                  approvedDecisions={topicData.evolution.approvedDecisions}
+                  quickGlossaryTerms={quickGlossaryTerms}
+                  onOpenGlossaryTerm={handleOpenGlossaryTerm}
+                />
+              </>
+            )}
+
+          {/* SLIDE: 4-PHASE IMPLEMENTATION PLAN + BEFORE/AFTER IMPACT (10-Min Slide 09) */}
+          {currentSlideKind === 'plan' && topicData.implementationPlan && (
+            <>
+              <div className="shrink-0">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-cyan-700 dark:text-cyan-400 font-semibold block mb-1">
+                  Slide {slideNumPadded} · Implementation Plan 4 Phase &amp; Kết quả Production ({currentTenMinSpec?.timeLabel})
+                </span>
+                <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold font-display tracking-tight text-slate-900 dark:text-white text-balance">
+                  Lộ trình triển khai thực chiến từ Tuần 1 tới Production
+                </h2>
+              </div>
+              <ImplementationPlanSlideVisual
+                phases={topicData.implementationPlan}
+                impactMetrics={guide.visualDeck.impactMetrics}
+              />
+            </>
+          )}
+
+          {/* SLIDE: QUANTITATIVE BEFORE/AFTER IMPACT CHART (Standard 8-Slide Mode) */}
+          {currentSlideKind === 'case_study' && activeCaseStudy && (
             <>
               <div className="shrink-0">
                 <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-mono text-slate-500 dark:text-slate-400 mb-1">
                   <span className="text-cyan-700 dark:text-cyan-400 font-semibold uppercase tracking-wider">
-                    Slide 07 · Case Study Thực Chiến
+                    Slide {slideNumPadded} · Case Study Thực Chiến
                   </span>
                   <span>·</span>
                   <span>{activeCaseStudy.companyOrDomain}</span>
@@ -952,16 +1240,32 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             </>
           )}
 
-          {/* SLIDE 8: FEYNMAN STEP 4 — COMPACT 2-COLUMN TEACH-BACK CHECK */}
-          {slideIndex === 7 && (
+          {/* SLIDE: FEYNMAN STEP 4 — COMPACT 2-COLUMN TEACH-BACK CHECK */}
+          {currentSlideKind === 'teachback' && (
             <>
-              <div className="shrink-0">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-400 font-semibold block mb-1">
-                  Slide 08 · Feynman Bước 4 — Tự giảng lại (Teach-Back Check)
-                </span>
-                <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold font-display tracking-tight text-slate-900 dark:text-white text-balance">
-                  Diễn đạt lại thật đơn giản để chốt kiến thức gốc
-                </h2>
+              <div className="shrink-0 flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-400 font-semibold block mb-1">
+                    Slide {slideNumPadded} · Feynman Bước 4 — Chốt Nguyên Lý &amp; Teach-Back / Q&amp;A
+                    {currentTenMinSpec ? ` · ${currentTenMinSpec.timeLabel}` : ''}
+                  </span>
+                  <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold font-display tracking-tight text-slate-900 dark:text-white text-balance">
+                    Diễn đạt lại thật đơn giản để chốt kiến thức gốc
+                  </h2>
+                </div>
+
+                {isTenMinDeck && (
+                  <button
+                    type="button"
+                    onClick={() => setShowPrinciplesPopover((p) => !p)}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/20 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>
+                      Xem đủ {topicData.mentalModel.invariants.length} Nguyên lý
+                    </span>
+                  </button>
+                )}
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 min-h-0">
@@ -1079,10 +1383,117 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
                   </div>
                 </div>
               </div>
+
+              {/* 15 Non-Negotiable Principles Overlay Popover */}
+              {showPrinciplesPopover && (
+                <div className="absolute inset-4 sm:inset-6 z-20 rounded-xl p-5 bg-slate-950/98 text-slate-100 border border-slate-700 shadow-2xl flex flex-col gap-3">
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-2.5 shrink-0">
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                      <span className="text-xs font-mono uppercase tracking-wider font-bold text-emerald-400">
+                        {topicData.mentalModel.topicTitle}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowPrinciplesPopover(false)}
+                      aria-label="Đóng bảng 15 nguyên lý"
+                      className="text-slate-400 hover:text-white"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="flex-1 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-2.5 pr-1">
+                    {topicData.mentalModel.invariants.map((inv, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-lg p-2.5 bg-slate-900 border border-slate-800 flex items-start gap-2 text-xs leading-relaxed"
+                      >
+                        <span className="font-mono font-bold text-cyan-400 tabular-nums shrink-0">
+                          {String(idx + 1).padStart(2, '0')}.
+                        </span>
+                        <span className="text-slate-200">{inv}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </>
           )}
         </div>
       </main>
+
+      {/* Global Quick Glossary Popover (Accessible on ANY Slide for instant Q&A) */}
+      {glossaryPopoverOpen && activeGlossaryTerm && (
+        <div
+          role="dialog"
+          aria-label="Tra nhanh thuật ngữ kiến trúc"
+          className="fixed top-16 right-4 sm:right-6 z-40 w-[calc(100%-2rem)] sm:w-[460px] max-h-[75vh] overflow-y-auto rounded-2xl p-4 bg-slate-950 text-slate-100 border border-slate-700 shadow-2xl flex flex-col gap-3.5"
+        >
+          <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
+            <div className="flex items-center gap-2">
+              <BookOpen className="w-4 h-4 text-cyan-400" />
+              <span className="text-xs font-mono uppercase tracking-wider font-bold text-cyan-400">
+                Tra nhanh thuật ngữ (Q&amp;A)
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setGlossaryPopoverOpen(false)}
+              aria-label="Đóng bảng tra thuật ngữ"
+              className="text-slate-400 hover:text-white"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* 8 Hot Term Chips */}
+          <div className="flex flex-wrap gap-1.5">
+            {quickGlossaryTerms.map((term) => {
+              const isSelected = term.id === activeGlossaryTerm.id;
+              const chipLabel = term.term.split(' (')[0].split(' vs ')[0];
+              return (
+                <button
+                  key={term.id}
+                  type="button"
+                  onClick={() => setActiveGlossaryId(term.id)}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-mono transition-colors border ${
+                    isSelected
+                      ? 'bg-cyan-500 text-slate-950 border-cyan-400 font-bold'
+                      : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-cyan-500/50'
+                  }`}
+                >
+                  {chipLabel}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Term Details */}
+          <div className="rounded-xl p-3.5 bg-slate-900 border border-slate-800 space-y-2.5">
+            <div>
+              <span className="text-[10px] font-mono uppercase tracking-wider text-amber-400 font-semibold">
+                {activeGlossaryTerm.category}
+              </span>
+              <h4 className="text-sm font-bold font-display text-white mt-0.5">
+                {activeGlossaryTerm.term}
+              </h4>
+            </div>
+            <p className="text-xs text-cyan-200 font-medium leading-relaxed">
+              {activeGlossaryTerm.shortDefinition}
+            </p>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              {activeGlossaryTerm.deepExplanation}
+            </p>
+            <div className="pt-2 border-t border-slate-800 text-xs text-rose-300 leading-relaxed">
+              <strong className="font-mono uppercase text-[10.5px] text-rose-400 mr-1.5">
+                Bẫy Production:
+              </strong>
+              {activeGlossaryTerm.commonPitfall}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Right Slide-Over Speaker Notes Drawer (Overlay — never shifts slide stage!) */}
       {showSpeakerNotes && (
@@ -1093,8 +1504,9 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
           <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <MessageSquareText className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-              <span className="text-xs font-mono uppercase tracking-wider font-bold text-slate-900 dark:text-white">
-                Speaker Notes · Slide 0{slideIndex + 1}
+              <span className="text-xs font-mono uppercase tracking-wider font-bold text-slate-900 dark:text-white tabular-nums">
+                Speaker Notes · Slide {slideNumPadded}
+                {currentTenMinSpec ? ` (${currentTenMinSpec.timeLabel})` : ''}
               </span>
             </div>
             <button
@@ -1108,14 +1520,45 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
-            <div className="rounded-xl p-3.5 bg-amber-50/80 dark:bg-amber-950/25 border border-amber-500/35 space-y-1">
-              <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-amber-800 dark:text-amber-300 block">
-                Gợi ý dẫn giảng Feynman
-              </span>
-              <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-100 leading-relaxed">
-                {guide.speakerCues[slideIndex]}
-              </p>
-            </div>
+            {currentTenMinSpec ? (
+              <>
+                <div className="rounded-xl p-3.5 bg-amber-50/80 dark:bg-amber-950/25 border border-amber-500/35 space-y-2">
+                  <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider font-bold text-amber-800 dark:text-amber-300">
+                    <span>Kịch bản nói ({currentTenMinSpec.timeLabel})</span>
+                    <span className="tabular-nums">{currentTenMinSpec.durationSec}s</span>
+                  </div>
+                  <p className="text-xs font-semibold text-slate-900 dark:text-white leading-snug">
+                    {currentTenMinSpec.goal}
+                  </p>
+                  <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-200 leading-relaxed pt-1">
+                    {currentTenMinSpec.scriptBullets.map((b, i) => (
+                      <li key={i} className="flex items-start gap-1.5">
+                        <span className="text-amber-600 dark:text-amber-400 font-mono shrink-0">→</span>
+                        <span>{b}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="rounded-xl p-3.5 bg-rose-50/70 dark:bg-rose-950/20 border border-rose-500/35 space-y-1">
+                  <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-rose-700 dark:text-rose-400 block">
+                    Bẫy Q&amp;A có thể gặp
+                  </span>
+                  <p className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed">
+                    {currentTenMinSpec.qaTrap}
+                  </p>
+                </div>
+              </>
+            ) : (
+              <div className="rounded-xl p-3.5 bg-amber-50/80 dark:bg-amber-950/25 border border-amber-500/35 space-y-1">
+                <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-amber-800 dark:text-amber-300 block">
+                  Gợi ý dẫn giảng Feynman
+                </span>
+                <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-100 leading-relaxed">
+                  {guide.speakerCues[slideIndex]}
+                </p>
+              </div>
+            )}
 
             <div className="rounded-xl p-3.5 bg-slate-50 dark:bg-[#0F1627] border border-slate-200 dark:border-slate-800">
               {renderSpeakerDeepNotes()}
@@ -1142,9 +1585,9 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             <span className="hidden sm:inline">Trang trước</span>
           </button>
 
-          {/* 8-Slide Jump Filmstrip */}
+          {/* Dynamic 8-Slide or 10-Slide Jump Filmstrip */}
           <div className="flex items-center gap-1 overflow-x-auto py-0.5">
-            {SLIDE_LABELS.map((label, idx) => {
+            {slideLabels.map((label, idx) => {
               const isActive = idx === slideIndex;
               return (
                 <button
@@ -1152,7 +1595,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
                   type="button"
                   onClick={() => setSlideIndex(idx)}
                   aria-current={isActive ? 'step' : undefined}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-mono whitespace-nowrap shrink-0 transition-colors ${
+                  className={`px-2 py-1 rounded-lg text-[11px] font-mono whitespace-nowrap shrink-0 transition-colors ${
                     isActive
                       ? 'bg-cyan-500/15 dark:bg-cyan-500/20 text-cyan-800 dark:text-cyan-200 border border-cyan-500/40 font-semibold'
                       : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/70 border border-transparent'
@@ -1164,11 +1607,11 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             })}
           </div>
 
-          {slideIndex < SLIDE_LABELS.length - 1 ? (
+          {slideIndex < totalSlides - 1 ? (
             <button
               type="button"
               onClick={() =>
-                setSlideIndex((prev) => Math.min(SLIDE_LABELS.length - 1, prev + 1))
+                setSlideIndex((prev) => Math.min(totalSlides - 1, prev + 1))
               }
               className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 hover:bg-cyan-500 dark:hover:bg-cyan-400 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >

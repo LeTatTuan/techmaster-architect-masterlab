@@ -74,7 +74,9 @@ export const CodeLabQuizSection: React.FC<CodeLabQuizSectionProps> = ({
           <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300">
             {mentalModel.invariants.map((inv, idx) => (
               <li key={idx} className="flex items-start gap-2.5 leading-relaxed">
-                <span className="text-cyan-600 dark:text-cyan-400 font-mono font-bold">0{idx + 1}.</span>
+                <span className="text-cyan-600 dark:text-cyan-400 font-mono font-bold tabular-nums shrink-0">
+                  {String(idx + 1).padStart(2, '0')}.
+                </span>
                 <span>{inv}</span>
               </li>
             ))}

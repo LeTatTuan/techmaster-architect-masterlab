@@ -408,7 +408,10 @@ export default function App() {
           )}
 
           {activeSection === 'roadmap' && (
-            <RoadmapSection levels={topicData.roadmap} />
+            <RoadmapSection
+              levels={topicData.roadmap}
+              implementationPlan={topicData.implementationPlan}
+            />
           )}
 
           {activeSection === 'code_lab_quiz' && (

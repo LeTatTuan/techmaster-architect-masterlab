@@ -1190,6 +1190,190 @@ export const feynmanGuides: Record<TopicId, FeynmanGuide> = {
         outcomeShort: '0 mất đơn, 0 trừ tiền kép, DB pool 16%, dọn partition < 50 ms',
       },
     },
+    tenMinuteDeck: {
+      totalSeconds: 600,
+      hookHighlight: {
+        problemTitle: 'Lưu PostgreSQL xong rồi gọi NATS — chỉ 1 cú crash giữa chừng là mất đơn vĩnh viễn (Dual-Write)!',
+        patternDefinition:
+          'Transactional Outbox gộp Business State + Outbox Event trong cùng 1 PostgreSQL ACID Transaction, tách network I/O ra Polling Publisher và bảo vệ đích bằng Consumer Inbox.',
+        meaningLine:
+          'Đổi ảo tưởng "exactly-once qua mạng" lấy kỷ luật thực chiến: Atomic Local Commit + At-Least-Once + Idempotent Consumer.',
+        threeAnchors: [
+          {
+            label: 'Giải quyết bài toán',
+            value: '0 Dual-Write',
+            detail: 'DB & Event cùng commit hoặc cùng rollback trong 1 Tx duy nhất.',
+          },
+          {
+            label: 'Bảo vệ hạ tầng',
+            value: 'Publish ngoài Tx',
+            detail: 'Tắt NATS 5 phút, PostgreSQL Connection Pool vẫn < 20%.',
+          },
+          {
+            label: 'Phòng thủ đích',
+            value: 'Inbox + Quarantine',
+            detail: 'Chặn trùng khi redeliver/replay, cô lập Poison Event trước Term().',
+          },
+        ],
+      },
+      quickGlossaryIds: [
+        'gl_wal',
+        'gl_replay_horizon',
+        'gl_quarantine_dlq',
+        'gl_dual_write',
+        'gl_skip_locked',
+        'gl_fencing_token',
+        'gl_nats_msg_id',
+        'gl_consumer_inbox',
+      ],
+      decisionPillars: [
+        {
+          id: 'pillar_arch',
+          title: 'Nền tảng, DB & Idempotency',
+          rangeLabel: 'D01 – D05',
+          summary: 'PG + Outbox + Polling + JetStream + Inbox; so sánh CDC (WAL) & MongoDB; At-least-once + 4 lớp chống trùng.',
+          decisionCodes: ['Decision 01', 'Decision 02', 'Decision 03', 'Decision 04', 'Decision 05'],
+        },
+        {
+          id: 'pillar_outbox',
+          title: 'Outbox, Publisher & Ordering',
+          rangeLabel: 'D06 – D10',
+          summary: '15 metadata; 5 nhóm lỗi độc lập; SKIP LOCKED + Lease + Fencing (không Redis lock); Ordering A+B+D.',
+          decisionCodes: ['Decision 06', 'Decision 07', 'Decision 08', 'Decision 09', 'Decision 10'],
+        },
+        {
+          id: 'pillar_schema',
+          title: 'Schema, Payload & NATS Topology',
+          rangeLabel: 'D11 – D13',
+          summary: 'Tách event_version ≠ aggregate_version; Hybrid Event ít PII; Subject 4 cấp & Stream theo Operational Boundary.',
+          decisionCodes: ['Decision 11', 'Decision 12', 'Decision 13'],
+        },
+        {
+          id: 'pillar_consumer',
+          title: 'Consumer ACK, Scale & Cleanup',
+          rangeLabel: 'D14 – D19',
+          summary: 'AckExplicit sau commit; Quarantine trước Term(); Consistent Hash + Lease; Inbox ≥ Replay Horizon; Partition DROP.',
+          decisionCodes: ['Decision 14', 'Decision 15', 'Decision 16', 'Decision 17', 'Decision 18', 'Decision 19'],
+        },
+      ],
+      slideSpecs: [
+        {
+          label: '01 Hook',
+          durationSec: 45,
+          timeLabel: '00:45',
+          goal: 'Mở màn bằng nỗi đau Dual-Write, định nghĩa Pattern trong 1 câu và chốt 3 ý nghĩa cốt lõi.',
+          scriptBullets: [
+            '0:00–0:15: Đặt tình huống: API commit đơn vào PostgreSQL xong thì crash trước khi gọi NATS → mất đơn ngầm (Dual-Write).',
+            '0:15–0:30: Chốt định nghĩa: Outbox gộp Business + Event vào 1 ACID Tx, đẩy phần gọi mạng ra Polling Publisher riêng.',
+            '0:30–0:45: Nhấn mạnh ý nghĩa: Không ảo tưởng exactly-once; chọn At-least-once + Idempotent Consumer.',
+          ],
+          qaTrap: 'Nếu hỏi "Sao không dùng 2PC giữa PostgreSQL và NATS?": NATS không hỗ trợ XA/2PC và 2PC gây giữ lock chéo, giảm throughput mạnh.',
+        },
+        {
+          label: '02 ELI5',
+          durationSec: 60,
+          timeLabel: '01:00',
+          goal: 'Giúp cả người không chuyên hiểu ngay luồng 4 mắt xích qua ẩn dụ "Sổ + Hộp thư đi".',
+          scriptBullets: [
+            'Click lần lượt 4 khối trên sơ đồ 2 tầng để sáng cầu nối Đời thực ↔ Hệ thống.',
+            'Nhấn mạnh điểm ăn tiền: Hộp thư đi đặt ngay trên cùng mặt bàn với Sổ kế toán = cùng 1 ACID Tx.',
+            'Sổ chấm nhận của thủ kho (Inbox) giải thích ngay vì sao giao nhầm 2 bản vẫn chỉ xuất kho 1 lần.',
+          ],
+          qaTrap: 'Nếu hỏi "Vậy có chậm hơn gọi thẳng NATS không?": Trễ thêm 50–250 ms polling nhưng đổi lại 0 mất đơn và DB không bao giờ bị treo theo Broker.',
+        },
+        {
+          label: '03 Tiến hóa',
+          durationSec: 60,
+          timeLabel: '01:00',
+          goal: 'Chứng minh tại sao phải đi qua 3 thế hệ mới ra được Baseline D01–D05.',
+          scriptBullets: [
+            'Bấm qua 3 mốc: (1) Naive Dual-Write mất đơn → (2) Gọi NATS trong DB Tx làm đầy DB Pool 98% → (3) Bỏ Inbox gây trừ tiền kép.',
+            'Chốt lý do tồn tại: Outbox giải quyết Thế hệ 1, Publish ngoài Tx giải quyết Thế hệ 2, Inbox giải quyết Thế hệ 3.',
+          ],
+          qaTrap: 'Nhấn mạnh Counterexample sớm: nếu chỉ làm log/clickstream chấp nhận mất 0.1% hoặc Modular Monolith 1 DB thì KHÔNG cần Outbox.',
+        },
+        {
+          label: '04 Kiến trúc',
+          durationSec: 90,
+          timeLabel: '01:30',
+          goal: 'Demo sống kiến trúc 5 node + bấm 3 nút Tiêm lỗi 1-click (trọng tâm kỹ thuật nhất bài).',
+          scriptBullets: [
+            '0:00–0:35: Chạy nhanh 4 bước luồng chuẩn (Atomic Tx → SKIP LOCKED + Lease → PubAck → Inbox + AckExplicit).',
+            '0:35–1:05: Bấm "Crash sau PubAck" và "Crash trước ACK" để chứng minh Fencing Token + Nats-Msg-Id + Inbox tự cứu hệ thống.',
+            '1:05–1:30: Bấm "Poison Event" để chỉ rõ trình tự bắt buộc: ghi `event_quarantine` TRƯỚC khi gọi `Term()`.',
+          ],
+          qaTrap: 'Nếu hỏi "Fencing Token có chặn được duplicate network publish không?": KHÔNG! Nó chỉ chặn stale worker ghi đè DB; gói trùng trên mạng do `Nats-Msg-Id` & Inbox chặn.',
+        },
+        {
+          label: '05 Sequence',
+          durationSec: 75,
+          timeLabel: '01:15',
+          goal: 'Cho khán giả thấy bằng chứng cấp wire-level: SQL ngắn 1.5 ms, header `Nats-Msg-Id` và `AckExplicit`.',
+          scriptBullets: [
+            'Chỉ vào khung `OPT` (crash recovery) trên Sequence Canvas và mở nút "Soi Wire Frame".',
+            'Đọc đúng 2 dòng code quyết định: `FOR UPDATE SKIP LOCKED` (commit ngay trước network I/O) và `ON CONFLICT DO NOTHING` trước `msg.ack()`.',
+            'Chuyển nhanh sang kịch bản 2 để chỉ `NakWithDelay` xử lý Sequence Gap (D10).',
+          ],
+          qaTrap: 'Nếu hỏi "Nhỡ 1 Aggregate Version phát sinh nhiều event thì sao?": Đó chính là câu hỏi mở của Topic 20 (cần thêm `event_ordinal` nếu cho phép >1 event/version).',
+        },
+        {
+          label: '06 Đánh đổi',
+          durationSec: 60,
+          timeLabel: '01:00',
+          goal: 'Làm rõ Pros/Cons, Trade-offs: Polling vs CDC (`WAL`) vs MongoDB vs Counterexample (D02–D03, D11–D13).',
+          scriptBullets: [
+            'So trực diện Polling Outbox vs CDC/Debezium: Polling chậm hơn chút (50–250ms) nhưng tránh vận hành Kafka Connect & rủi ro **WAL Bloat** từ Replication Slot.',
+            'Bấm 3 nút Bối cảnh (đặc biệt nút Counterexample) để chứng minh tư duy kiến trúc trưởng thành: biết khi nào KHÔNG dùng.',
+            'Gợi mở nhanh Decision 03: không bê nguyên locking/Tx semantics của PostgreSQL sang MongoDB Change Streams.',
+          ],
+          qaTrap: 'Nếu khán giả hỏi "WAL là gì và WAL bloat xảy ra thế nào?": Bấm ngay nút `Thuật ngữ` → chip `WAL` trên TopBar!',
+        },
+        {
+          label: '07 Lưu ý',
+          durationSec: 60,
+          timeLabel: '01:00',
+          goal: 'Khắc sâu 3 ngộ nhận chí mạng & lưu ý vận hành (D06, D15, D18, D19).',
+          scriptBullets: [
+            'Lật từng thẻ: (1) `PUBLISHED` chỉ là `PubAck` ≠ Consumer xong việc; (2) `Nats-Msg-Id` KHÔNG thay được Inbox; (3) `Term()` KHÔNG tự tạo DLQ.',
+            'Nhấn thêm 2 lưu ý vàng: giữ Inbox ≥ **Replay Horizon** (90 ngày) và không bao giờ drop partition Outbox còn bản ghi `FAILED`.',
+          ],
+          qaTrap: 'Hỏi ngược khán giả: "Nếu JetStream giữ 30 ngày, Archive 90 ngày, mà Inbox chỉ giữ 30 ngày thì chuyện gì xảy ra khi Replay ngày 60?" → Duplicate side-effect!',
+        },
+        {
+          label: '08 19 Decisions',
+          durationSec: 45,
+          timeLabel: '00:45',
+          goal: 'Cho thấy toàn cảnh đủ 19/19 Approved Decisions gom vào 4 trụ cột + thanh tra nhanh thuật ngữ.',
+          scriptBullets: [
+            'Quét nhanh 4 trụ cột (`D01–D05`, `D06–D10`, `D11–D13`, `D14–D19`) — không đọc từng dòng mà chỉ khẳng định kiến trúc đã khóa đủ 19 quyết định.',
+            'Chủ động bấm mẫu 1 chip thuật ngữ (`Quarantine` hoặc `Replay`) hoặc 1 chip quyết định (`D17`) để cho thấy độ sâu sẵn sàng Q&A.',
+          ],
+          qaTrap: 'Nếu hỏi về D16–D17: nhấn mạnh JetStream KHÔNG tự chia partition theo key như Kafka, và cấm dùng `hash(key) % worker_count`.',
+        },
+        {
+          label: '09 Plan 4 Phase',
+          durationSec: 60,
+          timeLabel: '01:00',
+          goal: 'Chốt lộ trình triển khai 4 Phase thực chiến (Tuần 1 → 4+) kèm số liệu Before/After.',
+          scriptBullets: [
+            'Đi nhanh 4 Phase: P1 Atomic Outbox → P2 Fenced Polling Publisher → P3 Consumer Inbox & Quarantine → P4 Partitioning, Archive & Replay Drill.',
+            'Chốt bằng 3 con số định lượng: Ghost Orders `0.42% → 0.00%`, DB Pool khi lag `98% → 16%`, dọn 100M dòng `4 giờ DELETE → < 50 ms DROP`.',
+          ],
+          qaTrap: 'Nếu hỏi bước tiếp theo sau 19 quyết định là gì: chuyển sang Topics 20–32 (`NOT STARTED`), bắt đầu từ Topic 20 Outbox Schema & Indexes.',
+        },
+        {
+          label: '10 Chốt & Q&A',
+          durationSec: 45,
+          timeLabel: '00:45',
+          goal: 'Khóa lại 3 nguyên lý xương sống (từ 15 Non-Negotiable Principles) và mở Q&A / Code Lab.',
+          scriptBullets: [
+            'Chốt 1 câu để khán giả nhớ cả tuần: "Atomic ở DB cục bộ, tách mạng ra ngoài Tx, và làm Consumer lũy đẳng trước khi ACK."',
+            'Mời khán giả đối chiếu Rubric 3 ý hoặc bấm nhảy thẳng vào 3 bài Code Lab TypeScript/PostgreSQL.',
+          ],
+          qaTrap: 'Dùng nút "Xem đủ 15 Nguyên lý" ngay trên slide nếu Q&A cần đối chiếu từng invariant trong file thiết kế.',
+        },
+      ],
+    },
   },
 };
 

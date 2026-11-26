@@ -11,9 +11,13 @@ Playbook này là điểm vào chuẩn cho mọi tác vụ thiết kế, mở r�
 
 ## 1. Điều Phối Hệ Sinh Thái Skill (Skill Routing & 2-Lane Workflow)
 
-### A. Quy Tắc 2 Làn Làm Việc
+### A. Quy Tắc 2 Làn Làm Việc & Tuân Thủ Design Handoff (`.md`)
 - **Làn nhanh (Direct Execution)**: Sửa bug nhỏ, chỉnh copy/style cục bộ, thêm 1 câu quiz/glossary → thực thi trực tiếp, không cần hỏi dài dòng.
 - **Làn sâu (Grilling-First)**: Thêm chủ đề kiến trúc mới, tái cấu trúc layout/điều hướng lớn, bổ sung loại biểu đồ/slide mới → ưu tiên chạy 1–2 vòng `grilling` (Design Tree Frontier) để chốt yêu cầu trước khi sửa code.
+- **Quy Tắc Tuân Thủ Design Handoff (`.md`)**: Khi người dùng cung cấp tài liệu Design Handoff đã chốt các quyết định (`APPROVED`), **tài liệu `.md` là nguồn chân lý cao nhất (Source of Truth)**:
+  1. Không hỏi lại các quyết định đã `APPROVED`, không tự ý giản lược/bỏ sót bất kỳ quyết định nào — mọi quyết định `APPROVED` phải ánh xạ 1-1 vào **Sổ Quyết Định (`approvedDecisions`)** ở Mục 1 và xuyên suốt Labs/Glossary/Slides.
+  2. Không tự gộp mất các **Non-Negotiable Design Principles** (liệt kê đầy đủ trong `mentalModel.invariants`) và các bảng **Failure Scenarios** (`failureMatrices`).
+  3. Các chủ đề đang ở trạng thái `NOT STARTED` tuyệt đối **không tự động chọn đáp án hoặc coi là `APPROVED`** — chỉ đưa vào Roadmap mở kèm câu hỏi grilling mở đầu.
 
 ### B. Bảng Định Tuyến Sub-Skill trong `.skills/`
 
@@ -48,7 +52,7 @@ src/
 │   └── feynmanSlideData.ts          # Feynman 4 bước + Visual Slide Deck (Era, Faults, Trade-offs, Impact)
 ├── utils/diagramExport.ts           # Xuất SVG sạch & PNG 2x từ canonical SVG
 └── components/
-    ├── CourseSidebar.tsx            # Sidebar cây 3 Chủ đề × 7 mục con (272px ↔ 68px rail + mobile drawer)
+    ├── CourseSidebar.tsx            # Sidebar cây đa chủ đề × 7 mục con (272px ↔ 68px rail + mobile drawer)
     ├── TopBar.tsx                   # Header ngữ cảnh 56px (Breadcrumb + Chế độ Slide + Light/Dark)
     ├── FeynmanBriefCard.tsx         # Thẻ tóm tắt Feynman 4 bước đầu chủ đề (thu gọn được)
     ├── SlideDeckMode.tsx            # Trình chiếu Keynote 100vh + Speaker Notes Drawer (phím N)
@@ -64,13 +68,13 @@ src/
 
 Mỗi chủ đề kiến trúc trong `SectionId` phải cung cấp đầy đủ 7 phân khu thống nhất:
 
-1. **`evolution` — Lý Do & Tiến Hóa**: Nỗi đau lịch sử theo thời kỳ và ma trận so sánh 5 chiều full-width (`table-fixed` trên `lg+`, stacked cards trên `< lg`, tuyệt đối không cuộn ngang ở desktop).
+1. **`evolution` — Lý Do & Tiến Hóa**: Nỗi đau lịch sử theo thời kỳ, ma trận so sánh 5 chiều full-width (`table-fixed` trên `lg+`, stacked cards trên `< lg`, tuyệt đối không cuộn ngang ở desktop), kèm **Sổ Quyết Định (`approvedDecisions`)** và **Ma Trận Điểm Lỗi (`failureMatrices`)** khi chủ đề đi kèm Design Handoff.
 2. **`primitives` — Kiến Trúc & Sandbox (Gộp 1 Tab)**: Chuyển chế độ bằng segmented control giữa **Kịch bản từng bước (Guided)** và **Live Sandbox & Tiêm lỗi (Fault Injection)** chạy trực tiếp trên cùng một `PacketFlowCanvas` thuần SVG.
 3. **`sequence_contracts` — Sequence & Contracts**: Biểu đồ tuần tự tương tác (`InteractiveSequenceCanvas` với mũi tên UML, activation bars, khối `ALT`/`OPT`/`LOOP`) ghép với `SequenceContractInspector` 5 tab (Schema, Wire Frames, Decoded Payload, Headers/Trailers, Architectural Notes).
-4. **`case_studies` — Case Studies Thực Chiến**: Sự cố quy mô lớn từ các hệ thống thật, kèm chỉ số đo lường Trước/Sau (`tabular-nums`) và bài học rút ra.
+4. **`case_studies` — Case Studies Thực Chiến**: Tối thiểu **3 ví dụ đa domain** (không bó hẹp trong 1 dự án duy nhất) + **≥ 1 Counterexample** ("Khi nào KHÔNG nên dùng"), kèm chỉ số đo lường Trước/Sau (`tabular-nums`) và bài học rút ra.
 5. **`glossary` — Từ Điển Keywords**: Thuật ngữ phân nhóm (`Protocol`, `Pattern`, `Data Structure`, `Anti-Pattern`), tìm kiếm nhanh, có pitfall thực tế.
-6. **`roadmap` — Lộ Trình Kiến Trúc**: 4 cấp bậc Junior → Mid → Senior → Staff kèm câu hỏi phỏng vấn thực chiến & đáp án Senior.
-7. **`code_lab_quiz` — Code Lab & Quiz**: Mental Model, Multi-file Code Lab (`lab1..lab3`), Terminal Simulator và trắc nghiệm tình huống.
+6. **`roadmap` — Lộ Trình Kiến Trúc**: Bám khung 3 chặng (Fundamentals → Project Application → Cross-Project) + chặng mở (nếu có Open Roadmap `NOT STARTED`) kèm câu hỏi phỏng vấn thực chiến & đáp án Senior.
+7. **`code_lab_quiz` — Code Lab & Quiz**: Mental Model (giữ đủ danh sách `Non-Negotiable Principles`), Multi-file Code Lab (`lab1..lab3`), Terminal Simulator và trắc nghiệm tình huống.
 
 ---
 
@@ -91,7 +95,7 @@ Mỗi chủ đề kiến trúc trong `SectionId` phải cung cấp đầy đủ 
 
 ## 5. Chuẩn Ngôn Ngữ: Technical Hybrid Standard
 
-- **Giữ nguyên thuật ngữ tiếng Anh chuẩn quốc tế**: `RESP3`, `PUSH Frame`, `HTTP/2 Multiplexing`, `Protobuf Binary Wire Format`, `gRPC Trailers`, `Client Tracking`, `BCAST`, `Saga Orchestration`, `Pivot Step`, `Compensating Transaction`, `Transactional Outbox`, `Semantic Lock`, `Idempotency Key`.
+- **Giữ nguyên thuật ngữ tiếng Anh chuẩn quốc tế**: `RESP3`, `PUSH Frame`, `HTTP/2 Multiplexing`, `Protobuf Binary Wire Format`, `gRPC Trailers`, `Client Tracking`, `BCAST`, `Saga Orchestration`, `Pivot Step`, `Compensating Transaction`, `Transactional Outbox`, `NATS JetStream`, `FOR UPDATE SKIP LOCKED`, `Fencing Token`, `Nats-Msg-Id`, `PubAck`, `AckExplicit`, `NakWithDelay`, `Term()`, `Consumer Inbox`, `Durable Quarantine`, `Semantic Lock`, `Idempotency Key`.
 - **Tiếng Việt kỹ sư thực chiến cho phần diễn giải**: Rõ ràng, chính xác, không dịch máy gượng ép và **tránh tuyệt đối văn phong AI sáo rỗng** (*"cách mạng hóa"*, *"bức tranh toàn cảnh nhiệm màu"*...). Ghi chú song ngữ ngắn khi giới thiệu thuật ngữ khó lần đầu.
 
 ---
