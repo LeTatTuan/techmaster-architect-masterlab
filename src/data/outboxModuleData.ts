@@ -904,6 +904,8 @@ export const outboxTopicData: FullTopicData = {
       title: 'E-commerce Order Processing: Triệt Tiêu Đơn Hàng "Bốc Hơi" Khi Tách Kho & Giao Vận',
       companyOrDomain: 'E-commerce · Order Fulfillment',
       scaleMetric: '120k đơn/giờ · 0 mất sự kiện',
+      visualKey: 'outbox_ecommerce_ghost',
+      decisionRefs: ['D01', 'D04', 'D05', 'D06', 'D09', 'D14'],
       problem:
         'Khi chuyển từ monolith sang dịch vụ Order, Inventory và Shipping độc lập, cách gọi thẳng Broker sau `COMMIT` làm 0.4% đơn hàng giờ cao điểm đã tạo trong DB nhưng không bao giờ bắn sự kiện tới kho (mất đơn ngầm).',
       architecturalSolution:
@@ -923,6 +925,8 @@ export const outboxTopicData: FullTopicData = {
       title: 'Payment & Subscription Renewal: Chống Gia Hạn Kép & Replay An Toàn 90 Ngày',
       companyOrDomain: 'Fintech · Subscription Billing',
       scaleMetric: '2.5M thuê bao · Replay Horizon 90 ngày',
+      visualKey: 'outbox_payment_replay',
+      decisionRefs: ['D05', 'D09', 'D18'],
       problem:
         'Dịch vụ thanh toán bắn sự kiện `events.payment.payment.succeeded` sang dịch vụ Subscription và Email Notification. Khi sự cố mạng khiến Consumer crash trước ACK và khi vận hành Replay sự kiện ngày thứ 45 từ Archive, khách hàng bị cộng dồn 2 chu kỳ gói.',
       architecturalSolution:
@@ -942,6 +946,8 @@ export const outboxTopicData: FullTopicData = {
       title: 'Inventory Sync & Notification Delivery: Chặn Poison Event Làm Tắc Toàn Bộ Dây Chuyền',
       companyOrDomain: 'Omnichannel Retail · Inventory & Notification',
       scaleMetric: '40k events/s · Per-Aggregate Ordering',
+      visualKey: 'outbox_inventory_quarantine',
+      decisionRefs: ['D10', 'D15', 'D16', 'D17'],
       problem:
         'Một sự kiện tồn kho sai định dạng schema (Poison Event) bị JetStream redeliver liên tục vô hạn, làm tắc hoàn toàn nhánh cập nhật của SKU đó và làm nghẽn worker gửi thông báo cho các SKU khác.',
       architecturalSolution:

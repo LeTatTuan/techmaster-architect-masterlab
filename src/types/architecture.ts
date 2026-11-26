@@ -165,11 +165,18 @@ export interface EvolutionData {
 }
 
 // 4. Case Studies
+export type CaseStudyVisualKey =
+  | 'outbox_ecommerce_ghost'
+  | 'outbox_payment_replay'
+  | 'outbox_inventory_quarantine';
+
 export interface CaseStudyItem {
   id: string;
   title: string;
   companyOrDomain: string;
   scaleMetric: string;
+  visualKey?: CaseStudyVisualKey;
+  decisionRefs?: string[];
   problem: string;
   architecturalSolution: string;
   beforeAfterMetrics: {

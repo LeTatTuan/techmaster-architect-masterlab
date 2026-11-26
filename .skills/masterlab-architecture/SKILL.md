@@ -57,6 +57,8 @@ src/
     ├── FeynmanBriefCard.tsx         # Thẻ tóm tắt Feynman 4 bước đầu chủ đề (thu gọn được)
     ├── SlideDeckMode.tsx            # Trình chiếu Keynote 100vh + Speaker Notes Drawer (phím N)
     ├── slides/SlideVisualBlocks.tsx # Biểu đồ & flow tương tác cho Slide 1, 2, 3, 6, 7
+    ├── icons/SketchArchIcons.tsx    # Bộ 20+ SVG icon vẽ tay kiểu bảng trắng (cảm hứng Koboyo, currentColor)
+    ├── case-studies/                # Lab mô phỏng tương tác Before/After + Live Telemetry cho Mục 4 & Slide Q&A
     ├── diagrams/                    # DiagramViewport (Zoom/Pan/Fit/Focus/Export) & SemanticPassport
     ├── sequence/                    # InteractiveSequenceCanvas & SequenceContractInspector
     └── sections/                    # 7 phân khu nội dung chính
@@ -71,9 +73,9 @@ Mỗi chủ đề kiến trúc trong `SectionId` phải cung cấp đầy đủ 
 1. **`evolution` — Lý Do & Tiến Hóa**: Nỗi đau lịch sử theo thời kỳ, ma trận so sánh 5 chiều full-width (`table-fixed` trên `lg+`, stacked cards trên `< lg`, tuyệt đối không cuộn ngang ở desktop), kèm **Sổ Quyết Định (`approvedDecisions`)** và **Ma Trận Điểm Lỗi (`failureMatrices`)** khi chủ đề đi kèm Design Handoff.
 2. **`primitives` — Kiến Trúc & Sandbox (Gộp 1 Tab)**: Chuyển chế độ bằng segmented control giữa **Kịch bản từng bước (Guided)** và **Live Sandbox & Tiêm lỗi (Fault Injection)** chạy trực tiếp trên cùng một `PacketFlowCanvas` thuần SVG.
 3. **`sequence_contracts` — Sequence & Contracts**: Biểu đồ tuần tự tương tác (`InteractiveSequenceCanvas` với mũi tên UML, activation bars, khối `ALT`/`OPT`/`LOOP`) ghép với `SequenceContractInspector` 5 tab (Schema, Wire Frames, Decoded Payload, Headers/Trailers, Architectural Notes).
-4. **`case_studies` — Case Studies Thực Chiến**: Tối thiểu **3 ví dụ đa domain** (không bó hẹp trong 1 dự án duy nhất) + **≥ 1 Counterexample** ("Khi nào KHÔNG nên dùng"), kèm chỉ số đo lường Trước/Sau (`tabular-nums`) và bài học rút ra.
+4. **`case_studies` — Case Studies Thực Chiến**: Tối thiểu **3 ví dụ đa domain** (không bó hẹp trong 1 dự án duy nhất) + **≥ 1 Counterexample** ("Khi nào KHÔNG nên dùng"), kèm chỉ số đo lường Trước/Sau (`tabular-nums`), bài học rút ra và **Interactive Whiteboard Mini-Lab** (`visualKey` + `decisionRefs` dùng `SketchArchIcons`, chuyển đổi Before/After + kích hoạt sự cố + Live Telemetry Gauges, có thể mở nhanh ngay trong Slide Keynote Q&A Popover).
 5. **`glossary` — Từ Điển Keywords**: Thuật ngữ phân nhóm (`Protocol`, `Pattern`, `Data Structure`, `Anti-Pattern`), tìm kiếm nhanh, có pitfall thực tế.
-6. **`roadmap` — Lộ Trình Kiến Trúc**: Bám khung 3 chặng (Fundamentals → Project Application → Cross-Project) + chặng mở (nếu có Open Roadmap `NOT STARTED`) kèm câu hỏi phỏng vấn thực chiến & đáp án Senior.
+6. **`roadmap` — Lộ Trình Kiến Trúc**: Bám khung 3 chặng (Fundamentals → Project Application → Cross-Project) + chặng mở (nếu có Open Roadmap `NOT STARTED`) + tab Plan Triển Khai (`implementationPlan`) kèm câu hỏi phỏng vấn thực chiến & đáp án Senior.
 7. **`code_lab_quiz` — Code Lab & Quiz**: Mental Model (giữ đủ danh sách `Non-Negotiable Principles`), Multi-file Code Lab (`lab1..lab3`), Terminal Simulator và trắc nghiệm tình huống.
 
 ---

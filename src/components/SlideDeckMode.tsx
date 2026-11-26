@@ -24,6 +24,7 @@ import {
   DecisionsAndGlossaryVisual,
   ImplementationPlanSlideVisual,
 } from './slides/TenMinuteSlideBlocks';
+import { CaseStudyInteractiveLab } from './case-studies/OutboxCaseStudyVisuals';
 import {
   ChevronLeft,
   ChevronRight,
@@ -46,6 +47,7 @@ import {
   Clock,
   BookOpen,
   ShieldCheck,
+  FlaskConical,
 } from 'lucide-react';
 
 interface SlideDeckModeProps {
@@ -169,10 +171,19 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
   const [elapsedSec, setElapsedSec] = useState(0);
   const [timerRunning, setTimerRunning] = useState(false);
 
-  // Quick Glossary Popover (10-min deck Q&A) & 15 Principles Popover
+  // Quick Glossary Popover (10-min deck Q&A), Case Lab Popover & 15 Principles Popover
   const [glossaryPopoverOpen, setGlossaryPopoverOpen] = useState(false);
   const [activeGlossaryId, setActiveGlossaryId] = useState<string>('');
+  const [caseLabPopoverOpen, setCaseLabPopoverOpen] = useState(false);
+  const [activeCaseLabIdx, setActiveCaseLabIdx] = useState<number>(0);
   const [showPrinciplesPopover, setShowPrinciplesPopover] = useState(false);
+
+  const interactiveCaseStudies = useMemo(
+    () => topicData.caseStudies.filter((cs) => Boolean(cs.visualKey)),
+    [topicData.caseStudies]
+  );
+  const activeCaseLabItem =
+    interactiveCaseStudies[activeCaseLabIdx] || interactiveCaseStudies[0] || null;
 
   // Slide Architecture: 1-click Live Fault Injection & Inspect Popover
   const [activeFaultId, setActiveFaultId] = useState<string | null>(null);
@@ -225,6 +236,8 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
     setSeqPlaying(false);
     setShowWireDrawer(false);
     setGlossaryPopoverOpen(false);
+    setCaseLabPopoverOpen(false);
+    setActiveCaseLabIdx(0);
     setShowPrinciplesPopover(false);
     setShowHint(false);
     setShowRubric(false);
@@ -301,7 +314,9 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
 
       if (e.key === 'Escape') {
         e.preventDefault();
-        if (glossaryPopoverOpen) {
+        if (caseLabPopoverOpen) {
+          setCaseLabPopoverOpen(false);
+        } else if (glossaryPopoverOpen) {
           setGlossaryPopoverOpen(false);
         } else if (showPrinciplesPopover) {
           setShowPrinciplesPopover(false);
@@ -336,6 +351,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
   }, [
     onExit,
     totalSlides,
+    caseLabPopoverOpen,
     glossaryPopoverOpen,
     showPrinciplesPopover,
     showArchDetails,
@@ -638,11 +654,35 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             </div>
           )}
 
+          {/* Quick Case Study Interactive Lab Button (for Q&A without breaking 10:00 flow) */}
+          {isTenMinDeck && interactiveCaseStudies.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setGlossaryPopoverOpen(false);
+                setCaseLabPopoverOpen((prev) => !prev);
+              }}
+              aria-pressed={caseLabPopoverOpen}
+              title="Mở mô phỏng trực quan 3 Case Studies (phục vụ Q&A)"
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+                caseLabPopoverOpen
+                  ? 'bg-emerald-500/15 border-emerald-500/45 text-emerald-800 dark:text-emerald-200'
+                  : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
+              }`}
+            >
+              <FlaskConical className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden md:inline">Case Lab</span>
+            </button>
+          )}
+
           {/* Quick Glossary Button (WAL, Replay, Quarantine...) */}
           {isTenMinDeck && (
             <button
               type="button"
-              onClick={() => setGlossaryPopoverOpen((prev) => !prev)}
+              onClick={() => {
+                setCaseLabPopoverOpen(false);
+                setGlossaryPopoverOpen((prev) => !prev);
+              }}
               aria-pressed={glossaryPopoverOpen}
               title="Tra nhanh thuật ngữ (WAL, Replay, Quarantine...)"
               className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
@@ -1491,6 +1531,69 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
               </strong>
               {activeGlossaryTerm.commonPitfall}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Quick Interactive Case Study Lab Popover (Q&A Demo during 10-Min Keynote) */}
+      {caseLabPopoverOpen && activeCaseLabItem && activeCaseLabItem.visualKey && (
+        <div
+          role="dialog"
+          aria-label="Mô phỏng nhanh 3 Case Studies"
+          className="fixed inset-x-4 top-16 bottom-16 z-40 max-w-5xl mx-auto rounded-2xl bg-white dark:bg-[#0B101D] border border-slate-300 dark:border-slate-700 shadow-2xl overflow-hidden flex flex-col"
+        >
+          <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/90 dark:bg-[#080C16]">
+            <div className="flex items-center gap-2">
+              <FlaskConical className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span className="text-xs font-mono font-bold text-slate-900 dark:text-white">
+                Lab Minh Họa 3 Case Studies (Phục vụ Q&amp;A · Không dừng đồng hồ)
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCaseLabPopoverOpen(false)}
+              aria-label="Đóng Lab Case Studies"
+              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-2 bg-white dark:bg-[#0B101D]">
+            {interactiveCaseStudies.map((cs, idx) => {
+              const isSelected = idx === activeCaseLabIdx;
+              return (
+                <button
+                  key={cs.id}
+                  type="button"
+                  onClick={() => setActiveCaseLabIdx(idx)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap ${
+                    isSelected
+                      ? 'bg-cyan-600 text-white border-cyan-600'
+                      : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  CS{idx + 1} · {cs.companyOrDomain}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                {activeCaseLabItem.title}
+              </h4>
+              <span className="text-xs font-mono font-semibold text-amber-700 dark:text-amber-300 tabular-nums">
+                {activeCaseLabItem.scaleMetric}
+              </span>
+            </div>
+
+            <CaseStudyInteractiveLab
+              visualKey={activeCaseLabItem.visualKey}
+              decisionRefs={activeCaseLabItem.decisionRefs}
+              compact
+            />
           </div>
         </div>
       )}

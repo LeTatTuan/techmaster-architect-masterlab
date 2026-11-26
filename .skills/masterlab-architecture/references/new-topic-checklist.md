@@ -19,13 +19,14 @@ Tài liệu tham chiếu cho `.skills/masterlab-architecture/SKILL.md`. Đọc f
 ### Bước 1 — Contract Type (`src/types/architecture.ts`)
 - [ ] Thêm `'<slug>'` vào union `TopicId`.
 - [ ] Bổ sung `NodeKind` hoặc `protocol` mới (nếu chủ đề sử dụng giao thức ngoài `RESP3`, `HTTP/2 gRPC`, `HTTPS/REST`, `Kafka Event`, `SQL`).
+- [ ] Nếu xây dựng Interactive Case Study Lab mới, bổ sung mã vào union `CaseStudyVisualKey` và tái sử dụng/mở rộng bộ icon vẽ tay `src/components/icons/SketchArchIcons.tsx`.
 
 ### Bước 2 — Domain Module & Labs (`src/modules/<slug>/`)
 - [ ] Tạo `src/modules/<slug>/labs/lab1_*.ts`, `lab2_*.ts`, `lab3_*.ts` (Foundation, Advanced, Senior Edge-Case) có đủ `files`, `executionSteps` (simulated terminal output) và `architecturalTakeaway`.
 - [ ] Tạo `src/data/<slug>ModuleData.ts` chứa đủ:
   - `nodes` (3–5 node), `connections`, `scenarios` (tối thiểu 2–3 kịch bản kèm `inspector` raw wire & decoded).
   - `evolution` (3 thời kỳ + ma trận so sánh 5 chiều full-width; nếu có Design Handoff `.md` bắt buộc điền đủ 100% `approvedDecisions` và `failureMatrices`).
-  - `caseStudies` (≥ 3 domain examples đa dạng + ≥ 1 Counterexample rõ ràng), `glossary`, `roadmap` (giữ nguyên trạng thái `NOT STARTED` cho các topic mở), `codeLab`, `quizzes`, `mentalModel` (liệt kê đầy đủ toàn bộ `Non-Negotiable Principles`, không gộp mất).
+  - `caseStudies` (≥ 3 domain examples đa dạng + ≥ 1 Counterexample rõ ràng; gắn `visualKey` + `decisionRefs` để hiển thị Interactive Whiteboard Lab với Live Telemetry ở Mục 4 và Slide Q&A Popover), `glossary`, `roadmap` (giữ nguyên trạng thái `NOT STARTED` cho các topic mở), `codeLab`, `quizzes`, `mentalModel` (liệt kê đầy đủ toàn bộ `Non-Negotiable Principles`, không gộp mất).
 - [ ] Tạo `src/modules/<slug>/index.ts` xuất `<slug>Module: FullTopicData`.
 
 ### Bước 3 — Sơ Đồ Kiến Trúc Thuần SVG (`src/components/PacketFlowCanvas.tsx`)

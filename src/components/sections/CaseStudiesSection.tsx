@@ -6,6 +6,7 @@
 import React from 'react';
 import { CaseStudyItem } from '../../types/architecture';
 import { Building2, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { CaseStudyInteractiveLab } from '../case-studies/OutboxCaseStudyVisuals';
 
 interface CaseStudiesSectionProps {
   caseStudies: CaseStudyItem[];
@@ -23,7 +24,7 @@ export const CaseStudiesSection: React.FC<CaseStudiesSectionProps> = ({ caseStud
             Real-world post-mortems and architecture transformations from high-scale distributed systems.
           </p>
         </div>
-        <span className="text-xs font-mono text-cyan-700 dark:text-cyan-400 font-semibold bg-cyan-50 dark:bg-cyan-950/40 border border-cyan-200 dark:border-cyan-800/40 px-3 py-1 rounded-lg">
+        <span className="text-xs font-mono text-cyan-700 dark:text-cyan-400 font-semibold tabular-nums">
           {caseStudies.length} Production Post-Mortems
         </span>
       </div>
@@ -57,6 +58,14 @@ export const CaseStudiesSection: React.FC<CaseStudiesSectionProps> = ({ caseStud
                 </span>
               </div>
             </div>
+
+            {/* Interactive Whiteboard Simulator (when configured via visualKey) */}
+            {cs.visualKey && (
+              <CaseStudyInteractiveLab
+                visualKey={cs.visualKey}
+                decisionRefs={cs.decisionRefs}
+              />
+            )}
 
             {/* Problem & Solution Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
