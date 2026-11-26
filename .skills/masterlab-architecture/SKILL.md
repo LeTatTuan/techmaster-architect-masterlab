@@ -1,132 +1,128 @@
 ---
 name: masterlab-architecture
-description: Hướng dẫn tiêu chuẩn (Playbook & Skill Spec) để thiết kế và mở rộng các repository học tập kiến trúc hệ thống (System Design & Concurrency MasterLab), áp dụng chuẩn 7 Section, giao diện Cockpit mật độ cao, tiêu chuẩn song ngữ kỹ thuật Technical Hybrid, và quy trình CI/CD GitHub.
+description: Playbook điều phối trung tâm (Orchestrator Skill v2) cho TechMaster Architect — System Design MasterLab. Định tuyến 6 sub-skill chuyên biệt trong `.skills/`, quy định chuẩn 7 phân khu, bố cục Sidebar cây thu gọn, sơ đồ thuần SVG (diagram-design + archify), bài giảng Slide Visual-First × Phương pháp Feynman 4 bước, chuẩn ngôn ngữ Technical Hybrid, Quality Gates và quy trình GitHub.
 ---
 
-# MasterLab Architecture Skill Specification
+# MasterLab Architecture — Orchestrator Playbook (v2)
 
-Playbook này định nghĩa bộ tiêu chuẩn vàng để xây dựng, phát triển và mở rộng các kho lưu trữ học tập mô phỏng kiến trúc hệ thống phân tán (Distributed Systems & Concurrency Interactive Lab) theo chuẩn TechMaster Architect / Concurrency Hub.
+Playbook này là điểm vào chuẩn cho mọi tác vụ thiết kế, mở rộng chủ đề, nâng cấp giao diện và kiểm định chất lượng trên kho lưu trữ **TechMaster Architect — System Design MasterLab**.
 
 ---
 
-## 1. Cấu Trúc Thư Mục Chuẩn (Multi-Directory Domain Tree)
+## 1. Điều Phối Hệ Sinh Thái Skill (Skill Routing & 2-Lane Workflow)
 
-Mỗi chủ đề kiến trúc phân tán mới được đóng gói thành một Domain độc lập:
+### A. Quy Tắc 2 Làn Làm Việc
+- **Làn nhanh (Direct Execution)**: Sửa bug nhỏ, chỉnh copy/style cục bộ, thêm 1 câu quiz/glossary → thực thi trực tiếp, không cần hỏi dài dòng.
+- **Làn sâu (Grilling-First)**: Thêm chủ đề kiến trúc mới, tái cấu trúc layout/điều hướng lớn, bổ sung loại biểu đồ/slide mới → ưu tiên chạy 1–2 vòng `grilling` (Design Tree Frontier) để chốt yêu cầu trước khi sửa code.
+
+### B. Bảng Định Tuyến Sub-Skill trong `.skills/`
+
+| Nhu cầu tác vụ | Skill cần đọc & áp dụng | Đầu ra kỳ vọng |
+|---|---|---|
+| Chốt yêu cầu, stress-test kiến trúc / UX | `.skills/grilling/SKILL.md` (gọi qua `grill-me`) | Design Tree theo vòng (`Q1..Qn` + gợi ý), chốt trước khi code |
+| Thiết kế layout, điều hướng, a11y, responsive | `.skills/ui-ux-pro-max/SKILL.md` + `scripts/search.py` | Bố cục rõ phân cấp, bàn phím đầy đủ, tương phản đạt chuẩn |
+| Vẽ sơ đồ Kiến trúc & Sequence | `.skills/diagram-design/SKILL.md` + `.skills/archify/SKILL.md` | Thuần SVG 4px-grid, orthogonal elbow, Zoom/Pan/Fit, Focus Lens, Passport, xuất SVG/PNG 2x |
+| Thiết kế & nâng cấp Slide trình chiếu | `.skills/slides/SKILL.md` + Mục 6 bên dưới | Keynote `100vh` ít chữ, neo vào flow/chart tương tác, Speaker Notes phím `N` |
+| Thêm Chủ đề Kiến trúc mới (Topic #4, #5...) | `references/new-topic-checklist.md` (cùng thư mục) | Đủ 7 phân khu + Feynman/Slide + SVG Topology + Sequence + Sidebar |
+
+---
+
+## 2. Cấu Trúc Thư Mục Chuẩn
 
 ```text
+.skills/
+├── masterlab-architecture/          # Orchestrator Playbook (file này + references/)
+│   ├── SKILL.md
+│   └── references/new-topic-checklist.md
+├── grilling/ & grill-me/            # Chốt spec theo Design Tree Frontier
+├── ui-ux-pro-max/                   # Design intelligence & UX/A11y search
+├── diagram-design/ & archify/       # Chuẩn vẽ SVG & Viewer tương tác
+└── slides/                          # Chiến lược & layout trình chiếu
+
 src/
-├── types/
-│   └── architecture.ts              # Contract Types (TypeScript Interface & Unions)
-├── modules/                         # Multi-topic Domain Modules
-│   └── <topic_name>/                # Ví dụ: caching, grpc, saga, ratelimiting, cqrs
-│       ├── index.ts                 # Module entrypoint & metadata
-│       └── labs/                    # Danh sách bài Lab theo cấp độ
-│           ├── lab1_<slug>.ts       # Beginner / Foundation Lab
-│           ├── lab2_<slug>.ts       # Intermediate / Advanced Lab
-│           └── lab3_<slug>.ts       # Senior Edge-Case Lab
+├── types/architecture.ts            # Contract Types (FullTopicData, SequenceScenario, FeynmanGuide)
+├── modules/<topic>/                 # Domain entrypoint & labs theo cấp độ (lab1..lab3)
 ├── data/
-│   └── <topic_name>ModuleData.ts    # Dữ liệu 7 Sections đầy đủ của topic
-└── components/                      # UI components tái sử dụng (Cockpit layout, Inspector, Stepper)
+│   ├── <topic>ModuleData.ts         # Dữ liệu chính của chủ đề
+│   ├── sequenceData.ts              # Kịch bản Sequence & hợp đồng mạng (Wire/Schema/Trailers)
+│   └── feynmanSlideData.ts          # Feynman 4 bước + Visual Slide Deck (Era, Faults, Trade-offs, Impact)
+├── utils/diagramExport.ts           # Xuất SVG sạch & PNG 2x từ canonical SVG
+└── components/
+    ├── CourseSidebar.tsx            # Sidebar cây 3 Chủ đề × 7 mục con (272px ↔ 68px rail + mobile drawer)
+    ├── TopBar.tsx                   # Header ngữ cảnh 56px (Breadcrumb + Chế độ Slide + Light/Dark)
+    ├── FeynmanBriefCard.tsx         # Thẻ tóm tắt Feynman 4 bước đầu chủ đề (thu gọn được)
+    ├── SlideDeckMode.tsx            # Trình chiếu Keynote 100vh + Speaker Notes Drawer (phím N)
+    ├── slides/SlideVisualBlocks.tsx # Biểu đồ & flow tương tác cho Slide 1, 2, 3, 6, 7
+    ├── diagrams/                    # DiagramViewport (Zoom/Pan/Fit/Focus/Export) & SemanticPassport
+    ├── sequence/                    # InteractiveSequenceCanvas & SequenceContractInspector
+    └── sections/                    # 7 phân khu nội dung chính
 ```
 
 ---
 
-## 2. Tiêu Chuẩn 7 Phân Khu Bắt Buộc (7 Core Sections)
+## 3. Chuẩn 7 Phân Khu Bắt Buộc (7 Core Sections)
 
-Mỗi topic kiến trúc phải cung cấp đầy đủ 7 phân khu sau mà không được bỏ sót:
+Mỗi chủ đề kiến trúc trong `SectionId` phải cung cấp đầy đủ 7 phân khu thống nhất:
 
-1. **Lý do & Tiến hóa (Evolution Matrix)**:
-   - Mô tả nỗi đau thực tế (pain points) của giải pháp cũ (legacy approach).
-   - Bảng ma trận so sánh 5 chiều: Cơ chế đồng bộ, Băng thông mạng, Tải CPU, Độ trễ (P99 latency), Nguy cơ lỗi (Failure mode).
-2. **Mô phỏng Primitives (Topology + Stepper + Wire Inspector)**:
-   - Sơ đồ topo mạng trực quan (Client, Gateway, Cache, Service, Database).
-   - Thanh điều khiển bước chạy (Play, Pause, Step Next, Step Prev, Speed 0.5x - 2x).
-   - Wire Inspector hiển thị cấu trúc gói tin thô (Raw Protocol Packet) và giải mã (Decoded Frame).
-3. **Sandbox Simulator**:
-   - Bảng điều khiển thử nghiệm tải cao (Concurrency Slider) và tiêm lỗi (Network Delay, Packet Drop, Out-of-order, Service Crash).
-   - Báo cáo chỉ số thời gian thực (Throughput, P99 Latency, Error Rate).
-4. **Case Studies Thực Chiến**:
-   - Phân tích sự cố thực tế từ các tech giants (Shopify, Netflix, Uber, Grab, Booking.com...).
-   - Bao gồm: Bối cảnh tải cao, Cơ chế kích hoạt lỗi, Giải pháp kiến trúc áp dụng, và Số liệu cải thiện đo lường được.
-5. **Từ điển Thuật ngữ (Glossary)**:
-   - Danh sách thuật ngữ có phân loại danh mục (Protocol, Architecture, Reliability, Storage).
-   - Hỗ trợ tìm kiếm nhanh và xem giải nghĩa chuẩn kỹ thuật.
-6. **Lộ trình Phát triển (Career Roadmap & Interview Prep)**:
-   - 4 cấp độ kỹ sư: Junior $\to$ Mid-level $\to$ Senior $\to$ Staff/Principal Architect.
-   - Bộ câu hỏi phỏng vấn System Design thực tế kèm tiêu chí đánh giá câu trả lời.
-7. **Code Lab & Quiz (Thực hành & Đánh giá)**:
-   - Mô hình tư duy Matt Pocock (Mental Model Formula: $Context \to Action \to Result$).
-   - Multi-File Code Viewer với tab chuyển đổi file (`.ts`, `.proto`, `.yaml`, `.sql`).
-   - Terminal Simulator tương tác với nút "Simulate Execution" hiển thị log runtime.
-   - Bộ câu hỏi trắc nghiệm tình huống chuyên sâu có giải thích chi tiết đáp án.
+1. **`evolution` — Lý Do & Tiến Hóa**: Nỗi đau lịch sử theo thời kỳ và ma trận so sánh 5 chiều full-width (`table-fixed` trên `lg+`, stacked cards trên `< lg`, tuyệt đối không cuộn ngang ở desktop).
+2. **`primitives` — Kiến Trúc & Sandbox (Gộp 1 Tab)**: Chuyển chế độ bằng segmented control giữa **Kịch bản từng bước (Guided)** và **Live Sandbox & Tiêm lỗi (Fault Injection)** chạy trực tiếp trên cùng một `PacketFlowCanvas` thuần SVG.
+3. **`sequence_contracts` — Sequence & Contracts**: Biểu đồ tuần tự tương tác (`InteractiveSequenceCanvas` với mũi tên UML, activation bars, khối `ALT`/`OPT`/`LOOP`) ghép với `SequenceContractInspector` 5 tab (Schema, Wire Frames, Decoded Payload, Headers/Trailers, Architectural Notes).
+4. **`case_studies` — Case Studies Thực Chiến**: Sự cố quy mô lớn từ các hệ thống thật, kèm chỉ số đo lường Trước/Sau (`tabular-nums`) và bài học rút ra.
+5. **`glossary` — Từ Điển Keywords**: Thuật ngữ phân nhóm (`Protocol`, `Pattern`, `Data Structure`, `Anti-Pattern`), tìm kiếm nhanh, có pitfall thực tế.
+6. **`roadmap` — Lộ Trình Kiến Trúc**: 4 cấp bậc Junior → Mid → Senior → Staff kèm câu hỏi phỏng vấn thực chiến & đáp án Senior.
+7. **`code_lab_quiz` — Code Lab & Quiz**: Mental Model, Multi-file Code Lab (`lab1..lab3`), Terminal Simulator và trắc nghiệm tình huống.
 
 ---
 
-## 3. Tiêu Chuẩn Ngôn Ngữ: Technical Hybrid Standard
+## 4. Chuẩn Giao Diện, Sơ Đồ Thuần SVG & Khả Năng Truy Cập
 
-Để đảm bảo tài liệu vừa giữ được tính hàn lâm chuyên nghiệp chuẩn quốc tế, vừa giúp kỹ sư Việt Nam tiếp thu nhanh nhất, quy tắc biên soạn ngôn ngữ tuân theo nguyên lý:
-
-### A. Giữ Nguyên Thuật Ngữ Tiếng Anh (Zero Misleading Translation)
-Không dịch máy các thuật ngữ kỹ thuật đã trở thành chuẩn quốc tế:
-- **Giao thức & Đơn vị mạng**: `RESP3`, `PUSH Frame`, `HTTP/2 Multiplexing Streams`, `Protobuf Binary Wire Format`, `TCP Handshake`, `gRPC Trailers`.
-- **Mẫu thiết kế & Khái niệm phân tán**: `Client Tracking`, `BCAST Mode`, `Saga Orchestration`, `Choreography`, `Pivot Step`, `Compensating Transaction`, `Transactional Outbox Pattern`, `CDC WAL`, `Semantic Lock`, `Idempotency Key`.
-- **Trạng thái & Lệnh**: `CLIENT TRACKING on`, `BCAST`, `COMMIT`, `ROLLBACK`, `402 Payment Required`, `CANCEL_REQUESTED`.
-
-### B. Ưu Tiên Tiếng Việt Tự Nhiên Cho Phần Diễn Giải
-- Giải thích cơ chế, bối cảnh, sự cố và tư duy thiết kế bằng tiếng Việt đời thực, văn phong kỹ sư thực chiến.
-- **Tránh xa văn phong AI Slop**: Không dùng các từ sáo rỗng như "cách mạng hóa", "bức tranh toàn cảnh nhiệm màu", "trợ thủ đắc lực vô song".
-- Thay vào đó dùng ngôn từ chính xác: "giảm tải truy vấn", "triệt tiêu race condition", "nghẽn cổ chai", "bão truy vấn làm sập database", "bảo toàn tính nhất quán cuối cùng".
-
-### C. Ghi Nhãn Song Ngữ Khi Cần
-- Ví dụ: `Pivot Step (Bước then chốt không thể hoàn tác)`, `Compensable Transactions (Giao dịch có thể bù trừ)`, `Invalidation Storm (Cơn bão vô hiệu hóa cache)`.
+- **Khung điều hướng 1 lớp**: Dùng `CourseSidebar` cây mục lục bên trái (`272px` mở rộng ↔ `68px` icon rail, lưu `localStorage`) kết hợp 1 `TopBar` cao `56px` duy nhất. Không bao giờ chồng 2 thanh header ngang sticky.
+- **Thẻ Feynman đầu bài**: Đặt `FeynmanBriefCard` thu gọn được ngay dưới banner chủ đề với liên kết nhảy thẳng vào Slide tương ứng.
+- **Chuẩn Sơ Đồ (`diagram-design` + `archify`)**:
+  - Dùng **thuần SVG** trên hệ lưới `4px`, định tuyến vuông góc (orthogonal elbow `r=8`), phân vùng Trust Boundary, nhãn nền đặc (opaque mask) chống đè nét.
+  - **CẤM `<foreignObject>`** trong SVG để đảm bảo xuất PNG 2x không bao giờ bị lỗi tainted canvas.
+  - Bọc trong `DiagramViewport` cung cấp sẵn Zoom/Pan/Fit, **Focus Lens** (làm mờ thành phần ngoài luồng đang chạy), **Semantic Passport** (nhấp node soi trạng thái & hàng xóm) và xuất **SVG / PNG 2x**.
+- **Hệ Thẩm Mỹ & Dual-Theme**:
+  - Tương thích hoàn chỉnh Light Mode (`#F8FAFC`/`#FFFFFF`) & Dark Mode (`#070A12`/`#0B0F19`), viền mảnh `1px`, **Code / Terminal / Wire Inspector luôn nền tối (`bg-slate-950`)** ở cả 2 chế độ.
+  - **Zero-Pill Discipline**: Metadata tĩnh phân tách bằng dấu `·`, không bọc hàng loạt badge màu; **không dùng viền trái dày (`border-l-4`)**; mọi con số/tỉ lệ dùng `font-mono tabular-nums`; tiêu đề lớn dùng `text-wrap: balance`.
+  - Hỗ trợ đầy đủ bàn phím (`focus-visible:ring-2`, `aria-label` cho nút chỉ có icon, skip-to-content link).
 
 ---
 
-## 4. Tiêu Chuẩn Giao Diện (UI & UX Cockpit)
+## 5. Chuẩn Ngôn Ngữ: Technical Hybrid Standard
 
-- **Mật độ thông tin cao (High Density)**: Không có padding/margin thừa; sử dụng layout 2 cột split-pane (trái: mô phỏng/code, phải: inspector/metrics).
-- **Zero-Pill Discipline**: Hạn chế lạm dụng badge bo tròn lòe loẹt. Dùng viền sắc cạnh và tag kỹ thuật rõ ràng.
-- **Bảo toàn độ tương phản Code Block**: Cả ở Dark Mode lẫn Light Mode, toàn bộ các khung Code Snippet, Terminal và Wire Inspector đều dùng nền tối chuyên dụng (`bg-slate-900` / `bg-slate-950`) để syntax highlight luôn nổi bật theo chuẩn GitHub / Stripe Docs.
-- **Phản hồi trạng thái tức thì**: Các nút bấm có trạng thái `active`, `hover`, spinner và badge trạng thái rõ ràng.
+- **Giữ nguyên thuật ngữ tiếng Anh chuẩn quốc tế**: `RESP3`, `PUSH Frame`, `HTTP/2 Multiplexing`, `Protobuf Binary Wire Format`, `gRPC Trailers`, `Client Tracking`, `BCAST`, `Saga Orchestration`, `Pivot Step`, `Compensating Transaction`, `Transactional Outbox`, `Semantic Lock`, `Idempotency Key`.
+- **Tiếng Việt kỹ sư thực chiến cho phần diễn giải**: Rõ ràng, chính xác, không dịch máy gượng ép và **tránh tuyệt đối văn phong AI sáo rỗng** (*"cách mạng hóa"*, *"bức tranh toàn cảnh nhiệm màu"*...). Ghi chú song ngữ ngắn khi giới thiệu thuật ngữ khó lần đầu.
 
 ---
 
-## 5. Tiêu Chuẩn Thiết Kế Slide Visual-First (Keynote Strict & Interactive Charts)
+## 6. Tiêu Chuẩn Slide Visual-First × Phương Pháp Feynman 4 Bước
 
-Mọi bài giảng trình chiếu trong ứng dụng phải tuân thủ nguyên tắc **"Show, Don't Wall-of-Text"** (trực quan hóa trước, chữ tối thiểu), kết hợp Phương pháp Feynman 4 bước với bộ skill `slides` + `diagram-design` + `archify`:
+Áp dụng nguyên tắc **"Show, Don't Wall-of-Text"** (phối hợp `.skills/slides/SKILL.md`):
 
-### A. Kỷ Luật "Ít Chữ" & Khung Hình 1 Màn Hình (`100vh`)
-- **Giới hạn mật độ chữ**: Mỗi mặt slide chỉ giữ **≤ 30–40 từ hiển thị trực tiếp** (1 tiêu đề cốt lõi + nhãn ngắn trên node/biểu đồ/KPI). Tuyệt đối không viết đoạn văn 3–5 dòng trên mặt slide.
-- **Đẩy diễn giải sâu ra khỏi mặt slide**: Toàn bộ lời giảng chi tiết, ngữ cảnh đầy đủ và ghi chú Feynman nằm trong **Speaker Notes Side Drawer** (bật/tắt nhanh bằng phím **`N`**, trượt overlay bên phải không làm co giật bố cục) hoặc bung ra theo dạng **click-to-inspect** khi bấm vào từng khối.
-- **Khung hình khóa chuẩn Desktop (`h-screen`)**: Trên màn hình desktop (`lg+`), toàn bộ Header + Slide Canvas + Filmstrip Footer vừa khít `100vh`, không phát sinh thanh cuộn dọc bất ngờ.
-
-### B. Bản Đồ Trực Quan Bắt Buộc Cho Mạch 8 Slide
-Mỗi slide phải neo vào **đúng 1 khối đồ họa, flow chart hoặc biểu đồ tương tác làm trung tâm**:
-1. **Slide 1 — Ẩn dụ ELI5**: Sơ đồ luồng SVG 2 tầng (*Đời thực ↔ Hệ thống*), click từng khối để sáng đường nối ánh xạ.
-2. **Slide 2 — Tiến hóa & Điểm nghẽn**: Sơ đồ dòng thời gian tương tác 3 thế hệ — chọn mốc để sáng đỏ vị trí bottleneck trên luồng.
-3. **Slide 3 — Ngộ nhận Production**: Thẻ tương tác lật/chuyển chế độ *"Ngộ nhận → Thực tế"* ngắn gọn kèm nhãn rủi ro cụ thể.
-4. **Slide 4 — Bản chất & Kiến trúc sống**: Nhúng trực tiếp `PacketFlowCanvas` chiếm `~75–80%` diện tích slide, tích hợp điều khiển bước chạy và **nút Tiêm lỗi 1-click (Live Fault Demo)**; chi tiết bước/node thu gọn thành thanh 1 dòng + popover.
-5. **Slide 5 — Sequence & Hợp đồng mạng**: Nhúng trực tiếp `InteractiveSequenceCanvas` chiếm tối đa khung hình; Wire Frame và ghi chú giao thức mở qua ngăn kéo/popover khi cần soi.
-6. **Slide 6 — Đánh đổi Kiến trúc**: Biểu đồ thanh so sánh 5 chiều giữa các phương án kèm **3 nút bối cảnh nhanh** (click bối cảnh → tự highlight giải pháp khuyến nghị + lý do 1 dòng).
-7. **Slide 7 — Case Study Thực Chiến**: Biểu đồ cột ngang định lượng **Before / After** (`tabular-nums`, nổi bật tỷ lệ cải thiện) đi kèm chuỗi luồng 3 khối *Điểm nghẽn → Giải pháp → Kết quả*.
-8. **Slide 8 — Tự giảng lại (Teach-Back Check)**: Ô tự diễn đạt lưu bền vững trên `localStorage` kèm 3 tiêu chí đối chiếu trực quan và nút chuyển thẳng vào Code Lab & Quiz.
-
-### C. Kỷ Luật Biểu Đồ & Tương Tác
-- Mọi sơ đồ/biểu đồ đều phải dùng thuần SVG hoặc Tailwind layout sạch (không dùng `<foreignObject>` trong SVG exportable), tương thích đầy đủ cả Light Mode và Dark Mode.
-- Mọi số liệu, phần trăm, bước chạy dùng `font-mono tabular-nums`; tiêu đề slide dùng `text-wrap: balance`; không dùng viền trái dày (`border-l-4`) hay cụm pill trang trí dày đặc.
+- **Khung hình khóa `100vh` (`lg:h-screen`)**: Không cuộn dọc bất ngờ trên desktop; mỗi mặt slide giữ **≤ 30–40 từ hiển thị trực tiếp**.
+- **Speaker Notes Side Drawer (Phím `N`)**: Toàn bộ lời giảng dài và gợi ý Feynman nằm trong ngăn kéo nổi bên phải (overlay, không bóp/đẩy bố cục slide). Phím `←`/`→` chuyển slide; `Esc` đóng popover/drawer trước rồi mới thoát Slide Mode.
+- **Mạch 8 Slide neo vào 1 khối trực quan trung tâm**:
+  1. **Slide 1 (Feynman 1 · ELI5)**: Sơ đồ luồng SVG 2 tầng (*Đời thực ↔ Hệ thống*), click khối để sáng cầu nối ánh xạ.
+  2. **Slide 2 (Tiến hóa)**: Biểu đồ 3 thế hệ tương tác — bấm từng mốc để sáng đỏ điểm nghẽn (bottleneck).
+  3. **Slide 3 (Feynman 2 · Ngộ nhận)**: 3 thẻ lật tương tác *"Ngộ nhận → Thực tế Production"* kèm mã rủi ro.
+  4. **Slide 4 (Feynman 3 · Kiến trúc sống)**: `PacketFlowCanvas` chiếm `~78%` khung hình + điều khiển bước + **3 nút Tiêm lỗi 1-click** + thanh 1 dòng mở popover soi Node/Nguyên lý.
+  5. **Slide 5 (Sequence sống)**: `InteractiveSequenceCanvas` chiếm `~78%` khung hình + thanh 1 dòng mở **Wire Frame Popover** nền tối.
+  6. **Slide 6 (Đánh đổi)**: Biểu đồ thanh 5 chiều + **3 nút bối cảnh thực tế** tự highlight phương án khuyên dùng.
+  7. **Slide 7 (Case Study)**: Chuỗi 3 khối (*Điểm nghẽn → Giải pháp → Kết quả*) + biểu đồ cột ngang định lượng **Before / After**.
+  8. **Slide 8 (Feynman 4 · Teach-Back)**: Bố cục 2 cột — tự diễn đạt (lưu `localStorage`) + tự chấm **Rubric 3 ý cốt lõi** + nút nhảy thẳng sang `Code Lab & Quiz`.
 
 ---
 
-## 6. Quy Trình Đồng Bộ GitHub Bằng Personal Access Token
+## 7. Quality Gates, Anti-Patterns & Quy Trình GitHub
 
-Quy trình chuẩn để liên kết và push mã nguồn lên GitHub tự động từ AI Studio:
+### A. Quality Gates Bắt Buộc Trước Khi Bàn Giao
+1. **Kiểm tra biên dịch & kiểu**: Chạy sạch `tsc --noEmit` (`lint`) và `npm run build` (`vite build`) với 0 lỗi.
+2. **Không dùng inline CSS layout**: Dùng Tailwind CSS v4 (thanh tiến độ/biểu đồ dùng SVG `<rect>` hoặc lưới rời rạc, chỉ trừ `transform` pan/zoom trong `DiagramViewport`).
+3. **Không hồi quy giao diện**: Kiểm chứng đủ Light/Dark mode, desktop (`1440px`) lẫn mobile drawer (`< lg`), kiểm tra không có `<foreignObject>` trong SVG và không có tràn ngang trên bảng ma trận.
+4. **Định nghĩa hoàn thành khi thêm Chủ đề mới**: Đối chiếu đầy đủ mọi mục trong `references/new-topic-checklist.md`.
 
-1. **Lưu Token an toàn**:
-   - Token GitHub và thông tin cấu hình được lưu vào file `.env` ở thư mục gốc.
-   - File `.env` PHẢI luôn nằm trong `.gitignore` để không bao giờ bị lộ ra ngoài.
-2. **Push mã nguồn qua Authenticated URL**:
-   - Sử dụng lệnh Git tạm thời với định dạng: `https://<TOKEN>@github.com/<USERNAME>/<REPO>.git`.
-   - Ngay sau khi push xong, remote URL được reset về URL chuẩn không chứa token (`https://github.com/<USERNAME>/<REPO>.git`).
-3. **Phân quyền tối thiểu**:
-   - Khuyến nghị sử dụng GitHub Fine-grained Personal Access Token chỉ cấp quyền `Read and Write` trên 1 repository chỉ định với hạn dùng ngắn.
-
+### B. Đồng Bộ GitHub An Toàn
+- Giữ `GITHUB_TOKEN`, `GITHUB_USERNAME`, `GITHUB_REPO_URL` trong `.env`; kiểm tra `.env*` và `.aistudio/` luôn nằm trong `.gitignore`.
+- Xóa mọi thư mục `.git` con lạc trong `.skills/*` trước khi `git add`.
+- Push qua URL xác thực tạm thời (`https://${GITHUB_TOKEN}@github.com/...`), **tuyệt đối không lưu token vào `git remote`** và xác nhận lại bằng `git remote -v`.
