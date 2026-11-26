@@ -6,11 +6,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { TopicId, SectionId, NodeItem } from './types/architecture';
 import { TopBar } from './components/TopBar';
-import { SubNavBar } from './components/SubNavBar';
+import { CourseSidebar } from './components/CourseSidebar';
+import { FeynmanBriefCard } from './components/FeynmanBriefCard';
+import { SlideDeckMode } from './components/SlideDeckMode';
 
 import { EvolutionSection } from './components/sections/EvolutionSection';
 import { PrimitivesSection } from './components/sections/PrimitivesSection';
-import { SandboxSection } from './components/sections/SandboxSection';
 import { CaseStudiesSection } from './components/sections/CaseStudiesSection';
 import { GlossarySection } from './components/sections/GlossarySection';
 import { RoadmapSection } from './components/sections/RoadmapSection';
@@ -20,12 +21,34 @@ import { SequenceContractsSection } from './components/sections/SequenceContract
 import { cachingModule } from './modules/caching';
 import { grpcModule } from './modules/grpc';
 import { sagaModule } from './modules/saga';
+import { getFeynmanGuideByTopic } from './data/feynmanSlideData';
 
 import {
   DatabaseZap,
   Network,
   GitFork,
 } from 'lucide-react';
+
+const DEFAULT_VISITED: Record<TopicId, SectionId[]> = {
+  caching: ['evolution'],
+  grpc: [],
+  saga: [],
+};
+
+function loadVisitedSections(): Record<TopicId, SectionId[]> {
+  try {
+    const raw = localStorage.getItem('techmaster_visited_sections');
+    if (!raw) return DEFAULT_VISITED;
+    const parsed = JSON.parse(raw);
+    return {
+      caching: Array.isArray(parsed?.caching) ? parsed.caching : ['evolution'],
+      grpc: Array.isArray(parsed?.grpc) ? parsed.grpc : [],
+      saga: Array.isArray(parsed?.saga) ? parsed.saga : [],
+    };
+  } catch {
+    return DEFAULT_VISITED;
+  }
+}
 
 export default function App() {
   const [currentTopic, setCurrentTopic] = useState<TopicId>('caching');
@@ -36,6 +59,21 @@ export default function App() {
   const [speed, setSpeed] = useState(1);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
 
+  // Sidebar & Slide Mode states
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('techmaster_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [visitedSections, setVisitedSections] = useState<Record<TopicId, SectionId[]>>(
+    loadVisitedSections
+  );
+  const [slideModeOpen, setSlideModeOpen] = useState(false);
+  const [slideInitialIndex, setSlideInitialIndex] = useState(0);
+
   // Light / Dark mode state
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     const saved = localStorage.getItem('techmaster_theme');
@@ -43,13 +81,43 @@ export default function App() {
     return 'dark';
   });
 
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Sync theme with HTML root tag and storage
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
     localStorage.setItem('techmaster_theme', theme);
   }, [theme]);
+
+  // Persist sidebar collapse preference
+  useEffect(() => {
+    try {
+      localStorage.setItem('techmaster_sidebar_collapsed', String(sidebarCollapsed));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [sidebarCollapsed]);
+
+  // Persist visited sections
+  useEffect(() => {
+    try {
+      localStorage.setItem('techmaster_visited_sections', JSON.stringify(visitedSections));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [visitedSections]);
+
+  // Mark current topic + section as visited
+  useEffect(() => {
+    setVisitedSections((prev) => {
+      const topicVisited = prev[currentTopic] || [];
+      if (topicVisited.includes(activeSection)) return prev;
+      return {
+        ...prev,
+        [currentTopic]: [...topicVisited, activeSection],
+      };
+    });
+  }, [currentTopic, activeSection]);
 
   const toggleTheme = () => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
@@ -78,6 +146,7 @@ export default function App() {
   };
 
   const topicData = getTopicData();
+  const feynmanGuide = getFeynmanGuideByTopic(currentTopic);
   const currentScenario =
     topicData.scenarios[selectedScenarioIndex] || topicData.scenarios[0];
   const totalSteps = currentScenario.steps.length;
@@ -115,13 +184,18 @@ export default function App() {
 
   const simulatedNodes = getSimulatedNodes();
 
-  // Handlers for switching topic and section
-  const handleSelectTopic = (topic: TopicId) => {
-    setCurrentTopic(topic);
-    setSelectedScenarioIndex(0);
-    setCurrentStepIndex(0);
-    setIsPlaying(false);
-    setSelectedNodeId(null);
+  // Handlers for switching topic and section from Sidebar
+  const handleSelectTopicAndSection = (topic: TopicId, section?: SectionId) => {
+    if (topic !== currentTopic) {
+      setCurrentTopic(topic);
+      setSelectedScenarioIndex(0);
+      setCurrentStepIndex(0);
+      setIsPlaying(false);
+      setSelectedNodeId(null);
+      setActiveSection(section ?? 'evolution');
+    } else if (section) {
+      setActiveSection(section);
+    }
   };
 
   const handleSelectScenario = (index: number) => {
@@ -158,6 +232,11 @@ export default function App() {
     }
   };
 
+  const handleOpenSlideAt = (slideIndex: number) => {
+    setSlideInitialIndex(slideIndex);
+    setSlideModeOpen(true);
+  };
+
   // Playback timer effect
   useEffect(() => {
     if (isPlaying) {
@@ -180,115 +259,166 @@ export default function App() {
     };
   }, [isPlaying, totalSteps, speed]);
 
-  return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#070A12] text-slate-900 dark:text-slate-100 flex flex-col font-sans selection:bg-cyan-500/30 selection:text-cyan-700 dark:selection:text-cyan-200 transition-colors">
-      {/* 1. Top Bar with Topic Switcher & Theme Toggle */}
-      <TopBar
-        currentTopic={currentTopic}
-        onSelectTopic={handleSelectTopic}
-        isPlaying={isPlaying}
-        onTogglePlay={handleTogglePlay}
-        onReset={handleReset}
+  // Full-Focus Slide Presentation Mode
+  if (slideModeOpen) {
+    return (
+      <SlideDeckMode
+        topicData={topicData}
+        guide={feynmanGuide}
+        initialSlideIndex={slideInitialIndex}
         theme={theme}
         onToggleTheme={toggleTheme}
+        onExit={() => setSlideModeOpen(false)}
+        onJumpToCodeLab={() => {
+          setSlideModeOpen(false);
+          setActiveSection('code_lab_quiz');
+        }}
+        simulatedNodes={simulatedNodes}
+        selectedScenarioIndex={selectedScenarioIndex}
+        onSelectScenario={handleSelectScenario}
+        currentStepIndex={currentStepIndex}
+        isPlaying={isPlaying}
+        selectedNodeId={selectedNodeId}
+        onSelectNode={(nodeId) => setSelectedNodeId(nodeId)}
+        onTogglePlay={handleTogglePlay}
+        onPrevStep={handlePrevStep}
+        onNextStep={handleNextStep}
+        onResetSim={handleReset}
       />
+    );
+  }
 
-      {/* 2. Sticky 7-Section Sub-Navigation Bar */}
-      <SubNavBar
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#070A12] text-slate-900 dark:text-slate-100 flex font-sans selection:bg-cyan-500/30 selection:text-cyan-700 dark:selection:text-cyan-200 transition-colors">
+      {/* Skip to main content link (Accessibility — ui-ux-pro-max) */}
+      <a
+        href="#main-workspace"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-cyan-600 focus:text-white focus:text-xs focus:font-semibold"
+      >
+        Bỏ qua mục lục, tới nội dung chính
+      </a>
+
+      {/* 1. Collapsible Left Course Tree Sidebar */}
+      <CourseSidebar
+        currentTopic={currentTopic}
         activeSection={activeSection}
-        onSelectSection={(sec) => setActiveSection(sec)}
+        visitedSections={visitedSections}
+        isCollapsed={sidebarCollapsed}
+        isMobileOpen={mobileSidebarOpen}
+        onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
+        onSelectTopicAndSection={handleSelectTopicAndSection}
+        onOpenSlideMode={() => handleOpenSlideAt(0)}
       />
 
-      {/* 3. Main MasterLab Cockpit */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
-        {/* Topic Banner Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800/80">
-          <div>
-            <div className="flex items-center gap-2 mb-1.5">
-              <span className="p-1.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
-                {topicData.icon}
-              </span>
-              <span className="text-xs font-mono uppercase tracking-wider text-cyan-600 dark:text-cyan-400 font-semibold">
-                Trụ Cột Kiến Trúc
-              </span>
-              <span className="text-slate-400 dark:text-slate-600">·</span>
-              <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-                Chuẩn 8 Phân Khu Concurrency Hub
-              </span>
+      {/* 2. Right Workspace Column */}
+      <div className="flex-1 min-w-0 flex flex-col min-h-screen">
+        {/* Compact 56px Contextual Header */}
+        <TopBar
+          currentTopic={currentTopic}
+          activeSection={activeSection}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+          onOpenSlideMode={() => handleOpenSlideAt(0)}
+        />
+
+        {/* Main MasterLab Cockpit */}
+        <main
+          id="main-workspace"
+          className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6"
+        >
+          {/* Topic Banner Header */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800/80">
+            <div>
+              <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                <span className="p-1.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
+                  {topicData.icon}
+                </span>
+                <span className="text-xs font-mono uppercase tracking-wider text-cyan-600 dark:text-cyan-400 font-semibold">
+                  Trụ Cột Kiến Trúc
+                </span>
+                <span className="text-slate-400 dark:text-slate-600">·</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+                  7 Phân Khu &amp; Feynman Slide Lab
+                </span>
+              </div>
+              <h1 className="text-xl sm:text-2xl font-bold font-display tracking-tight text-slate-900 dark:text-white text-balance">
+                {topicData.name}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-3xl leading-relaxed">
+                {topicData.tagline}
+              </p>
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold font-display tracking-tight text-slate-900 dark:text-white">
-              {topicData.name}
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-3xl leading-relaxed">
-              {topicData.tagline}
-            </p>
           </div>
-        </div>
 
-        {/* Dynamic Section Viewport */}
-        {activeSection === 'evolution' && (
-          <EvolutionSection data={topicData.evolution} />
-        )}
+          {/* 4-Step Feynman Concept Brief Card */}
+          <FeynmanBriefCard guide={feynmanGuide} onOpenSlideAt={handleOpenSlideAt} />
 
-        {activeSection === 'primitives' && (
-          <PrimitivesSection
-            nodes={simulatedNodes}
-            connections={topicData.connections}
-            scenarios={topicData.scenarios}
-            selectedScenarioIndex={selectedScenarioIndex}
-            onSelectScenario={handleSelectScenario}
-            currentStepIndex={currentStepIndex}
-            isPlaying={isPlaying}
-            speed={speed}
-            selectedNodeId={selectedNodeId}
-            onSelectNode={(nodeId) => setSelectedNodeId(nodeId)}
-            onTogglePlay={handleTogglePlay}
-            onPrevStep={handlePrevStep}
-            onNextStep={handleNextStep}
-            onSelectStep={(idx) => {
-              setIsPlaying(false);
-              setCurrentStepIndex(idx);
-            }}
-            onChangeSpeed={(s) => setSpeed(s)}
-          />
-        )}
+          {/* Dynamic Section Viewport */}
+          {activeSection === 'evolution' && (
+            <EvolutionSection data={topicData.evolution} />
+          )}
 
-        {activeSection === 'sequence_contracts' && (
-          <SequenceContractsSection topicId={currentTopic} />
-        )}
+          {activeSection === 'primitives' && (
+            <PrimitivesSection
+              topicId={currentTopic}
+              nodes={simulatedNodes}
+              baseNodes={topicData.nodes}
+              connections={topicData.connections}
+              scenarios={topicData.scenarios}
+              selectedScenarioIndex={selectedScenarioIndex}
+              onSelectScenario={handleSelectScenario}
+              currentStepIndex={currentStepIndex}
+              isPlaying={isPlaying}
+              speed={speed}
+              selectedNodeId={selectedNodeId}
+              onSelectNode={(nodeId) => setSelectedNodeId(nodeId)}
+              onTogglePlay={handleTogglePlay}
+              onPrevStep={handlePrevStep}
+              onNextStep={handleNextStep}
+              onSelectStep={(idx) => {
+                setIsPlaying(false);
+                setCurrentStepIndex(idx);
+              }}
+              onChangeSpeed={(s) => setSpeed(s)}
+              isDark={theme === 'dark'}
+            />
+          )}
 
-        {activeSection === 'sandbox' && (
-          <SandboxSection topicId={currentTopic} />
-        )}
+          {activeSection === 'sequence_contracts' && (
+            <SequenceContractsSection topicId={currentTopic} isDark={theme === 'dark'} />
+          )}
 
-        {activeSection === 'case_studies' && (
-          <CaseStudiesSection caseStudies={topicData.caseStudies} />
-        )}
+          {activeSection === 'case_studies' && (
+            <CaseStudiesSection caseStudies={topicData.caseStudies} />
+          )}
 
-        {activeSection === 'glossary' && (
-          <GlossarySection keywords={topicData.glossary} />
-        )}
+          {activeSection === 'glossary' && (
+            <GlossarySection keywords={topicData.glossary} />
+          )}
 
-        {activeSection === 'roadmap' && (
-          <RoadmapSection levels={topicData.roadmap} />
-        )}
+          {activeSection === 'roadmap' && (
+            <RoadmapSection levels={topicData.roadmap} />
+          )}
 
-        {activeSection === 'code_lab_quiz' && (
-          <CodeLabQuizSection
-            mentalModel={topicData.mentalModel}
-            codeLab={topicData.codeLab}
-            quizzes={topicData.quizzes}
-            labs={topicData.labs}
-          />
-        )}
-      </main>
+          {activeSection === 'code_lab_quiz' && (
+            <CodeLabQuizSection
+              mentalModel={topicData.mentalModel}
+              codeLab={topicData.codeLab}
+              quizzes={topicData.quizzes}
+              labs={topicData.labs}
+            />
+          )}
+        </main>
 
-      {/* Footer */}
-      <footer className="border-t border-slate-200 dark:border-slate-900 bg-slate-100 dark:bg-[#06080E] py-5 px-6 text-center text-xs text-slate-500 transition-colors">
-        <p>
-          TechMaster Architect · Production Systems Engineering & Mental Models · Concurrency Hub Standard · Built with React, TypeScript & Tailwind CSS
-        </p>
-      </footer>
+        {/* Footer */}
+        <footer className="border-t border-slate-200 dark:border-slate-900 bg-slate-100/70 dark:bg-[#06080E] py-4 px-6 text-center text-xs text-slate-500 transition-colors">
+          <p>
+            TechMaster Architect · Production Systems Engineering &amp; Feynman Mental Models
+          </p>
+        </footer>
+      </div>
     </div>
   );
 }

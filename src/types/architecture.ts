@@ -9,7 +9,6 @@ export type SectionId =
   | 'evolution'
   | 'primitives'
   | 'sequence_contracts'
-  | 'sandbox'
   | 'case_studies'
   | 'glossary'
   | 'roadmap'
@@ -268,6 +267,17 @@ export interface SequenceMessage {
   contract: SequenceMessageContract;
 }
 
+export interface SequenceFragment {
+  id: string;
+  operator: 'ALT' | 'OPT' | 'LOOP';
+  guard: string;
+  elseGuard?: string;
+  fromStepIndex: number; // 0-based inclusive
+  toStepIndex: number;   // 0-based inclusive
+  dividerAfterStepIndex?: number; // for ALT regions
+  lifelineIds: string[];
+}
+
 export interface SequenceScenario {
   id: string;
   topicId: TopicId;
@@ -277,6 +287,7 @@ export interface SequenceScenario {
   architecturalGoal: string;
   lifelines: SequenceLifeline[];
   messages: SequenceMessage[];
+  fragments?: SequenceFragment[];
 }
 
 // Full Topic Bundle
@@ -297,5 +308,110 @@ export interface FullTopicData {
   quizzes: QuizQuestion[];
   mentalModel: MentalModelCard;
   sequenceScenarios?: SequenceScenario[];
+}
+
+// 9. Feynman Method & Visual-First Slide Deck Teaching Guide
+export interface FeynmanAnalogyMapping {
+  everydayConcept: string;
+  everydayShort: string;
+  systemEquivalent: string;
+  systemShort: string;
+  whyItMatches: string;
+}
+
+export interface FeynmanMisconception {
+  myth: string;
+  mythShort: string;
+  productionReality: string;
+  realityShort: string;
+  riskTag: string;
+}
+
+export interface FeynmanPrinciple {
+  number: string;
+  title: string;
+  explanation: string;
+}
+
+export interface SlideEraFlowItem {
+  id: string;
+  era: string;
+  title: string;
+  metricBadge: string;
+  bottleneckNodeIndex: number; // 0-based index into flowNodes
+  flowNodes: string[];
+  bottleneckReason: string;
+}
+
+export interface SlideFaultPreset {
+  id: string;
+  label: string;
+  shortTag: string;
+  impactSummary: string;
+  affectedNodes: Record<string, NodeItem['status']>;
+  faultPackets: PacketItem[];
+}
+
+export interface SlideTradeoffSolution {
+  id: string;
+  name: string;
+  isPrimary?: boolean;
+  /** 5 scores (0-100) corresponding to tradeoffDimensions */
+  scores: number[];
+  oneLineVerdict: string;
+}
+
+export interface SlideContextScenario {
+  id: string;
+  label: string;
+  recommendedSolutionId: string;
+  reason: string;
+}
+
+export interface SlideImpactMetric {
+  label: string;
+  beforeLabel: string;
+  afterLabel: string;
+  /** Visual percentage width 0-100 for horizontal comparison bars */
+  beforePct: number;
+  afterPct: number;
+  deltaTag: string;
+}
+
+export interface SlideVisualDeckData {
+  /** Slide 2: 3-era interactive bottleneck flow */
+  eraFlows: SlideEraFlowItem[];
+  /** Slide 4: 1-click Live Fault Injection presets */
+  faultPresets: SlideFaultPreset[];
+  /** Slide 6: 5-dimension visual comparison + 3 context recommenders */
+  tradeoffDimensions: string[];
+  tradeoffSolutions: SlideTradeoffSolution[];
+  contextScenarios: SlideContextScenario[];
+  /** Slide 7: Quantitative Before/After bars + 3-block flow */
+  impactMetrics: SlideImpactMetric[];
+  caseFlow3Steps: {
+    problemShort: string;
+    solutionShort: string;
+    outcomeShort: string;
+  };
+}
+
+export interface FeynmanGuide {
+  topicId: TopicId;
+  oneSentenceEssence: string;
+  everydayAnalogy: {
+    title: string;
+    story: string;
+    mappings: FeynmanAnalogyMapping[];
+  };
+  misconceptions: FeynmanMisconception[];
+  firstPrinciples: FeynmanPrinciple[];
+  teachBack: {
+    prompt: string;
+    sampleHint: string;
+    rubricCheckpoints: string[];
+  };
+  speakerCues: string[];
+  visualDeck: SlideVisualDeckData;
 }
 

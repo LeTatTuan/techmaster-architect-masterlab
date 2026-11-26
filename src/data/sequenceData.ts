@@ -42,6 +42,16 @@ export const cachingSequenceScenarios: SequenceScenario[] = [
         techStack: 'Postgres Disk-backed',
       },
     ],
+    fragments: [
+      {
+        id: 'frag_cold_miss',
+        operator: 'OPT',
+        guard: '[cache miss → fallback DB & warm cache]',
+        fromStepIndex: 3,
+        toStepIndex: 4,
+        lifelineIds: ['worker_a', 'redis_primary', 'postgres_db'],
+      },
+    ],
     messages: [
       {
         id: 'msg_1',
@@ -239,6 +249,16 @@ export const cachingSequenceScenarios: SequenceScenario[] = [
         color: 'blue',
         iconName: 'Database',
         techStack: 'ACID Engine',
+      },
+    ],
+    fragments: [
+      {
+        id: 'frag_push_inv',
+        operator: 'OPT',
+        guard: '[key user:100 đang được Client #4091 theo dõi]',
+        fromStepIndex: 2,
+        toStepIndex: 3,
+        lifelineIds: ['worker_a', 'worker_b', 'redis_primary'],
       },
     ],
     messages: [
@@ -722,6 +742,16 @@ export const grpcSequenceScenarios: SequenceScenario[] = [
         techStack: 'Rust tonic async stream',
       },
     ],
+    fragments: [
+      {
+        id: 'frag_bidi_loop',
+        operator: 'LOOP',
+        guard: '[HTTP/2 Multiplexing · Stream 1 & Stream 3 song song]',
+        fromStepIndex: 1,
+        toStepIndex: 3,
+        lifelineIds: ['trader_client', 'http2_conn', 'market_service'],
+      },
+    ],
     messages: [
       {
         id: 'bidi_1',
@@ -863,6 +893,18 @@ export const grpcSequenceScenarios: SequenceScenario[] = [
         color: 'rose',
         iconName: 'AlertTriangle',
         techStack: 'External Banking API',
+      },
+    ],
+    fragments: [
+      {
+        id: 'frag_deadline_alt',
+        operator: 'ALT',
+        guard: '[downstream > 150ms → hủy stream cục bộ]',
+        elseGuard: '[propagate error trailer về Gateway]',
+        fromStepIndex: 2,
+        toStepIndex: 3,
+        dividerAfterStepIndex: 2,
+        lifelineIds: ['api_gateway', 'order_service', 'payment_gateway'],
       },
     ],
     messages: [
@@ -1020,6 +1062,18 @@ export const sagaSequenceScenarios: SequenceScenario[] = [
         color: 'rose',
         iconName: 'Boxes',
         techStack: 'Redis + Postgres',
+      },
+    ],
+    fragments: [
+      {
+        id: 'frag_saga_alt',
+        operator: 'ALT',
+        guard: '[409 Out of Stock → kích hoạt bù trừ]',
+        elseGuard: '[compensating transaction: RefundFunds]',
+        fromStepIndex: 1,
+        toStepIndex: 2,
+        dividerAfterStepIndex: 1,
+        lifelineIds: ['saga_orch', 'payment_svc', 'inventory_svc'],
       },
     ],
     messages: [

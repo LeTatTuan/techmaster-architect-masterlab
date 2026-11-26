@@ -8,7 +8,6 @@ import { SectionId } from '../types/architecture';
 import {
   Compass,
   Cpu,
-  FlaskConical,
   Briefcase,
   BookMarked,
   Milestone,
@@ -27,13 +26,12 @@ export const SubNavBar: React.FC<SubNavBarProps> = ({
 }) => {
   const sections: { id: SectionId; label: string; icon: React.ReactNode }[] = [
     { id: 'evolution', label: '1. Lý Do & Tiến Hóa', icon: <Compass className="w-3.5 h-3.5" /> },
-    { id: 'primitives', label: '2. Mô Phỏng Primitives', icon: <Cpu className="w-3.5 h-3.5" /> },
+    { id: 'primitives', label: '2. Kiến Trúc & Sandbox', icon: <Cpu className="w-3.5 h-3.5" /> },
     { id: 'sequence_contracts', label: '3. Sequence & Contracts', icon: <Workflow className="w-3.5 h-3.5" /> },
-    { id: 'sandbox', label: '4. Sandbox Simulator', icon: <FlaskConical className="w-3.5 h-3.5" /> },
-    { id: 'case_studies', label: '5. Case Studies', icon: <Briefcase className="w-3.5 h-3.5" /> },
-    { id: 'glossary', label: '6. Từ Điển Keywords', icon: <BookMarked className="w-3.5 h-3.5" /> },
-    { id: 'roadmap', label: '7. Lộ Trình Kiến Trúc', icon: <Milestone className="w-3.5 h-3.5" /> },
-    { id: 'code_lab_quiz', label: '8. Code Lab & Quiz', icon: <Code2 className="w-3.5 h-3.5" /> },
+    { id: 'case_studies', label: '4. Case Studies', icon: <Briefcase className="w-3.5 h-3.5" /> },
+    { id: 'glossary', label: '5. Từ Điển Keywords', icon: <BookMarked className="w-3.5 h-3.5" /> },
+    { id: 'roadmap', label: '6. Lộ Trình Kiến Trúc', icon: <Milestone className="w-3.5 h-3.5" /> },
+    { id: 'code_lab_quiz', label: '7. Code Lab & Quiz', icon: <Code2 className="w-3.5 h-3.5" /> },
   ];
 
   return (

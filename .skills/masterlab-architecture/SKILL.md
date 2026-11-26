@@ -91,7 +91,33 @@ Không dịch máy các thuật ngữ kỹ thuật đã trở thành chuẩn qu�
 
 ---
 
-## 5. Quy Trình Đồng Bộ GitHub Bằng Personal Access Token
+## 5. Tiêu Chuẩn Thiết Kế Slide Visual-First (Keynote Strict & Interactive Charts)
+
+Mọi bài giảng trình chiếu trong ứng dụng phải tuân thủ nguyên tắc **"Show, Don't Wall-of-Text"** (trực quan hóa trước, chữ tối thiểu), kết hợp Phương pháp Feynman 4 bước với bộ skill `slides` + `diagram-design` + `archify`:
+
+### A. Kỷ Luật "Ít Chữ" & Khung Hình 1 Màn Hình (`100vh`)
+- **Giới hạn mật độ chữ**: Mỗi mặt slide chỉ giữ **≤ 30–40 từ hiển thị trực tiếp** (1 tiêu đề cốt lõi + nhãn ngắn trên node/biểu đồ/KPI). Tuyệt đối không viết đoạn văn 3–5 dòng trên mặt slide.
+- **Đẩy diễn giải sâu ra khỏi mặt slide**: Toàn bộ lời giảng chi tiết, ngữ cảnh đầy đủ và ghi chú Feynman nằm trong **Speaker Notes Side Drawer** (bật/tắt nhanh bằng phím **`N`**, trượt overlay bên phải không làm co giật bố cục) hoặc bung ra theo dạng **click-to-inspect** khi bấm vào từng khối.
+- **Khung hình khóa chuẩn Desktop (`h-screen`)**: Trên màn hình desktop (`lg+`), toàn bộ Header + Slide Canvas + Filmstrip Footer vừa khít `100vh`, không phát sinh thanh cuộn dọc bất ngờ.
+
+### B. Bản Đồ Trực Quan Bắt Buộc Cho Mạch 8 Slide
+Mỗi slide phải neo vào **đúng 1 khối đồ họa, flow chart hoặc biểu đồ tương tác làm trung tâm**:
+1. **Slide 1 — Ẩn dụ ELI5**: Sơ đồ luồng SVG 2 tầng (*Đời thực ↔ Hệ thống*), click từng khối để sáng đường nối ánh xạ.
+2. **Slide 2 — Tiến hóa & Điểm nghẽn**: Sơ đồ dòng thời gian tương tác 3 thế hệ — chọn mốc để sáng đỏ vị trí bottleneck trên luồng.
+3. **Slide 3 — Ngộ nhận Production**: Thẻ tương tác lật/chuyển chế độ *"Ngộ nhận → Thực tế"* ngắn gọn kèm nhãn rủi ro cụ thể.
+4. **Slide 4 — Bản chất & Kiến trúc sống**: Nhúng trực tiếp `PacketFlowCanvas` chiếm `~75–80%` diện tích slide, tích hợp điều khiển bước chạy và **nút Tiêm lỗi 1-click (Live Fault Demo)**; chi tiết bước/node thu gọn thành thanh 1 dòng + popover.
+5. **Slide 5 — Sequence & Hợp đồng mạng**: Nhúng trực tiếp `InteractiveSequenceCanvas` chiếm tối đa khung hình; Wire Frame và ghi chú giao thức mở qua ngăn kéo/popover khi cần soi.
+6. **Slide 6 — Đánh đổi Kiến trúc**: Biểu đồ thanh so sánh 5 chiều giữa các phương án kèm **3 nút bối cảnh nhanh** (click bối cảnh → tự highlight giải pháp khuyến nghị + lý do 1 dòng).
+7. **Slide 7 — Case Study Thực Chiến**: Biểu đồ cột ngang định lượng **Before / After** (`tabular-nums`, nổi bật tỷ lệ cải thiện) đi kèm chuỗi luồng 3 khối *Điểm nghẽn → Giải pháp → Kết quả*.
+8. **Slide 8 — Tự giảng lại (Teach-Back Check)**: Ô tự diễn đạt lưu bền vững trên `localStorage` kèm 3 tiêu chí đối chiếu trực quan và nút chuyển thẳng vào Code Lab & Quiz.
+
+### C. Kỷ Luật Biểu Đồ & Tương Tác
+- Mọi sơ đồ/biểu đồ đều phải dùng thuần SVG hoặc Tailwind layout sạch (không dùng `<foreignObject>` trong SVG exportable), tương thích đầy đủ cả Light Mode và Dark Mode.
+- Mọi số liệu, phần trăm, bước chạy dùng `font-mono tabular-nums`; tiêu đề slide dùng `text-wrap: balance`; không dùng viền trái dày (`border-l-4`) hay cụm pill trang trí dày đặc.
+
+---
+
+## 6. Quy Trình Đồng Bộ GitHub Bằng Personal Access Token
 
 Quy trình chuẩn để liên kết và push mã nguồn lên GitHub tự động từ AI Studio:
 
@@ -103,3 +129,4 @@ Quy trình chuẩn để liên kết và push mã nguồn lên GitHub tự độ
    - Ngay sau khi push xong, remote URL được reset về URL chuẩn không chứa token (`https://github.com/<USERNAME>/<REPO>.git`).
 3. **Phân quyền tối thiểu**:
    - Khuyến nghị sử dụng GitHub Fine-grained Personal Access Token chỉ cấp quyền `Read and Write` trên 1 repository chỉ định với hạn dùng ngắn.
+

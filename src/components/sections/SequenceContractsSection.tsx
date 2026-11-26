@@ -22,10 +22,12 @@ import {
 
 interface SequenceContractsSectionProps {
   topicId: TopicId;
+  isDark: boolean;
 }
 
 export const SequenceContractsSection: React.FC<SequenceContractsSectionProps> = ({
   topicId,
+  isDark,
 }) => {
   const scenarios = getSequenceScenariosByTopic(topicId);
   const [selectedScenarioIndex, setSelectedScenarioIndex] = useState(0);
@@ -107,7 +109,7 @@ export const SequenceContractsSection: React.FC<SequenceContractsSectionProps> =
                 <Workflow className="w-4 h-4" />
               </span>
               <span className="text-xs font-mono font-semibold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">
-                Phân Khu 8 · Sequence Diagram & Service Contracts
+                Phân Khu 3 · Sequence Diagram &amp; Service Contracts
               </span>
             </div>
             <h2 className="text-lg sm:text-xl font-bold font-display text-slate-900 dark:text-white">
@@ -262,6 +264,7 @@ export const SequenceContractsSection: React.FC<SequenceContractsSectionProps> =
               setCurrentStepIndex(idx);
             }}
             isPlaying={isPlaying}
+            isDark={isDark}
           />
         </div>
 
