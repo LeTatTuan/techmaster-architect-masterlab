@@ -903,65 +903,103 @@ export const outboxTopicData: FullTopicData = {
   caseStudies: [
     {
       id: 'cs_outbox_ecommerce',
-      title: 'E-commerce Order Processing: Triệt Tiêu Đơn Hàng "Bốc Hơi" Khi Tách Kho & Giao Vận',
-      companyOrDomain: 'E-commerce · Order Fulfillment',
+      title: 'Flash Sale 11.11: Khách Đã Trả 12.9tr Nhưng Kho Không Có Đơn (Ghost Orders)',
+      companyOrDomain: 'E-commerce · Flash Sale Checkout',
       scaleMetric: '120k đơn/giờ · 0 mất sự kiện',
+      businessContext:
+        'Trong khung giờ vàng Flash Sale 11.11, nền tảng TMĐT chốt trung bình 120.000 đơn/giờ với giá trị trung bình 12.900.000đ cho nhóm hàng điện tử. Khách hàng nhận màn hình "Đặt hàng thành công" ngay lập tức, nhưng hệ thống Kho và Đối tác giao vận vận hành trên 2 database độc lập.',
+      businessStakes:
+        '0.42% Ghost Order = ~500 khách/ngày bị treo đơn không giao, thất thoát ~6.4 tỷ GMV/tháng & bão đánh giá 1 sao.',
       visualKey: 'outbox_ecommerce_ghost',
       decisionRefs: ['D01', 'D04', 'D05', 'D06', 'D09', 'D14'],
       problem:
-        'Khi chuyển từ monolith sang dịch vụ Order, Inventory và Shipping độc lập, cách gọi thẳng Broker sau `COMMIT` làm 0.4% đơn hàng giờ cao điểm đã tạo trong DB nhưng không bao giờ bắn sự kiện tới kho (mất đơn ngầm).',
+        'Khi chuyển từ monolith sang dịch vụ Order, Inventory và Shipping độc lập, cách gọi thẳng Broker sau `COMMIT` làm 0.42% đơn hàng giờ cao điểm đã tạo trong DB nhưng không bao giờ bắn sự kiện tới kho (mất đơn ngầm).',
       architecturalSolution:
         'Áp dụng Decision 01–14: ghi `orders` + `outbox_events` trong 1 PostgreSQL transaction; 4 Polling Publisher chạy `FOR UPDATE SKIP LOCKED` với Lease 30s + Fencing Token publish lên NATS JetStream (`events.order.order.*`); Inventory Consumer dùng bảng `processed_events` trước `AckExplicit`.',
       beforeAfterMetrics: [
-        { metric: 'Tỷ lệ đơn mất đồng bộ (Ghost Orders)', before: '0.42% / ngày', after: '0.00%' },
-        { metric: 'DB Pool Saturation lúc Broker lag', before: '98% (Timeout)', after: '16% (Ổn định)' },
+        { metric: 'Đơn mất đồng bộ (Ghost Orders)', before: '0.42% (~500 đơn/ngày)', after: '0.00% (0 đơn mất)' },
+        { metric: 'DB Pool Saturation lúc Broker lag', before: '98% (Timeout 503)', after: '16% (API vẫn mượt)' },
         { metric: 'Xử lý trùng kho khi Consumer restart', before: '18 ca / tuần', after: '0 ca (Inbox chặn)' },
       ],
       keyLessonsLearned: [
-        'Tách Network I/O ra khỏi DB transaction giúp API đặt hàng vẫn sống khỏe ngay cả khi NATS JetStream bảo trì 5 phút.',
-        'Outbox chuyển sang `PUBLISHED` không đồng nghĩa kho đã giữ hàng — cần theo dõi cả độ trễ Consumer Lag.',
+        'Tách Network I/O ra khỏi DB transaction giúp API đặt hàng vẫn nhận tiền & tạo đơn bình thường ngay cả khi NATS JetStream bảo trì 5 phút.',
+        'Outbox chuyển sang `PUBLISHED` không đồng nghĩa kho đã giữ hàng — cần theo dõi cả độ trễ Consumer Lag trên dashboard vận hành.',
       ],
     },
     {
       id: 'cs_outbox_payment',
-      title: 'Payment & Subscription Renewal: Chống Gia Hạn Kép & Replay An Toàn 90 Ngày',
+      title: 'Ví Điện Tử & Gia Hạn VIP: Chống Trừ Kép 2 × 199k Khi Replay Sự Cố Ngày 45',
       companyOrDomain: 'Fintech · Subscription Billing',
       scaleMetric: '2.5M thuê bao · Replay Horizon 90 ngày',
+      businessContext:
+        'Nền tảng nội dung số quản lý 2.5 triệu thuê bao tự động gia hạn gói VIP 199.000đ/tháng qua Ví điện tử. Dịch vụ Payment bắn sự kiện sang Subscription và gửi SMS biên lai. Sau sự cố đối soát sổ cái, đội vận hành cần Replay lại dữ liệu sự kiện ngày thứ 45 từ Archive.',
+      businessStakes:
+        'Trừ tiền hoặc cộng gói 2 lần gây bão ticket khiếu nại CSKH, phí phạt Chargeback từ cổng thanh toán & lệch sổ cái kế toán.',
       visualKey: 'outbox_payment_replay',
       decisionRefs: ['D05', 'D09', 'D18'],
       problem:
-        'Dịch vụ thanh toán bắn sự kiện `events.payment.payment.succeeded` sang dịch vụ Subscription và Email Notification. Khi sự cố mạng khiến Consumer crash trước ACK và khi vận hành Replay sự kiện ngày thứ 45 từ Archive, khách hàng bị cộng dồn 2 chu kỳ gói.',
+        'Dịch vụ thanh toán bắn sự kiện `events.payment.payment.succeeded` sang dịch vụ Subscription và Email/SMS Notification. Khi Consumer crash trước ACK và khi vận hành Replay sự kiện ngày thứ 45 từ Archive (đã quá TTL Inbox 30 ngày & NATS dedup 2 phút), khách hàng bị trừ kép / cộng dồn 2 chu kỳ gói.',
       architecturalSolution:
         'Áp dụng Decision 05 & 18 (Combined Idempotency + Hybrid Retention): gắn `Nats-Msg-Id: event_id` để khử trùng nóng trên JetStream, đồng bộ thời gian giữ bảng `processed_events` (partition theo tháng) khớp 90 ngày Replay Horizon kết hợp Business Idempotency Key (`invoice_id`).',
       beforeAfterMetrics: [
-        { metric: 'Sự cố gia hạn/trừ tiền trùng lặp', before: '0.15% giao dịch', after: '0.00%' },
-        { metric: 'Chi phí dọn dẹp bảng Outbox (100M dòng)', before: 'DELETE gây Vacuum lag 4h', after: 'DROP Partition < 50ms' },
-        { metric: 'Thời gian phục hồi khi Replay Archive', before: 'Thủ công 6 giờ', after: 'Tự động & Idempotent 12 phút' },
+        { metric: 'Sự cố trừ tiền / gia hạn trùng lặp', before: '0.15% (~3.7k khách)', after: '0.00% (Chặn 100%)' },
+        { metric: 'Chi phí dọn dẹp Outbox (100M dòng)', before: 'DELETE gây Vacuum lag 4h', after: 'DROP Partition < 50ms' },
+        { metric: 'Thời gian phục hồi khi Replay Archive', before: 'Đối soát thủ công 6 giờ', after: 'Tự động Idempotent 12 phút' },
       ],
       keyLessonsLearned: [
-        'Không bao giờ xóa Inbox sớm hơn Replay Horizon trừ khi có Business Idempotency Key bền vững hơn.',
+        'Không bao giờ xóa Inbox sớm hơn Replay Horizon trừ khi có Business Idempotency Key (`invoice_id`) bền vững hơn.',
         'Dùng PostgreSQL Range Partitioning để detach/drop partition Outbox đã `PUBLISHED` thay vì chạy `DELETE` hàng loạt gây phình WAL & autovacuum.',
       ],
     },
     {
       id: 'cs_outbox_inventory_notif',
-      title: 'Inventory Sync & Notification Delivery: Chặn Poison Event Làm Tắc Toàn Bộ Dây Chuyền',
-      companyOrDomain: 'Omnichannel Retail · Inventory & Notification',
+      title: 'Live Commerce Đa Kênh: 1 Sản Phẩm Lỗi Schema Làm Đóng Băng 10.000 Đơn Livestream',
+      companyOrDomain: 'Omnichannel Retail · Live Commerce',
       scaleMetric: '40k events/s · Per-Aggregate Ordering',
+      businessContext:
+        'Trong phiên Mega Livestream có hàng trăm gian hàng phát sóng cùng lúc (Áo Khoác, Giày Sneaker, Ba Lô...), mọi thao tác chốt đơn phải cập nhật tồn kho đa kênh và bắn Push Notification xác nhận cho người mua trong vòng 2 giây.',
+      businessStakes:
+        '1 SKU lỗi định dạng từ gian hàng làm tắc hàng đợi chung khiến 10.000 khách mua sản phẩm khác không nhận được xác nhận & bỏ giỏ hàng.',
       visualKey: 'outbox_inventory_quarantine',
       decisionRefs: ['D10', 'D15', 'D16', 'D17'],
       problem:
-        'Một sự kiện tồn kho sai định dạng schema (Poison Event) bị JetStream redeliver liên tục vô hạn, làm tắc hoàn toàn nhánh cập nhật của SKU đó và làm nghẽn worker gửi thông báo cho các SKU khác.',
+        'Một sự kiện tồn kho sai định dạng schema (Poison Event ở SKU Giày Sneaker) bị JetStream redeliver liên tục vô hạn, làm tắc hoàn toàn worker cập nhật tồn kho và làm đóng băng luôn Push Notification của các gian hàng bình thường khác.',
       architecturalSolution:
         'Áp dụng Decision 10, 15 & 16: phân hoạch xử lý theo key `(aggregate_type, aggregate_id)` để SKU khác chạy song song; phân loại lỗi ở Consumer — lỗi transient dùng `NakWithDelay`, lỗi `INVALID_SCHEMA` ghi bền vào bảng `event_quarantine` (idempotent) rồi gọi `msg.term()` kèm cảnh báo vận hành.',
       beforeAfterMetrics: [
-        { metric: 'Ảnh hưởng dây chuyền khi gặp Poison Event', before: 'Tắc toàn bộ worker', after: 'Cô lập đúng 1 aggregate' },
-        { metric: 'Dữ liệu mất khi gọi Term()', before: 'Mất sạch payload', after: '100% lưu Quarantine + Audit' },
-        { metric: 'Lỗi sai thứ tự cập nhật tồn kho', before: '32 ca / tháng', after: '0 ca (Sequence Validation)' },
+        { metric: 'Ảnh hưởng dây chuyền khi gặp Poison Event', before: 'Đóng băng 100% gian hàng', after: 'Cô lập đúng 1 SKU lỗi' },
+        { metric: 'Dữ liệu đơn lỗi khi gọi Term()', before: 'Mất sạch payload', after: '100% lưu Quarantine + Audit' },
+        { metric: 'Lỗi sai thứ tự cập nhật tồn kho', before: '32 ca / tháng', after: '0 ca (Sequence Check)' },
       ],
       keyLessonsLearned: [
         '`Term()` của JetStream không tự chuyển sang DLQ — bắt buộc ghi Durable Quarantine trước khi `Term()`.',
         'Không chia partition kiểu `hash(key) % worker_count` vì thay đổi số worker sẽ làm xáo trộn ánh xạ aggregate; cần consistent/rendezvous hashing + Lease ownership.',
+      ],
+    },
+    {
+      id: 'cs_outbox_counterexample_livestream',
+      title: 'Counterexample Business: Đếm Lượt Xem & Thả Tim Livestream — Khi KHÔNG Nên Dùng Outbox',
+      companyOrDomain: 'Counterexample · Live Analytics',
+      scaleMetric: '500k clicks/phút · Chấp nhận mất < 0.1%',
+      isCounterexample: true,
+      businessContext:
+        'Mỗi phiên Livestream bán hàng nhận 500.000 lượt thả tim và lượt xem/phút để hiển thị bộ đếm tương tác trực tiếp. Nếu mất 50–100 lượt tim khi mạng chập chờn, người dùng hoàn toàn không nhận ra và không phát sinh bất kỳ thiệt hại tài chính nào.',
+      businessStakes:
+        'Lạm dụng Transactional Outbox cho telemetry làm phình WAL PostgreSQL 150 GB/ngày, đội chi phí hạ tầng DB lên 3.2× hoàn toàn vô ích.',
+      visualKey: 'outbox_counterexample_analytics',
+      decisionRefs: ['Counterexample', 'D01', 'D18'],
+      problem:
+        'Đội ngũ áp dụng máy móc Transactional Outbox cho mọi event trong công ty, ghi từng cú click thả tim vào bảng `outbox_events` trên PostgreSQL chính → IOPS chạm trần, WAL phình cực nhanh, Polling Publisher tiêu tốn CPU và tranh chấp tài nguyên với bảng `orders` quan trọng.',
+      architecturalSolution:
+        'Áp dụng tư duy Senior Architect (Counterexample Rule): tách hoàn toàn dữ liệu **High-Volume Loss-Tolerant Telemetry** khỏi Transactional Outbox; bắn trực tiếp dạng Fire-and-Forget / Batch Ingestion sang NATS Core hoặc Analytics Stream (ClickHouse/Kafka) với chi phí thấp hơn 70%.',
+      beforeAfterMetrics: [
+        { metric: 'Chi phí PostgreSQL IOPS & WAL/tháng', before: '$4,800 (Phình 150GB/ngày)', after: '$1,450 (-70% chi phí DB)' },
+        { metric: 'Độ trễ hiển thị tim trên Livestream', before: '280 ms (Chờ Polling)', after: '12 ms (Direct Stream)' },
+        { metric: 'Ảnh hưởng tới bảng Orders lõi', before: 'Tranh chấp Disk I/O', after: 'Tách biệt hoàn toàn 0%' },
+      ],
+      keyLessonsLearned: [
+        'Transactional Outbox chỉ dành cho dữ liệu nghiệp vụ **không được phép mất đồng bộ** (Order, Payment, Ledger, Inventory) — tuyệt đối không dùng cho Clickstream/Metrics.',
+        'Một Senior Architect giỏi biết **khi nào KHÔNG dùng pattern** cũng quan trọng ngang với việc biết cách triển khai nó.',
       ],
     },
   ],

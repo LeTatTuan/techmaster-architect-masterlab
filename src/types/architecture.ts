@@ -241,13 +241,17 @@ export interface EvolutionData {
 export type CaseStudyVisualKey =
   | 'outbox_ecommerce_ghost'
   | 'outbox_payment_replay'
-  | 'outbox_inventory_quarantine';
+  | 'outbox_inventory_quarantine'
+  | 'outbox_counterexample_analytics';
 
 export interface CaseStudyItem {
   id: string;
   title: string;
   companyOrDomain: string;
   scaleMetric: string;
+  businessContext?: string;
+  businessStakes?: string;
+  isCounterexample?: boolean;
   visualKey?: CaseStudyVisualKey;
   decisionRefs?: string[];
   problem: string;

@@ -663,7 +663,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
                 setCaseLabPopoverOpen((prev) => !prev);
               }}
               aria-pressed={caseLabPopoverOpen}
-              title="Mở mô phỏng trực quan 3 Case Studies (phục vụ Q&A)"
+              title={`Mở mô phỏng trực quan ${interactiveCaseStudies.length} Case Studies (phục vụ Q&A)`}
               className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
                 caseLabPopoverOpen
                   ? 'bg-emerald-500/15 border-emerald-500/45 text-emerald-800 dark:text-emerald-200'
@@ -1539,14 +1539,14 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
       {caseLabPopoverOpen && activeCaseLabItem && activeCaseLabItem.visualKey && (
         <div
           role="dialog"
-          aria-label="Mô phỏng nhanh 3 Case Studies"
+          aria-label={`Mô phỏng nhanh ${interactiveCaseStudies.length} Case Studies`}
           className="fixed inset-x-4 top-16 bottom-16 z-40 max-w-5xl mx-auto rounded-2xl bg-white dark:bg-[#0B101D] border border-slate-300 dark:border-slate-700 shadow-2xl overflow-hidden flex flex-col"
         >
           <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/90 dark:bg-[#080C16]">
             <div className="flex items-center gap-2">
               <FlaskConical className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span className="text-xs font-mono font-bold text-slate-900 dark:text-white">
-                Lab Minh Họa 3 Case Studies (Phục vụ Q&amp;A · Không dừng đồng hồ)
+              <span className="text-xs font-mono font-bold text-slate-900 dark:text-white tabular-nums">
+                Lab Minh Họa {interactiveCaseStudies.length} Case Studies (Phục vụ Q&amp;A · Không dừng đồng hồ)
               </span>
             </div>
             <button
@@ -1562,6 +1562,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
           <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-2 bg-white dark:bg-[#0B101D]">
             {interactiveCaseStudies.map((cs, idx) => {
               const isSelected = idx === activeCaseLabIdx;
+              const isCounter = Boolean(cs.isCounterexample);
               return (
                 <button
                   key={cs.id}
@@ -1569,11 +1570,13 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
                   onClick={() => setActiveCaseLabIdx(idx)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap ${
                     isSelected
-                      ? 'bg-cyan-600 text-white border-cyan-600'
+                      ? isCounter
+                        ? 'bg-amber-600 text-white border-amber-600'
+                        : 'bg-cyan-600 text-white border-cyan-600'
                       : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
                   }`}
                 >
-                  CS{idx + 1} · {cs.companyOrDomain}
+                  CS{idx + 1} · {isCounter ? 'Counterexample' : cs.companyOrDomain}
                 </button>
               );
             })}
@@ -1589,7 +1592,14 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
               </span>
             </div>
 
+            {activeCaseLabItem.businessContext && (
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                {activeCaseLabItem.businessContext}
+              </p>
+            )}
+
             <CaseStudyInteractiveLab
+              key={activeCaseLabItem.id}
               visualKey={activeCaseLabItem.visualKey}
               decisionRefs={activeCaseLabItem.decisionRefs}
               compact
