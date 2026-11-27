@@ -17,6 +17,7 @@ import {
   ThumbsDown,
   AlertTriangle,
 } from 'lucide-react';
+import { EvolutionInteractiveLadder } from './EvolutionInteractiveLadder';
 
 interface EvolutionSectionProps {
   data: EvolutionData;
@@ -137,34 +138,42 @@ export const EvolutionSection: React.FC<EvolutionSectionProps> = ({ data }) => {
         </div>
       )}
 
-      {/* 2. Historical Evolution Timeline */}
+      {/* 2. Historical Evolution Timeline / Interactive Causal Ladder */}
       <div className="flex flex-col gap-4">
         <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300 font-mono text-xs uppercase tracking-wider">
           <History className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
-          <span>Historical Evolution & Prior Compromises</span>
+          <span>
+            {data.evolutionStages && data.evolutionStages.length > 0
+              ? 'Tiến Hóa Kiến Trúc & Mô Phỏng Lỗi Từng Giai Đoạn'
+              : 'Historical Evolution & Prior Compromises'}
+          </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {data.historicalPainPoints.map((item, idx) => (
-            <div
-              key={idx}
-              className="bg-white dark:bg-[#0D1220] border border-slate-200 dark:border-slate-800/90 rounded-xl p-4 flex flex-col justify-between shadow-sm dark:shadow-md relative group hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
-            >
-              <div>
-                <div className="flex items-center justify-between text-[11px] font-mono text-cyan-600 dark:text-cyan-400 font-semibold mb-1">
-                  <span>{item.era}</span>
-                  <span className="text-slate-400 dark:text-slate-600">0{idx + 1}</span>
+        {data.evolutionStages && data.evolutionStages.length > 0 ? (
+          <EvolutionInteractiveLadder stages={data.evolutionStages} />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            {data.historicalPainPoints.map((item, idx) => (
+              <div
+                key={idx}
+                className="bg-white dark:bg-[#0D1220] border border-slate-200 dark:border-slate-800/90 rounded-xl p-4 flex flex-col justify-between shadow-sm dark:shadow-md relative group hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
+              >
+                <div>
+                  <div className="flex items-center justify-between text-[11px] font-mono text-cyan-600 dark:text-cyan-400 font-semibold mb-1">
+                    <span>{item.era}</span>
+                    <span className="text-slate-400 dark:text-slate-600">0{idx + 1}</span>
+                  </div>
+                  <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display mb-2">
+                    {item.technology}
+                  </h4>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                    {item.criticalLimitation}
+                  </p>
                 </div>
-                <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display mb-2">
-                  {item.technology}
-                </h4>
-                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  {item.criticalLimitation}
-                </p>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* 3. Direct Alternative Comparison Matrix */}

@@ -142,6 +142,78 @@ export interface ImplementationPhaseItem {
 }
 
 // 1. Lý Do & Tiến Hóa
+export type EvolutionSketchIconName =
+  | 'database_wal'
+  | 'outbox_tray'
+  | 'ghost_order'
+  | 'nats_stream'
+  | 'relay_worker'
+  | 'fencing_shield'
+  | 'lease_clock'
+  | 'consumer_inbox'
+  | 'warehouse_box'
+  | 'credit_card'
+  | 'replay_tape'
+  | 'partition_scissors'
+  | 'poison_flask'
+  | 'quarantine_vault'
+  | 'broken_wire'
+  | 'traffic_jam'
+  | 'parallel_lanes'
+  | 'bell_alert'
+  | 'check_stamp'
+  | 'cross_stamp';
+
+export interface EvolutionSimulationNode {
+  id: string;
+  title: string;
+  subtitle: string;
+  icon: EvolutionSketchIconName;
+  status: 'idle' | 'active' | 'success' | 'warning' | 'error';
+  badgeText: string;
+}
+
+export interface EvolutionSimulationTimelineStep {
+  timeTag: string;
+  label: string;
+  detail: string;
+  severity: 'normal' | 'warning' | 'error' | 'success';
+  activeNodeIds: string[];
+}
+
+export interface EvolutionSimulationScenario {
+  id: string;
+  label: string;
+  kind: 'normal' | 'fault';
+  summary: string;
+  nodes: EvolutionSimulationNode[];
+  timeline: EvolutionSimulationTimelineStep[];
+  metrics: {
+    label: string;
+    value: string;
+    tone: 'neutral' | 'good' | 'warn' | 'bad';
+  }[];
+}
+
+export interface EvolutionStageItem {
+  stageNumber: number;
+  stageCode: string;
+  shortTitle: string;
+  fullTitle: string;
+  architectureSummary: string;
+  typicalIssueTitle: string;
+  typicalIssueDetail: string;
+  evolutionTriggerLabel: string;
+  nextEvolutionDriver: string;
+  decisionRefs?: string[];
+  isTargetArchitecture?: boolean;
+  optionalNextHorizon?: {
+    title: string;
+    detail: string;
+  };
+  scenarios: EvolutionSimulationScenario[];
+}
+
 export interface EvolutionData {
   coreProblemStatement: string;
   historicalPainPoints: {
@@ -149,6 +221,7 @@ export interface EvolutionData {
     technology: string;
     criticalLimitation: string;
   }[];
+  evolutionStages?: EvolutionStageItem[];
   whyItMattersNow: string;
   patternEssence?: PatternEssenceSummary;
   comparisonMatrix: {
@@ -387,9 +460,10 @@ export interface SlideEraFlowItem {
   era: string;
   title: string;
   metricBadge: string;
-  bottleneckNodeIndex: number; // 0-based index into flowNodes
+  bottleneckNodeIndex: number; // 0-based index into flowNodes (-1 if target healthy stage)
   flowNodes: string[];
   bottleneckReason: string;
+  nextDriverShort?: string;
 }
 
 export interface SlideFaultPreset {

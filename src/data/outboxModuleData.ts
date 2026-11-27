@@ -4,6 +4,7 @@
  */
 
 import { FullTopicData } from '../types/architecture';
+import { outboxEvolutionStages } from './outboxEvolutionStages';
 
 export const outboxTopicData: FullTopicData = {
   id: 'outbox',
@@ -535,6 +536,7 @@ export const outboxTopicData: FullTopicData = {
           'Crash sau `PubAck` hoặc crash Consumer trước `ACK` tạo duplicate delivery; khi Replay ngoài dedup window (ví dụ ngày thứ 60), khách bị trừ tiền kép hoặc cộng kho sai.',
       },
     ],
+    evolutionStages: outboxEvolutionStages,
     whyItMattersNow:
       'Transactional Outbox (PostgreSQL) kết hợp Polling Publisher (`FOR UPDATE SKIP LOCKED` + Lease/Fencing) và NATS JetStream + Consumer Inbox mang lại độ tin cậy cấp ngân hàng mà không cần dựng hạ tầng CDC/Kafka Connect phức tạp ngay từ ngày đầu — đồng thời vẫn có lộ trình rõ ràng để mở rộng bằng Partitioning & Archive.',
     patternEssence: {

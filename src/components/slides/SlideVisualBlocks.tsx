@@ -301,6 +301,8 @@ export const EraBottleneckVisual: React.FC<EraBottleneckVisualProps> = ({
 }) => {
   const [selectedEraIdx, setSelectedEraIdx] = useState(0);
   const activeEra = eras[selectedEraIdx] || eras[0];
+  const isCompactMulti = eras.length > 3;
+  const isTargetHealthy = activeEra.bottleneckNodeIndex < 0;
 
   const palette = {
     bg: isDark ? '#080D1A' : '#F8FAFC',
@@ -310,43 +312,70 @@ export const EraBottleneckVisual: React.FC<EraBottleneckVisualProps> = ({
     muted: isDark ? '#94A3B8' : '#64748B',
     dangerFill: isDark ? 'rgba(244,63,94,0.14)' : 'rgba(225,29,72,0.08)',
     dangerStroke: isDark ? '#FB7185' : '#E11D48',
+    successFill: isDark ? 'rgba(16,185,129,0.14)' : 'rgba(5,150,105,0.08)',
+    successStroke: isDark ? '#34D399' : '#059669',
     cyan: isDark ? '#22D3EE' : '#0891B2',
   };
 
   const svgW = 860;
-  const svgH = 200;
+  const svgH = isCompactMulti ? 176 : 200;
   const boxW = 224;
-  const boxH = 88;
+  const boxH = isCompactMulti ? 80 : 88;
   const gap = 58;
   const startX = (svgW - (boxW * 3 + gap * 2)) / 2;
-  const boxY = 58;
+  const boxY = isCompactMulti ? 50 : 58;
 
   return (
-    <div className="flex flex-col gap-4 flex-1 min-h-0">
-      {/* 3 Era Selector Tabs */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+    <div className="flex flex-col gap-3 flex-1 min-h-0">
+      {/* Era Selector Tabs (3 cols x 1 row for 3 eras, or 3 cols x 2 compact rows for 6 stages) */}
+      <div
+        className={`grid gap-2 ${
+          isCompactMulti ? 'grid-cols-2 lg:grid-cols-3' : 'grid-cols-1 sm:grid-cols-3'
+        }`}
+      >
         {eras.map((era, idx) => {
           const isActive = idx === selectedEraIdx;
+          const isHealthyEra = era.bottleneckNodeIndex < 0;
           return (
             <button
               key={era.id}
               type="button"
               onClick={() => setSelectedEraIdx(idx)}
-              className={`p-3.5 rounded-xl border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+              className={`${
+                isCompactMulti ? 'px-3 py-2' : 'p-3.5'
+              } rounded-xl border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
                 isActive
-                  ? 'bg-cyan-500/10 dark:bg-cyan-500/15 border-cyan-500/45'
+                  ? isHealthyEra
+                    ? 'bg-emerald-500/10 dark:bg-emerald-500/15 border-emerald-500/50'
+                    : 'bg-cyan-500/10 dark:bg-cyan-500/15 border-cyan-500/45'
                   : 'bg-slate-50 dark:bg-[#0F1627] border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
               }`}
             >
-              <div className="flex items-center justify-between gap-2 text-[11px] font-mono mb-1">
-                <span className="font-bold uppercase text-cyan-700 dark:text-cyan-400">
+              <div className="flex items-center justify-between gap-2 text-[11px] font-mono mb-0.5">
+                <span
+                  className={`font-bold uppercase ${
+                    isHealthyEra
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : 'text-cyan-700 dark:text-cyan-400'
+                  }`}
+                >
                   {era.era}
                 </span>
-                <span className="font-semibold text-rose-600 dark:text-rose-400 tabular-nums">
+                <span
+                  className={`font-semibold tabular-nums truncate ${
+                    isHealthyEra
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : 'text-rose-600 dark:text-rose-400'
+                  }`}
+                >
                   {era.metricBadge}
                 </span>
               </div>
-              <p className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
+              <p
+                className={`${
+                  isCompactMulti ? 'text-xs' : 'text-sm'
+                } font-bold text-slate-900 dark:text-white leading-snug truncate`}
+              >
                 {era.title}
               </p>
             </button>
@@ -355,10 +384,10 @@ export const EraBottleneckVisual: React.FC<EraBottleneckVisualProps> = ({
       </div>
 
       {/* Bottleneck Flow SVG */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#080D1A] flex-1 flex items-center justify-center p-2">
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#080D1A] flex-1 flex items-center justify-center p-2 min-h-0">
         <svg
           viewBox={`0 0 ${svgW} ${svgH}`}
-          className="w-full h-full max-h-[230px]"
+          className={`w-full h-full ${isCompactMulti ? 'max-h-[190px]' : 'max-h-[230px]'}`}
           role="img"
           aria-label={`Sơ đồ điểm nghẽn ${activeEra.title}`}
         >
@@ -372,7 +401,10 @@ export const EraBottleneckVisual: React.FC<EraBottleneckVisualProps> = ({
               markerHeight="6"
               orient="auto"
             >
-              <path d="M 0 1 L 10 5 L 0 9 z" fill={palette.cyan} />
+              <path
+                d="M 0 1 L 10 5 L 0 9 z"
+                fill={isTargetHealthy ? palette.successStroke : palette.cyan}
+              />
             </marker>
           </defs>
 
@@ -390,7 +422,7 @@ export const EraBottleneckVisual: React.FC<EraBottleneckVisualProps> = ({
                 y1={cy}
                 x2={x2}
                 y2={cy}
-                stroke={palette.cyan}
+                stroke={isTargetHealthy ? palette.successStroke : palette.cyan}
                 strokeWidth="2"
                 markerEnd="url(#era-arrow)"
               />
@@ -401,6 +433,17 @@ export const EraBottleneckVisual: React.FC<EraBottleneckVisualProps> = ({
           {activeEra.flowNodes.map((nodeLabel, idx) => {
             const x = startX + idx * (boxW + gap);
             const isBottleneck = idx === activeEra.bottleneckNodeIndex;
+            const fill = isTargetHealthy
+              ? palette.successFill
+              : isBottleneck
+              ? palette.dangerFill
+              : palette.card;
+            const stroke = isTargetHealthy
+              ? palette.successStroke
+              : isBottleneck
+              ? palette.dangerStroke
+              : palette.border;
+
             return (
               <g key={idx}>
                 {isBottleneck && (
@@ -418,33 +461,58 @@ export const EraBottleneckVisual: React.FC<EraBottleneckVisualProps> = ({
                   </text>
                 )}
 
+                {isTargetHealthy && idx === 1 && (
+                  <text
+                    x={x + boxW / 2}
+                    y={boxY - 12}
+                    textAnchor="middle"
+                    fill={palette.successStroke}
+                    fontSize="10"
+                    fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                    fontWeight="700"
+                    letterSpacing="1"
+                  >
+                    ✓ PRODUCTION BASELINE (19 DECISIONS)
+                  </text>
+                )}
+
                 <rect
                   x={x}
                   y={boxY}
                   width={boxW}
                   height={boxH}
                   rx="8"
-                  fill={isBottleneck ? palette.dangerFill : palette.card}
-                  stroke={isBottleneck ? palette.dangerStroke : palette.border}
-                  strokeWidth={isBottleneck ? 2.2 : 1.2}
+                  fill={fill}
+                  stroke={stroke}
+                  strokeWidth={isBottleneck || isTargetHealthy ? 2 : 1.2}
                 />
 
                 <text
                   x={x + 14}
-                  y={boxY + 26}
-                  fill={isBottleneck ? palette.dangerStroke : palette.muted}
+                  y={boxY + 24}
+                  fill={
+                    isTargetHealthy
+                      ? palette.successStroke
+                      : isBottleneck
+                      ? palette.dangerStroke
+                      : palette.muted
+                  }
                   fontSize="10"
                   fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
                   fontWeight="700"
                 >
-                  {isBottleneck ? activeEra.metricBadge : `STAGE 0${idx + 1}`}
+                  {isTargetHealthy
+                    ? `LAYER 0${idx + 1}`
+                    : isBottleneck
+                    ? activeEra.metricBadge
+                    : `STAGE 0${idx + 1}`}
                 </text>
 
                 <text
                   x={x + 14}
-                  y={boxY + 54}
+                  y={boxY + 50}
                   fill={palette.ink}
-                  fontSize="13.5"
+                  fontSize="13"
                   fontWeight="700"
                 >
                   {nodeLabel}
@@ -455,13 +523,39 @@ export const EraBottleneckVisual: React.FC<EraBottleneckVisualProps> = ({
         </svg>
       </div>
 
-      {/* Single-Line Bottleneck Diagnosis */}
-      <div className="rounded-xl px-4 py-3 bg-rose-500/8 dark:bg-rose-950/25 border border-rose-500/30 flex items-center gap-2.5 text-xs sm:text-sm text-slate-800 dark:text-slate-200">
-        <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-        <span>
-          <strong className="text-rose-700 dark:text-rose-300">{activeEra.title}:</strong>{' '}
-          {activeEra.bottleneckReason}
-        </span>
+      {/* Single-Line Bottleneck Diagnosis + Causal Evolution Trigger */}
+      <div
+        className={`rounded-xl px-4 py-2.5 border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-800 dark:text-slate-200 ${
+          isTargetHealthy
+            ? 'bg-emerald-500/10 dark:bg-emerald-950/25 border-emerald-500/35'
+            : 'bg-rose-500/8 dark:bg-rose-950/25 border-rose-500/30'
+        }`}
+      >
+        <div className="flex items-start sm:items-center gap-2 min-w-0">
+          {isTargetHealthy ? (
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5 sm:mt-0" />
+          ) : (
+            <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5 sm:mt-0" />
+          )}
+          <span className="leading-snug">
+            <strong
+              className={
+                isTargetHealthy
+                  ? 'text-emerald-700 dark:text-emerald-300'
+                  : 'text-rose-700 dark:text-rose-300'
+              }
+            >
+              {activeEra.title}:
+            </strong>{' '}
+            {activeEra.bottleneckReason}
+          </span>
+        </div>
+
+        {activeEra.nextDriverShort && (
+          <span className="font-mono text-[11px] font-semibold text-cyan-700 dark:text-cyan-400 shrink-0 whitespace-nowrap">
+            → {activeEra.nextDriverShort}
+          </span>
+        )}
       </div>
     </div>
   );
