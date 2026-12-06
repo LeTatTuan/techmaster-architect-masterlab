@@ -8,8 +8,20 @@ import {
   FeynmanGuide,
   FullTopicData,
   NodeItem,
+  SlideKind,
 } from '../types/architecture';
 import { getSequenceScenariosByTopic } from '../data/sequenceData';
+import { resolveContentTopicId } from '../utils/topic-id';
+import { EvolutionInteractiveLadder } from './sections/EvolutionInteractiveLadder';
+import {
+  TalkSlideHeader,
+  DualWriteVisual,
+  OutboxFlowVisual,
+  EdgeCasesVisual,
+  TalkTradeoffVisual,
+  TalkSummaryVisual,
+  QaBankVisual,
+} from './slides/talk-slide-blocks';
 import { PacketFlowCanvas } from './PacketFlowCanvas';
 import { InteractiveSequenceCanvas } from './sequence/InteractiveSequenceCanvas';
 import {
@@ -71,18 +83,18 @@ interface SlideDeckModeProps {
   onResetSim: () => void;
 }
 
-type SlideKind =
-  | 'hook'
-  | 'eli5'
-  | 'evolution'
-  | 'myths'
-  | 'architecture'
-  | 'sequence'
-  | 'tradeoff'
-  | 'case_study'
-  | 'decisions'
-  | 'plan'
-  | 'teachback';
+/** Slides whose interactive content is taller than the locked viewport and must scroll. */
+const SCROLLABLE_SLIDE_KINDS: SlideKind[] = ['ladder', 'outbox_flow', 'edge_cases', 'qa_bank'];
+
+const TALK_SLIDE_KINDS: SlideKind[] = [
+  'dual_write',
+  'ladder',
+  'outbox_flow',
+  'edge_cases',
+  'talk_tradeoff',
+  'talk_summary',
+  'qa_bank',
+];
 
 const DEFAULT_8_SLIDE_LABELS = [
   '01 ELI5',
@@ -156,9 +168,13 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
     [tenMinConfig]
   );
 
-  const slideKinds: SlideKind[] = isTenMinDeck
-    ? TEN_MIN_SLIDE_KINDS
-    : DEFAULT_8_SLIDE_KINDS;
+  const slideKinds: SlideKind[] = useMemo(() => {
+    if (!tenMinConfig) return DEFAULT_8_SLIDE_KINDS;
+    const declaredKinds = tenMinConfig.slideSpecs.map((spec) => spec.kind);
+    return declaredKinds.every((kind): kind is SlideKind => Boolean(kind))
+      ? declaredKinds
+      : TEN_MIN_SLIDE_KINDS;
+  }, [tenMinConfig]);
 
   const totalSlides = slideLabels.length;
 
@@ -190,7 +206,8 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
   const [showArchDetails, setShowArchDetails] = useState(false);
 
   // Slide Sequence: local playback & Wire Popover
-  const sequenceScenarios = getSequenceScenariosByTopic(topicData.id);
+  const contentTopicId = resolveContentTopicId(topicData.id);
+  const sequenceScenarios = getSequenceScenariosByTopic(contentTopicId);
   const [seqScenarioIdx, setSeqScenarioIdx] = useState(0);
   const [seqStepIdx, setSeqStepIdx] = useState(0);
   const [seqPlaying, setSeqPlaying] = useState(false);
@@ -212,6 +229,8 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
 
   const currentSlideKind: SlideKind = slideKinds[slideIndex] || slideKinds[0];
   const currentTenMinSpec = tenMinConfig?.slideSpecs[slideIndex] || null;
+  const talkContent = tenMinConfig?.talkContent ?? null;
+  const evolutionStages = topicData.evolution.evolutionStages ?? [];
 
   const quickGlossaryTerms = useMemo(() => {
     if (!tenMinConfig) return topicData.glossary.slice(0, 8);
@@ -541,6 +560,23 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             </ul>
           </div>
         ) : null;
+      case 'dual_write':
+      case 'ladder':
+      case 'outbox_flow':
+      case 'edge_cases':
+      case 'talk_tradeoff':
+      case 'talk_summary':
+      case 'qa_bank':
+        return (
+          <div className="space-y-2">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold block">
+              Bản chất pattern trong 1 câu
+            </span>
+            <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+              {guide.oneSentenceEssence}
+            </p>
+          </div>
+        );
       case 'teachback':
       default:
         return (
@@ -741,8 +777,47 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
       <main className="flex-1 min-h-0 w-full max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col">
         <div
           key={`${topicData.id}-${slideIndex}`}
-          className="flex-1 min-h-0 w-full rounded-2xl bg-white dark:bg-[#0B101D] border border-slate-200 dark:border-slate-800/90 p-5 sm:p-6 lg:p-7 flex flex-col gap-4 relative overflow-y-auto lg:overflow-hidden"
+          className={`flex-1 min-h-0 w-full rounded-2xl bg-white dark:bg-[#0B101D] border border-slate-200 dark:border-slate-800/90 p-5 sm:p-6 lg:p-7 flex flex-col gap-4 relative overflow-y-auto ${
+            SCROLLABLE_SLIDE_KINDS.includes(currentSlideKind) ? '' : 'lg:overflow-hidden'
+          }`}
         >
+          {TALK_SLIDE_KINDS.includes(currentSlideKind) && currentTenMinSpec && talkContent && (
+            <TalkSlideHeader
+              eyebrow={`Slide ${slideNumPadded} · ${currentTenMinSpec.label.replace(/^\d+\s*/, '')} · ${currentTenMinSpec.timeLabel}`}
+              heading={currentTenMinSpec.heading ?? currentTenMinSpec.label}
+            />
+          )}
+
+          {currentSlideKind === 'dual_write' && talkContent && <DualWriteVisual content={talkContent.dualWrite} />}
+
+          {currentSlideKind === 'ladder' && currentTenMinSpec?.ladderView && (
+            <EvolutionInteractiveLadder
+              stages={evolutionStages}
+              visibleStageCodes={currentTenMinSpec.ladderView.stageCodes}
+              initialScenarioId={currentTenMinSpec.ladderView.initialScenarioId}
+              compact
+            />
+          )}
+
+          {currentSlideKind === 'outbox_flow' && talkContent && (
+            <OutboxFlowVisual
+              flow={talkContent.outboxFlow}
+              stages={evolutionStages}
+              ladderStageCodes={currentTenMinSpec?.ladderView?.stageCodes ?? []}
+              ladderScenarioId={currentTenMinSpec?.ladderView?.initialScenarioId}
+            />
+          )}
+
+          {currentSlideKind === 'edge_cases' && talkContent && (
+            <EdgeCasesVisual edgeCases={talkContent.edgeCases} stages={evolutionStages} />
+          )}
+
+          {currentSlideKind === 'talk_tradeoff' && talkContent && <TalkTradeoffVisual tradeoff={talkContent.tradeoff} />}
+
+          {currentSlideKind === 'talk_summary' && talkContent && <TalkSummaryVisual summary={talkContent.summary} />}
+
+          {currentSlideKind === 'qa_bank' && talkContent && <QaBankVisual items={talkContent.qaBank} />}
+
           {/* SLIDE: HOOK & PATTERN DEFINITION (10-Min Slide 01) */}
           {currentSlideKind === 'hook' && tenMinConfig && (
             <>
@@ -752,7 +827,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
                     Slide {slideNumPadded} · Hook &amp; Bản Chất Pattern ({currentTenMinSpec?.timeLabel})
                   </span>
                   <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold font-display tracking-tight text-slate-900 dark:text-white text-balance">
-                    Transactional Outbox + NATS JetStream giải quyết gì?
+                    {currentTenMinSpec?.heading ?? 'Transactional Outbox + NATS JetStream giải quyết gì?'}
                   </h2>
                 </div>
               </div>
@@ -917,7 +992,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
               {/* Maximized Live PacketFlowCanvas */}
               <div className="flex-1 min-h-[300px] flex flex-col justify-center">
                 <PacketFlowCanvas
-                  topicId={topicData.id}
+                  topicId={contentTopicId}
                   nodes={slide4Nodes}
                   connections={topicData.connections}
                   activePackets={slide4Packets}

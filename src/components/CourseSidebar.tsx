@@ -75,6 +75,14 @@ export const COURSE_TOPICS: CourseTopicMeta[] = [
     accentText: 'text-amber-600 dark:text-amber-400',
     accentBg: 'bg-amber-500/12 dark:bg-amber-500/15',
   },
+  {
+    id: 'outbox-v2',
+    code: '04b',
+    label: 'Outbox v2 · Talk 10 phút',
+    shortLabel: 'Outbox v2',
+    accentText: 'text-amber-600 dark:text-amber-400',
+    accentBg: 'bg-amber-500/12 dark:bg-amber-500/15',
+  },
 ];
 
 export const COURSE_SECTIONS: CourseSectionMeta[] = [
@@ -95,6 +103,8 @@ function renderTopicIcon(topicId: TopicId, className = 'w-4 h-4') {
       return <Network className={className} />;
     case 'saga':
       return <GitFork className={className} />;
+    case 'outbox-v2':
+      return <Presentation className={className} />;
     case 'outbox':
     default:
       return <MailCheck className={className} />;

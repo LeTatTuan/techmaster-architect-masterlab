@@ -22,13 +22,16 @@ import { cachingModule } from './modules/caching';
 import { grpcModule } from './modules/grpc';
 import { sagaModule } from './modules/saga';
 import { outboxModule } from './modules/outbox';
+import { outboxV2Module, outboxV2TalkGuide } from './modules/outbox-v2';
 import { getFeynmanGuideByTopic } from './data/feynmanSlideData';
+import { resolveContentTopicId } from './utils/topic-id';
 
 import {
   DatabaseZap,
   Network,
   GitFork,
   MailCheck,
+  Presentation,
 } from 'lucide-react';
 
 const DEFAULT_VISITED: Record<TopicId, SectionId[]> = {
@@ -36,6 +39,7 @@ const DEFAULT_VISITED: Record<TopicId, SectionId[]> = {
   grpc: [],
   saga: [],
   outbox: [],
+  'outbox-v2': [],
 };
 
 function loadVisitedSections(): Record<TopicId, SectionId[]> {
@@ -48,6 +52,7 @@ function loadVisitedSections(): Record<TopicId, SectionId[]> {
       grpc: Array.isArray(parsed?.grpc) ? parsed.grpc : [],
       saga: Array.isArray(parsed?.saga) ? parsed.saga : [],
       outbox: Array.isArray(parsed?.outbox) ? parsed.outbox : [],
+      'outbox-v2': Array.isArray(parsed?.['outbox-v2']) ? parsed['outbox-v2'] : [],
     };
   } catch {
     return DEFAULT_VISITED;
@@ -145,6 +150,11 @@ export default function App() {
           ...sagaModule,
           icon: <GitFork className="w-5 h-5 text-emerald-500 dark:text-emerald-400" />,
         };
+      case 'outbox-v2':
+        return {
+          ...outboxV2Module,
+          icon: <Presentation className="w-5 h-5 text-amber-500 dark:text-amber-400" />,
+        };
       case 'outbox':
       default:
         return {
@@ -155,7 +165,9 @@ export default function App() {
   };
 
   const topicData = getTopicData();
-  const feynmanGuide = getFeynmanGuideByTopic(currentTopic);
+  const feynmanGuide =
+    currentTopic === 'outbox-v2' ? outboxV2TalkGuide : getFeynmanGuideByTopic(currentTopic);
+  const contentTopicId = resolveContentTopicId(currentTopic);
   const currentScenario =
     topicData.scenarios[selectedScenarioIndex] || topicData.scenarios[0];
   const totalSteps = currentScenario.steps.length;
@@ -371,7 +383,7 @@ export default function App() {
 
           {activeSection === 'primitives' && (
             <PrimitivesSection
-              topicId={currentTopic}
+              topicId={contentTopicId}
               nodes={simulatedNodes}
               baseNodes={topicData.nodes}
               connections={topicData.connections}
@@ -396,7 +408,7 @@ export default function App() {
           )}
 
           {activeSection === 'sequence_contracts' && (
-            <SequenceContractsSection topicId={currentTopic} isDark={theme === 'dark'} />
+            <SequenceContractsSection topicId={contentTopicId} isDark={theme === 'dark'} />
           )}
 
           {activeSection === 'case_studies' && (

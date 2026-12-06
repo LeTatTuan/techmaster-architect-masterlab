@@ -3,7 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export type TopicId = 'caching' | 'grpc' | 'saga' | 'outbox';
+/** Topics that own their own simulation content (nodes, sequence diagrams, packet boxes). */
+export type ContentTopicId = 'caching' | 'grpc' | 'saga' | 'outbox';
+
+/** Every topic shown in the sidebar. A talk variant reuses the content of its base topic. */
+export type TopicId = ContentTopicId | 'outbox-v2';
 
 export type SectionId = 
   | 'evolution'
@@ -405,7 +409,7 @@ export interface SequenceFragment {
 
 export interface SequenceScenario {
   id: string;
-  topicId: TopicId;
+  topicId: ContentTopicId;
   title: string;
   badge: string;
   description: string;
@@ -523,6 +527,32 @@ export interface SlideVisualDeckData {
   };
 }
 
+export type SlideKind =
+  | 'hook'
+  | 'eli5'
+  | 'evolution'
+  | 'myths'
+  | 'architecture'
+  | 'sequence'
+  | 'tradeoff'
+  | 'case_study'
+  | 'decisions'
+  | 'plan'
+  | 'teachback'
+  | 'dual_write'
+  | 'ladder'
+  | 'outbox_flow'
+  | 'edge_cases'
+  | 'talk_tradeoff'
+  | 'talk_summary'
+  | 'qa_bank';
+
+export interface SlideLadderView {
+  /** Stage codes of the evolution ladder shown on this slide, e.g. ['GĐ 1', 'GĐ 2']. */
+  stageCodes: string[];
+  initialScenarioId?: string;
+}
+
 export interface TenMinuteSlideSpec {
   label: string;
   durationSec: number;
@@ -530,6 +560,84 @@ export interface TenMinuteSlideSpec {
   goal: string;
   scriptBullets: string[];
   qaTrap: string;
+  /** When every spec declares a kind, the deck uses these instead of the shared 10-slide order. */
+  kind?: SlideKind;
+  heading?: string;
+  ladderView?: SlideLadderView;
+}
+
+export interface TalkFailureCase {
+  id: string;
+  name: string;
+  steps: string[];
+  consequence: string;
+}
+
+export interface TalkFailedFix {
+  attempt: string;
+  whyItFails: string;
+}
+
+export interface TalkPipelineNode {
+  title: string;
+  subtitle: string;
+  /** Step number of the 3-step flow this node carries out, if any. */
+  step?: string;
+  /** Marks nodes whose writes commit in one local transaction. */
+  transactionLabel?: string;
+}
+
+export interface TalkFlowStep {
+  number: string;
+  title: string;
+  detail: string;
+  codeHint: string;
+}
+
+export interface TalkEdgeCase {
+  id: string;
+  title: string;
+  whatHappens: string;
+  fix: string;
+  codeHint: string;
+  /** Ladder scenario id to replay this edge case on the slide, when one exists. */
+  demoScenarioId?: string;
+}
+
+export interface TalkTradeoffRow {
+  dimension: string;
+  polling: string;
+  cdc: string;
+}
+
+export interface TalkQaItem {
+  question: string;
+  answer: string;
+}
+
+export interface TalkDeckContent {
+  dualWrite: {
+    definition: string;
+    failureCases: TalkFailureCase[];
+    failedFixes: TalkFailedFix[];
+    takeaway: string;
+  };
+  outboxFlow: {
+    pipeline: TalkPipelineNode[];
+    steps: TalkFlowStep[];
+    guarantee: string;
+  };
+  edgeCases: TalkEdgeCase[];
+  tradeoff: {
+    costs: string[];
+    comparison: TalkTradeoffRow[];
+    whenNotToUse: string[];
+  };
+  summary: {
+    lines: { label: string; text: string }[];
+    closingLine: string;
+  };
+  qaBank: TalkQaItem[];
 }
 
 export interface DecisionPillarItem {
@@ -545,6 +653,7 @@ export interface TenMinuteSlideConfig {
   slideSpecs: TenMinuteSlideSpec[];
   quickGlossaryIds: string[];
   decisionPillars: DecisionPillarItem[];
+  talkContent?: TalkDeckContent;
   hookHighlight: {
     problemTitle: string;
     patternDefinition: string;

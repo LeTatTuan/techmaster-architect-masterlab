@@ -4,11 +4,11 @@
  */
 
 import React from 'react';
-import { TopicId } from '../../types/architecture';
+import { ContentTopicId } from '../../types/architecture';
 import { ArchitectureSandbox } from '../ArchitectureSandbox';
 
 interface SandboxSectionProps {
-  topicId: TopicId;
+  topicId: ContentTopicId;
 }
 
 export const SandboxSection: React.FC<SandboxSectionProps> = ({ topicId }) => {

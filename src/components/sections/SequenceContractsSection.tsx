@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
-import { TopicId } from '../../types/architecture';
+import { ContentTopicId } from '../../types/architecture';
 import { getSequenceScenariosByTopic } from '../../data/sequenceData';
 import { InteractiveSequenceCanvas } from '../sequence/InteractiveSequenceCanvas';
 import { SequenceContractInspector } from '../sequence/SequenceContractInspector';
@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 
 interface SequenceContractsSectionProps {
-  topicId: TopicId;
+  topicId: ContentTopicId;
   isDark: boolean;
 }
 

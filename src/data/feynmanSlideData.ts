@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { FeynmanGuide, TopicId } from '../types/architecture';
+import { ContentTopicId, FeynmanGuide } from '../types/architecture';
 
-export const feynmanGuides: Record<TopicId, FeynmanGuide> = {
+export const feynmanGuides: Record<ContentTopicId, FeynmanGuide> = {
   caching: {
     topicId: 'caching',
     oneSentenceEssence:
@@ -1416,6 +1416,6 @@ export const feynmanGuides: Record<TopicId, FeynmanGuide> = {
   },
 };
 
-export function getFeynmanGuideByTopic(topicId: TopicId): FeynmanGuide {
+export function getFeynmanGuideByTopic(topicId: ContentTopicId): FeynmanGuide {
   return feynmanGuides[topicId];
 }

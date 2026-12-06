@@ -4,11 +4,11 @@
  */
 
 import React, { useMemo, useRef, useState } from 'react';
-import { NodeItem, NodeConnection, PacketItem, TopicId } from '../types/architecture';
+import { NodeItem, NodeConnection, PacketItem, ContentTopicId } from '../types/architecture';
 import { DiagramViewport } from './diagrams/DiagramViewport';
 
 interface PacketFlowCanvasProps {
-  topicId: TopicId;
+  topicId: ContentTopicId;
   nodes: NodeItem[];
   connections: NodeConnection[];
   activePackets: PacketItem[];
@@ -39,7 +39,7 @@ const VIEWBOX_W = 880;
 const VIEWBOX_H = 500;
 
 // Editorial 4px-grid layout coordinates per topic (diagram-design §7)
-const TOPIC_NODE_BOXES: Record<TopicId, Record<string, BoxRect>> = {
+const TOPIC_NODE_BOXES: Record<ContentTopicId, Record<string, BoxRect>> = {
   caching: {
     client_a: { x: 48, y: 84, w: 216, h: 120 },
     client_b: { x: 48, y: 268, w: 216, h: 120 },
@@ -67,7 +67,7 @@ const TOPIC_NODE_BOXES: Record<TopicId, Record<string, BoxRect>> = {
   },
 };
 
-const TOPIC_ZONES: Record<TopicId, TrustZone[]> = {
+const TOPIC_ZONES: Record<ContentTopicId, TrustZone[]> = {
   caching: [
     { id: 'zone_workers', label: 'APPLICATION TIER · WORKERS', x: 28, y: 44, w: 256, h: 368 },
     { id: 'zone_redis', label: 'TRACKING CORE · RESP3', x: 316, y: 136, w: 256, h: 188 },
@@ -170,7 +170,7 @@ function truncateText(text: string, maxChars: number): string {
 function buildOrthogonalRoute(
   fromBox: BoxRect,
   toBox: BoxRect,
-  topicId: TopicId,
+  topicId: ContentTopicId,
   fromId: string,
   toId: string
 ): { d: string; labelX: number; labelY: number } {

@@ -8,7 +8,7 @@
  * to the next evolutionary stage that fixes each failure mode.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { EvolutionStageItem } from '../../types/architecture';
 import { SketchIcon } from '../icons/SketchArchIcons';
 import {
@@ -25,26 +25,52 @@ import {
 
 interface EvolutionInteractiveLadderProps {
   stages: EvolutionStageItem[];
+  /** Only show these stage codes (e.g. ['GĐ 1', 'GĐ 2']); every stage when omitted. */
+  visibleStageCodes?: string[];
+  /** Open this scenario on mount instead of the first scenario of the first stage. */
+  initialScenarioId?: string;
+  /** Slide layout: hides the causal explanation column and shrinks the stage stepper. */
+  compact?: boolean;
+}
+
+function findScenarioPosition(stages: EvolutionStageItem[], scenarioId?: string) {
+  if (!scenarioId) return null;
+  for (let stageIdx = 0; stageIdx < stages.length; stageIdx++) {
+    const scenarioIdx = stages[stageIdx].scenarios.findIndex((sc) => sc.id === scenarioId);
+    if (scenarioIdx >= 0) return { stageIdx, scenarioIdx };
+  }
+  return null;
 }
 
 const WHITEBOARD_SURFACE =
   'bg-slate-50/90 dark:bg-[#070B14] bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] dark:bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:16px_16px]';
 
 export const EvolutionInteractiveLadder: React.FC<EvolutionInteractiveLadderProps> = ({
-  stages,
+  stages: allStages,
+  visibleStageCodes,
+  initialScenarioId,
+  compact = false,
 }) => {
-  const [stageIdx, setStageIdx] = useState<number>(1); // Start on GĐ 1 (Dual-Write) or GĐ 0? Let's start on GĐ 0 so learner sees full origin -> evolution!
+  const stages = useMemo(
+    () =>
+      visibleStageCodes
+        ? allStages.filter((st) => visibleStageCodes.includes(st.stageCode))
+        : allStages,
+    [allStages, visibleStageCodes]
+  );
+  const [stageIdx, setStageIdx] = useState<number>(0);
   const [scenarioIdx, setScenarioIdx] = useState<number>(0);
-  const [activeBeatIdx, setActiveBeatIdx] = useState<number>(3);
+  const [activeBeatIdx, setActiveBeatIdx] = useState<number>(0);
   const [isAutoPlaying, setIsAutoPlaying] = useState<boolean>(false);
 
-  // Default to Stage 0 on mount so the story flows chronologically GĐ 0 -> GĐ 5
+  // Start at the requested scenario, otherwise at the first stage so the story flows chronologically
   useEffect(() => {
-    setStageIdx(0);
-    setScenarioIdx(0);
+    const position = findScenarioPosition(stages, initialScenarioId);
+    setStageIdx(position?.stageIdx ?? 0);
+    setScenarioIdx(position?.scenarioIdx ?? 0);
     setActiveBeatIdx(0);
     setIsAutoPlaying(false);
-  }, [stages]);
+  }, [stages, initialScenarioId]);
 
   const activeStage = stages[stageIdx] || stages[0];
   const activeScenario = activeStage?.scenarios[scenarioIdx] || activeStage?.scenarios[0];
@@ -107,6 +133,285 @@ export const EvolutionInteractiveLadder: React.FC<EvolutionInteractiveLadderProp
   };
 
   const nextStage = stageIdx < stages.length - 1 ? stages[stageIdx + 1] : null;
+
+  const renderSimulator = () => (
+    <div
+      className={`rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col justify-between shadow-sm ${WHITEBOARD_SURFACE}`}
+    >
+      {/* Simulator Top Controls Bar */}
+      <div className="px-4 py-3 bg-white/95 dark:bg-[#0B101D]/95 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          {activeStage.scenarios.map((sc, idx) => {
+            const isSelected = idx === scenarioIdx;
+            const isFault = sc.kind === 'fault';
+            return (
+              <button
+                key={sc.id}
+                type="button"
+                onClick={() => handleSelectScenario(idx)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+                  isSelected
+                    ? isFault
+                      ? activeStage.isTargetArchitecture
+                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        : 'bg-rose-600 text-white border-rose-600'
+                      : 'bg-cyan-600 text-white border-cyan-600'
+                    : isFault
+                    ? 'bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800/70 hover:bg-rose-50 dark:hover:bg-rose-950/30'
+                    : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+              >
+                {isFault && <Zap className="w-3.5 h-3.5 shrink-0" />}
+                <span>{sc.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Playback Controls */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={handleTogglePlay}
+            className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+          >
+            {isAutoPlaying ? (
+              <>
+                <Pause className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                <span>Tạm dừng</span>
+              </>
+            ) : (
+              <>
+                <Play className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
+                <span>Tự chạy</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={handleResetBeats}
+            aria-label="Chạy lại từ nhịp đầu tiên"
+            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Main Whiteboard Canvas */}
+      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
+        {/* Sketch Node Flow Cards */}
+        <div
+          className={`grid grid-cols-1 gap-3 items-stretch ${
+            activeScenario.nodes.length === 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'
+          }`}
+        >
+          {activeScenario.nodes.map((node) => {
+            const isNodeActiveNow = activeBeat?.activeNodeIds.includes(node.id);
+            const toneClasses =
+              node.status === 'error'
+                ? isNodeActiveNow
+                  ? 'border-rose-500 dark:border-rose-400 bg-rose-50/75 dark:bg-rose-950/35 ring-2 ring-rose-500/20'
+                  : 'border-rose-300/80 dark:border-rose-900/60 bg-white/95 dark:bg-[#0B101D]/95'
+                : node.status === 'warning'
+                ? isNodeActiveNow
+                  ? 'border-amber-500 dark:border-amber-400 bg-amber-50/75 dark:bg-amber-950/30 ring-2 ring-amber-500/20'
+                  : 'border-amber-300/80 dark:border-amber-900/50 bg-white/95 dark:bg-[#0B101D]/95'
+                : node.status === 'success'
+                ? isNodeActiveNow
+                  ? 'border-emerald-500 dark:border-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/30 ring-2 ring-emerald-500/20'
+                  : 'border-emerald-300/70 dark:border-emerald-900/50 bg-white/95 dark:bg-[#0B101D]/95'
+                : isNodeActiveNow
+                ? 'border-cyan-500 dark:border-cyan-400 bg-cyan-50/70 dark:bg-cyan-950/30 ring-2 ring-cyan-500/20'
+                : 'border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#0B101D]/95';
+
+            const iconColor =
+              node.status === 'error'
+                ? 'text-rose-600 dark:text-rose-400'
+                : node.status === 'warning'
+                ? 'text-amber-700 dark:text-amber-400'
+                : node.status === 'success'
+                ? 'text-emerald-700 dark:text-emerald-400'
+                : 'text-cyan-700 dark:text-cyan-400';
+
+            return (
+              <div
+                key={node.id}
+                className={`rounded-xl p-3.5 border transition-all duration-200 flex flex-col justify-between gap-2.5 ${toneClasses}`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className={iconColor}>
+                    <SketchIcon name={node.icon} size={30} />
+                  </div>
+                  <span
+                    className={`text-[10px] font-mono font-bold tracking-tight ${iconColor}`}
+                  >
+                    {node.badgeText}
+                  </span>
+                </div>
+
+                <div>
+                  <p className="text-xs font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                    {node.title}
+                  </p>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 leading-snug">
+                    {node.subtitle}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Interactive 4-Beat Event Timeline (t1 → t2 → t3 → t4) */}
+        <div className="rounded-xl bg-white/95 dark:bg-[#0B101D]/95 border border-slate-200 dark:border-slate-800 p-3.5 space-y-3">
+          <div className="flex items-center justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400">
+            <span>Diễn biến sự cố theo từng nhịp (bấm để soi từng bước)</span>
+            <span className="tabular-nums font-semibold text-cyan-700 dark:text-cyan-400">
+              Nhịp {activeBeatIdx + 1} / {timeline.length}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            {timeline.map((beat, bIdx) => {
+              const isCurrent = bIdx === activeBeatIdx;
+              const isPassed = bIdx < activeBeatIdx;
+              const beatTone =
+                beat.severity === 'error'
+                  ? isCurrent
+                    ? 'border-rose-500 bg-rose-50/80 dark:bg-rose-950/35 text-rose-900 dark:text-rose-200'
+                    : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-rose-300 dark:hover:border-rose-800'
+                  : beat.severity === 'warning'
+                  ? isCurrent
+                    ? 'border-amber-500 bg-amber-50/80 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200'
+                    : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-300 dark:hover:border-amber-800'
+                  : beat.severity === 'success'
+                  ? isCurrent
+                    ? 'border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200'
+                    : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-emerald-300 dark:hover:border-emerald-800'
+                  : isCurrent
+                  ? 'border-cyan-500 bg-cyan-50/80 dark:bg-cyan-950/30 text-cyan-900 dark:text-cyan-200'
+                  : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-cyan-300 dark:hover:border-cyan-800';
+
+              return (
+                <button
+                  key={beat.timeTag}
+                  type="button"
+                  onClick={() => {
+                    setIsAutoPlaying(false);
+                    setActiveBeatIdx(bIdx);
+                  }}
+                  className={`text-left rounded-lg p-2.5 border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${beatTone} ${
+                    !isCurrent && !isPassed ? 'opacity-70' : ''
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1 text-[10.5px] font-mono mb-0.5">
+                    <span className="font-bold uppercase tabular-nums">{beat.timeTag}</span>
+                    <span className="text-[10px]">
+                      {beat.severity === 'error'
+                        ? 'LỖI'
+                        : beat.severity === 'warning'
+                        ? 'CẢNH BÁO'
+                        : beat.severity === 'success'
+                        ? 'AN TOÀN'
+                        : 'BƯỚC'}
+                    </span>
+                  </div>
+                  <p className="text-xs font-semibold leading-snug line-clamp-2">
+                    {beat.label}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Active Beat Detail Callout */}
+          {activeBeat && (
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 text-xs text-slate-700 dark:text-slate-200 leading-relaxed flex items-start gap-2">
+              <span className="font-mono font-bold text-cyan-700 dark:text-cyan-400 shrink-0 uppercase">
+                [{activeBeat.timeTag}]
+              </span>
+              <span>{activeBeat.detail}</span>
+            </div>
+          )}
+        </div>
+
+        {/* Scenario Summary + Live Telemetry Strip */}
+        <div className="space-y-2.5">
+          <div
+            className={`rounded-lg px-3.5 py-2.5 border text-xs leading-relaxed ${
+              activeScenario.kind === 'fault' && !activeStage.isTargetArchitecture
+                ? 'bg-rose-50/90 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/50 text-rose-900 dark:text-rose-200'
+                : activeStage.isTargetArchitecture
+                ? 'bg-emerald-50/90 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/50 text-emerald-900 dark:text-emerald-200'
+                : 'bg-white/95 dark:bg-[#0B101D]/95 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+            }`}
+          >
+            {activeScenario.summary}
+          </div>
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {activeScenario.metrics.map((metric, mIdx) => {
+              const valColor =
+                metric.tone === 'bad'
+                  ? 'text-rose-600 dark:text-rose-400'
+                  : metric.tone === 'warn'
+                  ? 'text-amber-700 dark:text-amber-300'
+                  : metric.tone === 'good'
+                  ? 'text-emerald-700 dark:text-emerald-400'
+                  : 'text-slate-800 dark:text-slate-200';
+              return (
+                <div
+                  key={mIdx}
+                  className="rounded-lg px-3 py-2.5 bg-white/95 dark:bg-[#0B101D]/95 border border-slate-200 dark:border-slate-800"
+                >
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">
+                    {metric.label}
+                  </span>
+                  <span
+                    className={`text-xs font-mono font-bold tabular-nums mt-0.5 block truncate ${valColor}`}
+                  >
+                    {metric.value}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  if (compact) {
+    return (
+      <div className="flex flex-col gap-3">
+        {stages.length > 1 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {stages.map((st, idx) => {
+              const isSelected = idx === stageIdx;
+              return (
+                <button
+                  key={st.stageCode}
+                  type="button"
+                  onClick={() => handleSelectStage(idx)}
+                  aria-current={isSelected ? 'step' : undefined}
+                  className={`px-3 py-1.5 rounded-lg text-xs border transition-colors inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+                    isSelected
+                      ? 'bg-cyan-50 dark:bg-cyan-950/40 border-cyan-500 dark:border-cyan-400 text-cyan-900 dark:text-cyan-100'
+                      : 'bg-slate-50 dark:bg-[#0F1627] border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700'
+                  }`}
+                >
+                  <span className="font-mono font-bold">{st.stageCode}</span>
+                  <span className="font-semibold">{st.shortTitle}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {renderSimulator()}
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -320,251 +625,7 @@ export const EvolutionInteractiveLadder: React.FC<EvolutionInteractiveLadderProp
         </div>
 
         {/* Right Column: Interactive Whiteboard Fault Simulator */}
-        <div
-          className={`rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col justify-between shadow-sm ${WHITEBOARD_SURFACE}`}
-        >
-          {/* Simulator Top Controls Bar */}
-          <div className="px-4 py-3 bg-white/95 dark:bg-[#0B101D]/95 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              {activeStage.scenarios.map((sc, idx) => {
-                const isSelected = idx === scenarioIdx;
-                const isFault = sc.kind === 'fault';
-                return (
-                  <button
-                    key={sc.id}
-                    type="button"
-                    onClick={() => handleSelectScenario(idx)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
-                      isSelected
-                        ? isFault
-                          ? activeStage.isTargetArchitecture
-                            ? 'bg-emerald-600 text-white border-emerald-600'
-                            : 'bg-rose-600 text-white border-rose-600'
-                          : 'bg-cyan-600 text-white border-cyan-600'
-                        : isFault
-                        ? 'bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800/70 hover:bg-rose-50 dark:hover:bg-rose-950/30'
-                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
-                    }`}
-                  >
-                    {isFault && <Zap className="w-3.5 h-3.5 shrink-0" />}
-                    <span>{sc.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Playback Controls */}
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={handleTogglePlay}
-                className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
-              >
-                {isAutoPlaying ? (
-                  <>
-                    <Pause className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                    <span>Tạm dừng</span>
-                  </>
-                ) : (
-                  <>
-                    <Play className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
-                    <span>Tự chạy</span>
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={handleResetBeats}
-                aria-label="Chạy lại từ nhịp đầu tiên"
-                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-
-          {/* Main Whiteboard Canvas */}
-          <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
-            {/* Sketch Node Flow Cards */}
-            <div
-              className={`grid grid-cols-1 gap-3 items-stretch ${
-                activeScenario.nodes.length === 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'
-              }`}
-            >
-              {activeScenario.nodes.map((node) => {
-                const isNodeActiveNow = activeBeat?.activeNodeIds.includes(node.id);
-                const toneClasses =
-                  node.status === 'error'
-                    ? isNodeActiveNow
-                      ? 'border-rose-500 dark:border-rose-400 bg-rose-50/75 dark:bg-rose-950/35 ring-2 ring-rose-500/20'
-                      : 'border-rose-300/80 dark:border-rose-900/60 bg-white/95 dark:bg-[#0B101D]/95'
-                    : node.status === 'warning'
-                    ? isNodeActiveNow
-                      ? 'border-amber-500 dark:border-amber-400 bg-amber-50/75 dark:bg-amber-950/30 ring-2 ring-amber-500/20'
-                      : 'border-amber-300/80 dark:border-amber-900/50 bg-white/95 dark:bg-[#0B101D]/95'
-                    : node.status === 'success'
-                    ? isNodeActiveNow
-                      ? 'border-emerald-500 dark:border-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/30 ring-2 ring-emerald-500/20'
-                      : 'border-emerald-300/70 dark:border-emerald-900/50 bg-white/95 dark:bg-[#0B101D]/95'
-                    : isNodeActiveNow
-                    ? 'border-cyan-500 dark:border-cyan-400 bg-cyan-50/70 dark:bg-cyan-950/30 ring-2 ring-cyan-500/20'
-                    : 'border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#0B101D]/95';
-
-                const iconColor =
-                  node.status === 'error'
-                    ? 'text-rose-600 dark:text-rose-400'
-                    : node.status === 'warning'
-                    ? 'text-amber-700 dark:text-amber-400'
-                    : node.status === 'success'
-                    ? 'text-emerald-700 dark:text-emerald-400'
-                    : 'text-cyan-700 dark:text-cyan-400';
-
-                return (
-                  <div
-                    key={node.id}
-                    className={`rounded-xl p-3.5 border transition-all duration-200 flex flex-col justify-between gap-2.5 ${toneClasses}`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className={iconColor}>
-                        <SketchIcon name={node.icon} size={30} />
-                      </div>
-                      <span
-                        className={`text-[10px] font-mono font-bold tracking-tight ${iconColor}`}
-                      >
-                        {node.badgeText}
-                      </span>
-                    </div>
-
-                    <div>
-                      <p className="text-xs font-bold text-slate-900 dark:text-slate-100 leading-snug">
-                        {node.title}
-                      </p>
-                      <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 leading-snug">
-                        {node.subtitle}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Interactive 4-Beat Event Timeline (t1 → t2 → t3 → t4) */}
-            <div className="rounded-xl bg-white/95 dark:bg-[#0B101D]/95 border border-slate-200 dark:border-slate-800 p-3.5 space-y-3">
-              <div className="flex items-center justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                <span>Diễn biến sự cố theo từng nhịp (bấm để soi từng bước)</span>
-                <span className="tabular-nums font-semibold text-cyan-700 dark:text-cyan-400">
-                  Nhịp {activeBeatIdx + 1} / {timeline.length}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                {timeline.map((beat, bIdx) => {
-                  const isCurrent = bIdx === activeBeatIdx;
-                  const isPassed = bIdx < activeBeatIdx;
-                  const beatTone =
-                    beat.severity === 'error'
-                      ? isCurrent
-                        ? 'border-rose-500 bg-rose-50/80 dark:bg-rose-950/35 text-rose-900 dark:text-rose-200'
-                        : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-rose-300 dark:hover:border-rose-800'
-                      : beat.severity === 'warning'
-                      ? isCurrent
-                        ? 'border-amber-500 bg-amber-50/80 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200'
-                        : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-300 dark:hover:border-amber-800'
-                      : beat.severity === 'success'
-                      ? isCurrent
-                        ? 'border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200'
-                        : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-emerald-300 dark:hover:border-emerald-800'
-                      : isCurrent
-                      ? 'border-cyan-500 bg-cyan-50/80 dark:bg-cyan-950/30 text-cyan-900 dark:text-cyan-200'
-                      : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-cyan-300 dark:hover:border-cyan-800';
-
-                  return (
-                    <button
-                      key={beat.timeTag}
-                      type="button"
-                      onClick={() => {
-                        setIsAutoPlaying(false);
-                        setActiveBeatIdx(bIdx);
-                      }}
-                      className={`text-left rounded-lg p-2.5 border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${beatTone} ${
-                        !isCurrent && !isPassed ? 'opacity-70' : ''
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1 text-[10.5px] font-mono mb-0.5">
-                        <span className="font-bold uppercase tabular-nums">{beat.timeTag}</span>
-                        <span className="text-[10px]">
-                          {beat.severity === 'error'
-                            ? 'LỖI'
-                            : beat.severity === 'warning'
-                            ? 'CẢNH BÁO'
-                            : beat.severity === 'success'
-                            ? 'AN TOÀN'
-                            : 'BƯỚC'}
-                        </span>
-                      </div>
-                      <p className="text-xs font-semibold leading-snug line-clamp-2">
-                        {beat.label}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Active Beat Detail Callout */}
-              {activeBeat && (
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 text-xs text-slate-700 dark:text-slate-200 leading-relaxed flex items-start gap-2">
-                  <span className="font-mono font-bold text-cyan-700 dark:text-cyan-400 shrink-0 uppercase">
-                    [{activeBeat.timeTag}]
-                  </span>
-                  <span>{activeBeat.detail}</span>
-                </div>
-              )}
-            </div>
-
-            {/* Scenario Summary + Live Telemetry Strip */}
-            <div className="space-y-2.5">
-              <div
-                className={`rounded-lg px-3.5 py-2.5 border text-xs leading-relaxed ${
-                  activeScenario.kind === 'fault' && !activeStage.isTargetArchitecture
-                    ? 'bg-rose-50/90 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/50 text-rose-900 dark:text-rose-200'
-                    : activeStage.isTargetArchitecture
-                    ? 'bg-emerald-50/90 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/50 text-emerald-900 dark:text-emerald-200'
-                    : 'bg-white/95 dark:bg-[#0B101D]/95 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
-                }`}
-              >
-                {activeScenario.summary}
-              </div>
-
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {activeScenario.metrics.map((metric, mIdx) => {
-                  const valColor =
-                    metric.tone === 'bad'
-                      ? 'text-rose-600 dark:text-rose-400'
-                      : metric.tone === 'warn'
-                      ? 'text-amber-700 dark:text-amber-300'
-                      : metric.tone === 'good'
-                      ? 'text-emerald-700 dark:text-emerald-400'
-                      : 'text-slate-800 dark:text-slate-200';
-                  return (
-                    <div
-                      key={mIdx}
-                      className="rounded-lg px-3 py-2.5 bg-white/95 dark:bg-[#0B101D]/95 border border-slate-200 dark:border-slate-800"
-                    >
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">
-                        {metric.label}
-                      </span>
-                      <span
-                        className={`text-xs font-mono font-bold tabular-nums mt-0.5 block truncate ${valColor}`}
-                      >
-                        {metric.value}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </div>
+        {renderSimulator()}
       </div>
     </div>
   );

@@ -8,7 +8,7 @@ import {
   NodeItem,
   NodeConnection,
   ScenarioItem,
-  TopicId,
+  ContentTopicId,
   PacketItem,
 } from '../../types/architecture';
 import { PacketFlowCanvas } from '../PacketFlowCanvas';
@@ -29,7 +29,7 @@ import {
 } from 'lucide-react';
 
 interface PrimitivesSectionProps {
-  topicId: TopicId;
+  topicId: ContentTopicId;
   nodes: NodeItem[];
   baseNodes: NodeItem[];
   connections: NodeConnection[];

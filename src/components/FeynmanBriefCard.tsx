@@ -4,7 +4,7 @@
  */
 
 import React, { useState } from 'react';
-import { FeynmanGuide } from '../types/architecture';
+import { FeynmanGuide, SlideKind } from '../types/architecture';
 import {
   Lightbulb,
   AlertTriangle,
@@ -29,10 +29,17 @@ export const FeynmanBriefCard: React.FC<FeynmanBriefCardProps> = ({
 
   const primaryMyth = guide.misconceptions[0];
   const isTenMinuteDeck = Boolean(guide.tenMinuteDeck);
-  const eli5SlideIndex = isTenMinuteDeck ? 1 : 0;
-  const mythsSlideIndex = isTenMinuteDeck ? 6 : 2;
-  const archSlideIndex = 3;
-  const teachBackSlideIndex = isTenMinuteDeck ? 9 : 7;
+  const declaredKinds = guide.tenMinuteDeck?.slideSpecs.map((spec) => spec.kind) ?? [];
+  const hasDeclaredKinds = declaredKinds.length > 0 && declaredKinds.every(Boolean);
+  const slideIndexOf = (fallback: number, kinds: SlideKind[]) => {
+    if (!hasDeclaredKinds) return fallback;
+    const idx = declaredKinds.findIndex((kind) => kind !== undefined && kinds.includes(kind));
+    return idx >= 0 ? idx : fallback;
+  };
+  const eli5SlideIndex = slideIndexOf(isTenMinuteDeck ? 1 : 0, ['eli5', 'dual_write']);
+  const mythsSlideIndex = slideIndexOf(isTenMinuteDeck ? 6 : 2, ['myths', 'edge_cases']);
+  const archSlideIndex = slideIndexOf(3, ['architecture', 'outbox_flow']);
+  const teachBackSlideIndex = slideIndexOf(isTenMinuteDeck ? 9 : 7, ['teachback', 'talk_summary']);
 
   return (
     <section
@@ -163,7 +170,7 @@ export const FeynmanBriefCard: React.FC<FeynmanBriefCardProps> = ({
                 onClick={() => onOpenSlideAt(archSlideIndex)}
                 className="text-[11px] font-medium text-violet-700 dark:text-violet-400 hover:underline inline-flex items-center gap-1 self-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 rounded"
               >
-                <span>Mở sơ đồ sống (Slide 4)</span>
+                <span>Mở sơ đồ sống (Slide {archSlideIndex + 1})</span>
                 <ArrowUpRight className="w-3 h-3" />
               </button>
             </div>
