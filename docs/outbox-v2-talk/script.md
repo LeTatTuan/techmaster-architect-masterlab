@@ -16,7 +16,7 @@ Nội dung trên slide lấy từ `src/data/outbox-v2/talk-guide.ts`. Sửa ở 
 | 7 | Tóm tắt | 0:30 | 9:45 |
 | 8 | Hỏi đáp | — | — |
 
-Nếu tới mốc 4:00 mà chưa xong slide 3, bỏ kịch bản "Chạy lúc mạng lý tưởng" và đi thẳng sang GĐ 2.
+Nếu tới mốc 4:00 mà chưa xong slide 3, bỏ tab "Mô phỏng tương tác" và sang slide 4.
 Nếu tới mốc 8:00 mà chưa xong slide 5, bỏ các nút "Xem mô phỏng".
 
 ---
@@ -49,21 +49,33 @@ xảy ra. Mỗi lần deploy, OOM hay mất mạng là một cơ hội. Khi xả
 
 ## Slide 3 — Mô phỏng (1:30 → 4:00)
 
-Màn hình mở sẵn GĐ 1 · "Lỗi A: Crash sau DB Commit".
+Màn hình mở sẵn tab **GĐ 1 · Ghost**, đứng ở bước 1. Bấm **Bước tiếp** để đi từng mũi tên; lời dẫn của từng
+bước hiện ngay trên sơ đồ. Bấm thẳng vào một mũi tên để nhảy tới bước đó.
 
-1. **(≈50s)** Bấm **Tự chạy**. Chỉ vào t2: pod chết ngay sau COMMIT. Chỉ vào t4: Ghost Order.
-   Chỉ ô "Phát hiện được? — Chỉ khi khách khiếu nại".
-2. **(≈40s)** Bấm **"Lỗi B: DB Rollback sau Publish"** → Tự chạy.
-   > Đảo thứ tự, publish trước, cũng không cứu được: database rollback, kho trừ hàng cho đơn ma.
-3. **(≈60s)** Bấm tab **GĐ 2 Publish Trong TX** → kịch bản "NATS Lag 500ms + Burst" → Tự chạy.
-   > Hai tầng lỗi. Một: vẫn Phantom nếu COMMIT lỗi sau khi publish — Dual Write chưa hề được giải.
-   > Hai: mỗi transaction giữ connection trong lúc chờ broker, broker chậm là pool cạn, API đặt hàng sập theo.
+1. **(≈50s) GĐ 1 · Ghost.** Bấm tới bước 3 (COMMIT OK):
+   > Đơn đã lưu bền vững. Từ đây không rút lại được nữa.
+
+   Bước 4–5 là nhánh trên của khung ALT, đường bình thường: publish, kho giữ hàng. Bấm sang bước 6, nhánh
+   `[pod bị kill ngay sau COMMIT]`: nhánh trên mờ đi vì trong dòng thời gian này nó không xảy ra.
+   > Pod chết đúng khe giữa COMMIT và publish. Retry không cứu được, vì process đã chết thì không còn ai để retry.
+2. **(≈40s) GĐ 2 · Phantom.** Bấm tab, đi tới bước 3:
+   > Đưa publish vào trong transaction. Connection DB bị giữ suốt lúc chờ broker.
+
+   Bước 4: kho đã giữ hàng. Bước 6, nhánh `[COMMIT lỗi → ROLLBACK]`:
+   > Broker không tham gia transaction của DB. COMMIT lỗi thì đơn mất, còn sự kiện đã đi, không thu hồi được.
+3. **(≈60s) Mô phỏng tương tác.** Bấm tab, rồi bấm GĐ 2 → kịch bản "NATS Lag 500ms + Burst" → Tự chạy.
+   > Tầng lỗi thứ hai của GĐ 2: mỗi transaction giữ connection trong lúc chờ broker. Broker chậm là pool cạn,
+   > API đặt hàng sập theo.
+
+Nếu lố giờ, bỏ bước 3 và chỉ nói câu trích dẫn trên. Lời dẫn ở bước 3 của tab Phantom đã nhắc chuyện cạn pool.
 
 **Nếu bị hỏi "đảo thứ tự có hơn không?"**: không, chỉ đổi Ghost thành Phantom. Thứ tự nào cũng còn khe hở giữa 2 lệnh ghi.
 
 ## Slide 4 — Outbox (4:00 → 5:30)
 
-Chỉ vào sơ đồ luồng phía trên, rồi đi 3 thẻ:
+Slide mở ở **Toàn cảnh**: sơ đồ đủ 3 bước, khung đứt nét xanh là ranh giới 1 transaction. Bấm lần lượt
+**1 · Ghi chung**, **2 · Relay chuyển đi**, **3 · Consumer idempotent** ở góc phải, hoặc bấm thẳng vào số bước
+trên sơ đồ. Bước đang chọn sáng lên kèm gói tin chạy qua; mô tả và SQL của bước đó hiện ngay trên sơ đồ.
 
 > **Bước 1.** Trong cùng 1 transaction: INSERT đơn hàng và INSERT 1 dòng vào bảng `outbox` — "cần báo kho: đơn #8842".
 > Commit thì cả hai cùng có, rollback thì cả hai cùng mất. Đây là chỗ Dual Write biến mất: ta chỉ ghi vào 1 database.
@@ -71,9 +83,11 @@ Chỉ vào sơ đồ luồng phía trên, rồi đi 3 thẻ:
 > **Bước 2.** Một relay riêng đọc bảng outbox, publish lên broker, thành công mới đánh dấu `PUBLISHED`.
 > Relay chết thì dòng vẫn nằm trong database, lần sau gửi lại.
 >
-> **Bước 3.** Consumer phải idempotent — vì bước 2 có thể gửi trùng.
+> **Bước 3.** Chỉ vào ghi chú in nghiêng: relay chết sau PUBLISH mà trước MARK PUBLISHED thì sự kiện bị gửi lại.
+> Vì vậy consumer phải idempotent: ghi `event_id` vào `processed_events` cùng transaction với việc trừ hàng, rồi mới ACK.
 >
-> Outbox đảm bảo không mất sự kiện, không có sự kiện ma. Nó **không** đảm bảo exactly-once — đó là việc của bước 3.
+> Quay về **Toàn cảnh**: Outbox đảm bảo không mất sự kiện, không có sự kiện ma. Nó **không** đảm bảo
+> exactly-once delivery — đó là việc của bước 3.
 
 Bấm tab **"Mô phỏng GĐ 5 (Stress Test)"** → Tự chạy:
 
