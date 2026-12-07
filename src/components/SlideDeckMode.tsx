@@ -16,6 +16,7 @@ import { EvolutionInteractiveLadder } from './sections/EvolutionInteractiveLadde
 import {
   TalkSlideHeader,
   DualWriteVisual,
+  FailureLadderVisual,
   OutboxFlowVisual,
   EdgeCasesVisual,
   TalkTradeoffVisual,
@@ -790,7 +791,17 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
 
           {currentSlideKind === 'dual_write' && talkContent && <DualWriteVisual content={talkContent.dualWrite} />}
 
-          {currentSlideKind === 'ladder' && currentTenMinSpec?.ladderView && (
+          {currentSlideKind === 'ladder' && currentTenMinSpec?.ladderView && talkContent && (
+            <FailureLadderVisual
+              sequences={talkContent.failureSequences}
+              stages={evolutionStages}
+              ladderStageCodes={currentTenMinSpec.ladderView.stageCodes}
+              ladderScenarioId={currentTenMinSpec.ladderView.initialScenarioId}
+              isDark={isDark}
+            />
+          )}
+
+          {currentSlideKind === 'ladder' && currentTenMinSpec?.ladderView && !talkContent && (
             <EvolutionInteractiveLadder
               stages={evolutionStages}
               visibleStageCodes={currentTenMinSpec.ladderView.stageCodes}
@@ -805,6 +816,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
               stages={evolutionStages}
               ladderStageCodes={currentTenMinSpec?.ladderView?.stageCodes ?? []}
               ladderScenarioId={currentTenMinSpec?.ladderView?.initialScenarioId}
+              isDark={isDark}
             />
           )}
 

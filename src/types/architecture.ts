@@ -578,13 +578,47 @@ export interface TalkFailedFix {
   whyItFails: string;
 }
 
-export interface TalkPipelineNode {
+export interface TalkSequenceLifeline {
+  id: string;
+  label: string;
+  sublabel: string;
+}
+
+/** call/return/async follow diagram-design sequence grammar; failure marks the step where Dual Write breaks. */
+export type TalkSequenceMessageKind = 'call' | 'return' | 'async' | 'failure';
+
+export interface TalkSequenceMessage {
+  id: string;
+  from: string;
+  to: string;
+  label: string;
+  kind: TalkSequenceMessageKind;
+  /** What the presenter says while this step is highlighted. */
+  narration: string;
+  /** The single happy-path message drawn in the accent color. */
+  headline?: boolean;
+}
+
+export interface TalkSequenceFragment {
+  operator: 'ALT' | 'OPT';
+  guard: string;
+  elseGuard?: string;
+  fromIndex: number;
+  toIndex: number;
+  dividerAfterIndex?: number;
+  lifelineIds: string[];
+}
+
+export interface TalkSequenceDiagram {
+  id: string;
+  tabLabel: string;
   title: string;
-  subtitle: string;
-  /** Step number of the 3-step flow this node carries out, if any. */
-  step?: string;
-  /** Marks nodes whose writes commit in one local transaction. */
-  transactionLabel?: string;
+  /** One-sentence accessible description of what the diagram shows. */
+  description: string;
+  lifelines: TalkSequenceLifeline[];
+  messages: TalkSequenceMessage[];
+  fragment?: TalkSequenceFragment;
+  outcome: string;
 }
 
 export interface TalkFlowStep {
@@ -622,8 +656,9 @@ export interface TalkDeckContent {
     failedFixes: TalkFailedFix[];
     takeaway: string;
   };
+  /** Step-through sequence diagrams of the Dual Write failures, shown before the live simulator. */
+  failureSequences: TalkSequenceDiagram[];
   outboxFlow: {
-    pipeline: TalkPipelineNode[];
     steps: TalkFlowStep[];
     guarantee: string;
   };

@@ -6,8 +6,10 @@
  */
 
 import React, { useState } from 'react';
-import { EvolutionStageItem, TalkDeckContent, TalkEdgeCase, TalkPipelineNode } from '../../types/architecture';
+import { EvolutionStageItem, TalkDeckContent, TalkEdgeCase } from '../../types/architecture';
 import { EvolutionInteractiveLadder } from '../sections/EvolutionInteractiveLadder';
+import { FailureSequenceDiagram } from './failure-sequence-diagram';
+import { OutboxFlowDiagram, OutboxFlowStep } from './outbox-flow-diagram';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -97,112 +99,157 @@ export const DualWriteVisual: React.FC<{ content: TalkDeckContent['dualWrite'] }
   </div>
 );
 
-const PipelineDiagram: React.FC<{ nodes: TalkPipelineNode[] }> = ({ nodes }) => (
-  <ol
-    aria-label="Luồng dữ liệu của Transactional Outbox"
-    className="flex flex-col lg:flex-row lg:items-stretch gap-2 lg:gap-0"
-  >
-    {nodes.map((node, idx) => (
-      <li key={node.title} className="flex flex-col lg:flex-row lg:flex-1 items-stretch">
-        <div
-          className={`flex-1 rounded-xl px-3 py-3 flex flex-col gap-1 border ${
-            node.transactionLabel
-              ? 'border-dashed border-2 border-emerald-500/70 bg-emerald-50/60 dark:bg-emerald-950/20'
-              : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0F1627]'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="text-sm font-bold text-slate-900 dark:text-white leading-snug">{node.title}</span>
-            {node.step && (
-              <span
-                className="w-6 h-6 rounded-full bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 text-xs font-bold flex items-center justify-center shrink-0"
-                aria-label={`Bước ${node.step}`}
-              >
-                {node.step}
-              </span>
-            )}
-          </div>
-          <span className="text-xs text-slate-600 dark:text-slate-400 leading-snug">{node.subtitle}</span>
-          {node.transactionLabel && (
-            <span className="text-[10.5px] font-mono font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-              {node.transactionLabel}
-            </span>
-          )}
-        </div>
-        {idx < nodes.length - 1 && (
-          <span className="flex items-center justify-center py-0.5 lg:py-0 lg:px-1.5 text-cyan-500" aria-hidden="true">
-            <ArrowRight className="w-4 h-4 rotate-90 lg:rotate-0" />
-          </span>
-        )}
-      </li>
+const TAB_BUTTON =
+  'px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500';
+const TAB_SELECTED = 'bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 border-cyan-600 dark:border-cyan-500';
+const TAB_IDLE =
+  'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800';
+
+const TabBar: React.FC<{
+  label: string;
+  tabs: { id: string; label: string }[];
+  selectedId: string;
+  onSelect: (id: string) => void;
+}> = ({ label, tabs, selectedId, onSelect }) => (
+  <div role="tablist" aria-label={label} className="flex flex-wrap items-center gap-1.5 shrink-0 max-w-full">
+    {tabs.map((tab) => (
+      <button
+        key={tab.id}
+        type="button"
+        role="tab"
+        aria-selected={selectedId === tab.id}
+        onClick={() => onSelect(tab.id)}
+        className={`${TAB_BUTTON} ${selectedId === tab.id ? TAB_SELECTED : TAB_IDLE}`}
+      >
+        {tab.label}
+      </button>
     ))}
-  </ol>
+  </div>
 );
+
+const SIMULATOR_TAB_ID = 'simulator';
+
+/** Slide 3: walk the Ghost and Phantom sequences step by step, then hand over to the live fault simulator. */
+export const FailureLadderVisual: React.FC<{
+  sequences: TalkDeckContent['failureSequences'];
+  stages: EvolutionStageItem[];
+  ladderStageCodes: string[];
+  ladderScenarioId?: string;
+  isDark: boolean;
+}> = ({ sequences, stages, ladderStageCodes, ladderScenarioId, isDark }) => {
+  const [selectedTabId, setSelectedTabId] = useState(sequences[0]?.id ?? SIMULATOR_TAB_ID);
+  const selectedSequence = sequences.find((sequence) => sequence.id === selectedTabId);
+  const tabs = [
+    ...sequences.map((sequence) => ({
+      id: sequence.id,
+      label: sequence.tabLabel,
+    })),
+    { id: SIMULATOR_TAB_ID, label: 'Mô phỏng tương tác' },
+  ];
+  const tabBar = (
+    <TabBar label="Chế độ xem slide mô phỏng" tabs={tabs} selectedId={selectedTabId} onSelect={setSelectedTabId} />
+  );
+
+  return (
+    <div className="flex-1 min-h-0 flex flex-col gap-3">
+      {selectedSequence ? (
+        <FailureSequenceDiagram
+          key={selectedSequence.id}
+          sequence={selectedSequence}
+          isDark={isDark}
+          leadingControls={tabBar}
+        />
+      ) : (
+        <>
+          {tabBar}
+          <EvolutionInteractiveLadder
+            stages={stages}
+            visibleStageCodes={ladderStageCodes}
+            initialScenarioId={ladderScenarioId}
+            compact
+          />
+        </>
+      )}
+    </div>
+  );
+};
 
 export const OutboxFlowVisual: React.FC<{
   flow: TalkDeckContent['outboxFlow'];
   stages: EvolutionStageItem[];
   ladderStageCodes: string[];
   ladderScenarioId?: string;
-}> = ({ flow, stages, ladderStageCodes, ladderScenarioId }) => {
+  isDark: boolean;
+}> = ({ flow, stages, ladderStageCodes, ladderScenarioId, isDark }) => {
   const [view, setView] = useState<'flow' | 'demo'>('flow');
+  const [activeStep, setActiveStep] = useState<OutboxFlowStep>(0);
+  const activeFlowStep = activeStep === 0 ? null : flow.steps[activeStep - 1];
+  const stepTabs: { id: OutboxFlowStep; label: string }[] = [
+    { id: 0, label: 'Toàn cảnh' },
+    ...flow.steps.map((step, idx) => ({
+      id: (idx + 1) as OutboxFlowStep,
+      label: `${step.number} · ${step.title}`,
+    })),
+  ];
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-3.5">
-      <div role="tablist" aria-label="Chế độ xem slide Outbox" className="flex items-center gap-1.5 shrink-0">
-        {(
-          [
+    <div className="flex-1 min-h-0 flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <TabBar
+          label="Chế độ xem slide Outbox"
+          tabs={[
             { id: 'flow', label: 'Cơ chế 3 bước' },
             { id: 'demo', label: 'Mô phỏng GĐ 5 (Stress Test)' },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={view === tab.id}
-            onClick={() => setView(tab.id)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
-              view === tab.id
-                ? 'bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 border-cyan-600 dark:border-cyan-500'
-                : 'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+          ]}
+          selectedId={view}
+          onSelect={(id) => setView(id === 'demo' ? 'demo' : 'flow')}
+        />
+        {view === 'flow' && (
+          <div role="group" aria-label="Chọn bước" className="flex flex-wrap items-center gap-1.5">
+            {stepTabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                aria-pressed={activeStep === tab.id}
+                onClick={() => setActiveStep(tab.id)}
+                className={`${TAB_BUTTON} ${activeStep === tab.id ? TAB_SELECTED : TAB_IDLE}`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {view === 'flow' ? (
         <>
-          <PipelineDiagram nodes={flow.pipeline} />
-          <ol className="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
-            {flow.steps.map((step, idx) => (
-              <li key={step.number} className={`${CARD} p-4 flex flex-col gap-2.5 relative`}>
-                <div className="flex items-center gap-2">
-                  <span className="w-7 h-7 rounded-full bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 text-sm font-bold flex items-center justify-center shrink-0">
-                    {step.number}
-                  </span>
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug">
-                    {step.title}
-                  </h3>
-                </div>
-                <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed flex-1">
-                  {step.detail}
+          {activeFlowStep ? (
+            <div
+              aria-live="polite"
+              className={`${CARD} shrink-0 px-4 py-3 flex flex-col lg:flex-row lg:items-center gap-2.5 lg:gap-4`}
+            >
+              <div className="flex items-start gap-2.5 lg:flex-1">
+                <span className="w-7 h-7 rounded-full bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 text-sm font-bold flex items-center justify-center shrink-0">
+                  {activeFlowStep.number}
+                </span>
+                <p className="text-sm text-slate-700 dark:text-slate-300 leading-snug">
+                  <span className="font-bold text-slate-900 dark:text-white">{activeFlowStep.title}. </span>
+                  {activeFlowStep.detail}
                 </p>
-                <code className={CODE_HINT}>{step.codeHint}</code>
-                {idx < flow.steps.length - 1 && (
-                  <ArrowRight
-                    className="hidden lg:block absolute -right-[18px] top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-500"
-                    aria-hidden="true"
-                  />
-                )}
-              </li>
-            ))}
-          </ol>
-          <div className="rounded-xl px-4 py-3 bg-amber-50/80 dark:bg-amber-950/20 border border-amber-300/70 dark:border-amber-800/60 flex items-start gap-2">
-            <CheckCircle2 className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
-            <p className="text-sm text-amber-950 dark:text-amber-100 leading-snug">{flow.guarantee}</p>
+              </div>
+              <code className={`${CODE_HINT} lg:max-w-[46%]`}>{activeFlowStep.codeHint}</code>
+            </div>
+          ) : (
+            <div
+              aria-live="polite"
+              className="shrink-0 rounded-xl px-4 py-3 bg-amber-50/80 dark:bg-amber-950/20 border border-amber-300/70 dark:border-amber-800/60 flex items-start gap-2"
+            >
+              <CheckCircle2 className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+              <p className="text-sm text-amber-950 dark:text-amber-100 leading-snug">{flow.guarantee}</p>
+            </div>
+          )}
+          <div className="shrink-0">
+            <OutboxFlowDiagram isDark={isDark} activeStep={activeStep} onSelectStep={setActiveStep} />
           </div>
         </>
       ) : (
