@@ -6,22 +6,23 @@
  */
 
 import React, { useState } from 'react';
-import { EvolutionStageItem, TalkDeckContent, TalkEdgeCase } from '../../types/architecture';
+import { EvolutionStageItem, TalkDeckContent } from '../../types/architecture';
 import { EvolutionInteractiveLadder } from '../sections/EvolutionInteractiveLadder';
-import { FailureSequenceDiagram } from './failure-sequence-diagram';
+import { ProblemPatternDeltaDiagram } from './problem-pattern-delta-diagram';
+import { DualWriteTrapDiagram } from './dual-write-trap-diagram';
+import { EvolutionStageVisualizer } from './evolution-stage-visualizer';
+import { ReliabilityConcurrencyDiagram } from './reliability-concurrency-diagram';
+import { FailureRecoveryDiagram } from './failure-recovery-diagram';
+import { OperationsLifecycleDiagram } from './operations-lifecycle-diagram';
 import { OutboxFlowDiagram, OutboxFlowStep } from './outbox-flow-diagram';
 import {
-  AlertTriangle,
   ArrowLeft,
-  ArrowRight,
   CheckCircle2,
   ChevronDown,
   CircleSlash,
-  Lightbulb,
-  PlayCircle,
+  Eye,
+  EyeOff,
   Quote,
-  Wrench,
-  XCircle,
 } from 'lucide-react';
 
 const CARD = 'rounded-xl bg-slate-50 dark:bg-[#0F1627] border border-slate-200 dark:border-slate-800';
@@ -44,63 +45,16 @@ export const TalkSlideHeader: React.FC<{
   </div>
 );
 
-export const DualWriteVisual: React.FC<{ content: TalkDeckContent['dualWrite'] }> = ({ content }) => (
-  <div className="flex-1 min-h-0 flex flex-col justify-center gap-4">
-    <p className={`${CARD} px-4 py-3 text-sm text-slate-800 dark:text-slate-200 leading-relaxed`}>
-      {content.definition}
-    </p>
-
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-      {content.failureCases.map((failure) => (
-        <div
-          key={failure.id}
-          className="rounded-xl p-4 bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/50 flex flex-col gap-2.5"
-        >
-          <div className={`${EYEBROW} flex items-center gap-1.5 text-rose-700 dark:text-rose-400`}>
-            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-            <span>{failure.name}</span>
-          </div>
-          <ol className="flex flex-col sm:flex-row sm:items-stretch gap-1.5">
-            {failure.steps.map((step, idx) => (
-              <li key={step} className="flex sm:flex-1 items-center gap-1.5">
-                <span className="flex-1 h-full rounded-lg px-2.5 py-2 bg-white dark:bg-[#0B101D] border border-rose-200/80 dark:border-rose-900/50 text-xs text-slate-800 dark:text-slate-200 leading-snug">
-                  <span className="font-mono font-bold text-rose-600 dark:text-rose-400 mr-1">{idx + 1}.</span>
-                  {step}
-                </span>
-                {idx < failure.steps.length - 1 && (
-                  <ArrowRight className="hidden sm:block w-3.5 h-3.5 text-rose-400 shrink-0" aria-hidden="true" />
-                )}
-              </li>
-            ))}
-          </ol>
-          <p className="text-xs sm:text-sm font-semibold text-rose-900 dark:text-rose-200 leading-snug">
-            → {failure.consequence}
-          </p>
-        </div>
-      ))}
-    </div>
-
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-      {content.failedFixes.map((fix) => (
-        <div key={fix.attempt} className={`${CARD} p-3.5 flex flex-col gap-1.5`}>
-          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-100">
-            <XCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
-            <span>{fix.attempt}</span>
-          </div>
-          <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{fix.whyItFails}</p>
-        </div>
-      ))}
-    </div>
-
-    <div className="rounded-xl px-4 py-3 bg-emerald-50/80 dark:bg-emerald-950/25 border border-emerald-300/70 dark:border-emerald-800/60 flex items-start gap-2">
-      <Lightbulb className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
-      <p className="text-sm font-semibold text-emerald-900 dark:text-emerald-100 leading-snug">{content.takeaway}</p>
-    </div>
-  </div>
+export const ProblemPatternVisual: React.FC<{ isDark: boolean }> = ({ isDark }) => (
+  <ProblemPatternDeltaDiagram isDark={isDark} />
 );
 
+export const DualWriteVisual: React.FC<{
+  isDark: boolean;
+}> = ({ isDark }) => <DualWriteTrapDiagram isDark={isDark} />;
+
 const TAB_BUTTON =
-  'px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500';
+  'px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500';
 const TAB_SELECTED = 'bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 border-cyan-600 dark:border-cyan-500';
 const TAB_IDLE =
   'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800';
@@ -127,50 +81,26 @@ const TabBar: React.FC<{
   </div>
 );
 
-const SIMULATOR_TAB_ID = 'simulator';
-
-/** Slide 3: walk the Ghost and Phantom sequences step by step, then hand over to the live fault simulator. */
+/** Slide 3: Interactive 6-stage evolution screen (GĐ 0 -> GĐ 5) with live 4-beat fault simulation. */
 export const FailureLadderVisual: React.FC<{
-  sequences: TalkDeckContent['failureSequences'];
   stages: EvolutionStageItem[];
   ladderStageCodes: string[];
   ladderScenarioId?: string;
   isDark: boolean;
-}> = ({ sequences, stages, ladderStageCodes, ladderScenarioId, isDark }) => {
-  const [selectedTabId, setSelectedTabId] = useState(sequences[0]?.id ?? SIMULATOR_TAB_ID);
-  const selectedSequence = sequences.find((sequence) => sequence.id === selectedTabId);
-  const tabs = [
-    ...sequences.map((sequence) => ({
-      id: sequence.id,
-      label: sequence.tabLabel,
-    })),
-    { id: SIMULATOR_TAB_ID, label: 'Mô phỏng tương tác' },
-  ];
-  const tabBar = (
-    <TabBar label="Chế độ xem slide mô phỏng" tabs={tabs} selectedId={selectedTabId} onSelect={setSelectedTabId} />
-  );
+}> = ({ stages, ladderStageCodes, ladderScenarioId, isDark }) => {
+  const visibleStages =
+    ladderStageCodes.length > 0
+      ? stages.filter((st) => ladderStageCodes.includes(st.stageCode))
+      : stages;
+  const resolvedStages = visibleStages.length > 0 ? visibleStages : stages;
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-3">
-      {selectedSequence ? (
-        <FailureSequenceDiagram
-          key={selectedSequence.id}
-          sequence={selectedSequence}
-          isDark={isDark}
-          leadingControls={tabBar}
-        />
-      ) : (
-        <>
-          {tabBar}
-          <EvolutionInteractiveLadder
-            stages={stages}
-            visibleStageCodes={ladderStageCodes}
-            initialScenarioId={ladderScenarioId}
-            compact
-          />
-        </>
-      )}
-    </div>
+    <EvolutionStageVisualizer
+      stages={resolvedStages}
+      isDark={isDark}
+      initialStageCode="GĐ 1"
+      initialScenarioId={ladderScenarioId}
+    />
   );
 };
 
@@ -183,6 +113,7 @@ export const OutboxFlowVisual: React.FC<{
 }> = ({ flow, stages, ladderStageCodes, ladderScenarioId, isDark }) => {
   const [view, setView] = useState<'flow' | 'demo'>('flow');
   const [activeStep, setActiveStep] = useState<OutboxFlowStep>(0);
+  const [showCue, setShowCue] = useState(false);
   const activeFlowStep = activeStep === 0 ? null : flow.steps[activeStep - 1];
   const stepTabs: { id: OutboxFlowStep; label: string }[] = [
     { id: 0, label: 'Toàn cảnh' },
@@ -205,50 +136,66 @@ export const OutboxFlowVisual: React.FC<{
           onSelect={(id) => setView(id === 'demo' ? 'demo' : 'flow')}
         />
         {view === 'flow' && (
-          <div role="group" aria-label="Chọn bước" className="flex flex-wrap items-center gap-1.5">
-            {stepTabs.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                aria-pressed={activeStep === tab.id}
-                onClick={() => setActiveStep(tab.id)}
-                className={`${TAB_BUTTON} ${activeStep === tab.id ? TAB_SELECTED : TAB_IDLE}`}
-              >
-                {tab.label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div role="group" aria-label="Chọn bước" className="flex flex-wrap items-center gap-1.5">
+              {stepTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-pressed={activeStep === tab.id}
+                  onClick={() => setActiveStep(tab.id)}
+                  className={`${TAB_BUTTON} ${activeStep === tab.id ? TAB_SELECTED : TAB_IDLE}`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowCue((v) => !v)}
+              aria-pressed={showCue}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
+                showCue
+                  ? 'bg-amber-500/15 border-amber-500/45 text-amber-800 dark:text-amber-200'
+                  : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
+              }`}
+            >
+              {showCue ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              <span>Lời dẫn</span>
+            </button>
           </div>
         )}
       </div>
 
       {view === 'flow' ? (
         <>
-          {activeFlowStep ? (
-            <div
-              aria-live="polite"
-              className={`${CARD} shrink-0 px-4 py-3 flex flex-col lg:flex-row lg:items-center gap-2.5 lg:gap-4`}
-            >
-              <div className="flex items-start gap-2.5 lg:flex-1">
-                <span className="w-7 h-7 rounded-full bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 text-sm font-bold flex items-center justify-center shrink-0">
-                  {activeFlowStep.number}
-                </span>
-                <p className="text-sm text-slate-700 dark:text-slate-300 leading-snug">
-                  <span className="font-bold text-slate-900 dark:text-white">{activeFlowStep.title}. </span>
-                  {activeFlowStep.detail}
-                </p>
+          {showCue &&
+            (activeFlowStep ? (
+              <div
+                aria-live="polite"
+                className={`${CARD} shrink-0 px-4 py-3 flex flex-col lg:flex-row lg:items-center gap-2.5 lg:gap-4`}
+              >
+                <div className="flex items-start gap-2.5 lg:flex-1">
+                  <span className="w-7 h-7 rounded-full bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 text-sm font-bold flex items-center justify-center shrink-0">
+                    {activeFlowStep.number}
+                  </span>
+                  <p className="text-sm text-slate-700 dark:text-slate-300 leading-snug">
+                    <span className="font-bold text-slate-900 dark:text-white">{activeFlowStep.title}. </span>
+                    {activeFlowStep.detail}
+                  </p>
+                </div>
+                <code className={`${CODE_HINT} lg:max-w-[46%]`}>{activeFlowStep.codeHint}</code>
               </div>
-              <code className={`${CODE_HINT} lg:max-w-[46%]`}>{activeFlowStep.codeHint}</code>
-            </div>
-          ) : (
-            <div
-              aria-live="polite"
-              className="shrink-0 rounded-xl px-4 py-3 bg-amber-50/80 dark:bg-amber-950/20 border border-amber-300/70 dark:border-amber-800/60 flex items-start gap-2"
-            >
-              <CheckCircle2 className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
-              <p className="text-sm text-amber-950 dark:text-amber-100 leading-snug">{flow.guarantee}</p>
-            </div>
-          )}
-          <div className="shrink-0">
+            ) : (
+              <div
+                aria-live="polite"
+                className="shrink-0 rounded-xl px-4 py-3 bg-amber-50/80 dark:bg-amber-950/20 border border-amber-300/70 dark:border-amber-800/60 flex items-start gap-2"
+              >
+                <CheckCircle2 className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+                <p className="text-sm text-amber-950 dark:text-amber-100 leading-snug">{flow.guarantee}</p>
+              </div>
+            ))}
+          <div className="flex-1 min-h-0 flex flex-col justify-center">
             <OutboxFlowDiagram isDark={isDark} activeStep={activeStep} onSelectStep={setActiveStep} />
           </div>
         </>
@@ -270,32 +217,32 @@ function findStageCodeOfScenario(stages: EvolutionStageItem[], scenarioId: strin
 }
 
 export const EdgeCasesVisual: React.FC<{
-  edgeCases: TalkEdgeCase[];
   stages: EvolutionStageItem[];
-}> = ({ edgeCases, stages }) => {
-  const [demoCase, setDemoCase] = useState<TalkEdgeCase | null>(null);
-  const demoStageCode = demoCase?.demoScenarioId ? findStageCodeOfScenario(stages, demoCase.demoScenarioId) : null;
+  isDark: boolean;
+}> = ({ stages, isDark }) => {
+  const [demoTarget, setDemoTarget] = useState<{ scenarioId: string; title: string } | null>(null);
+  const demoStageCode = demoTarget ? findStageCodeOfScenario(stages, demoTarget.scenarioId) : null;
 
-  if (demoCase && demoCase.demoScenarioId && demoStageCode) {
+  if (demoTarget && demoStageCode) {
     return (
       <div className="flex-1 min-h-0 flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => setDemoCase(null)}
+            onClick={() => setDemoTarget(null)}
             className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800 inline-flex items-center gap-1.5"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Quay lại 4 edge case</span>
+            <span>Quay lại sơ đồ Reliability &amp; Concurrency</span>
           </button>
           <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-            Mô phỏng: {demoCase.title}
+            Mô phỏng: {demoTarget.title}
           </span>
         </div>
         <EvolutionInteractiveLadder
           stages={stages}
           visibleStageCodes={[demoStageCode]}
-          initialScenarioId={demoCase.demoScenarioId}
+          initialScenarioId={demoTarget.scenarioId}
           compact
         />
       </div>
@@ -303,43 +250,57 @@ export const EdgeCasesVisual: React.FC<{
   }
 
   return (
-    <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 gap-3.5">
-      {edgeCases.map((edgeCase, idx) => (
-        <article key={edgeCase.id} className={`${CARD} p-4 flex flex-col gap-2.5`}>
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug">
-              <span className="font-mono text-cyan-700 dark:text-cyan-400 mr-1.5">{idx + 1}.</span>
-              {edgeCase.title}
-            </h3>
-            {edgeCase.demoScenarioId && (
-              <button
-                type="button"
-                onClick={() => setDemoCase(edgeCase)}
-                className="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-cyan-500/40 bg-cyan-500/10 text-cyan-800 dark:text-cyan-200 hover:bg-cyan-500/20 inline-flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
-              >
-                <PlayCircle className="w-3.5 h-3.5" />
-                <span>Xem mô phỏng</span>
-              </button>
-            )}
-          </div>
-          <div className="space-y-0.5">
-            <span className={`${EYEBROW} flex items-center gap-1 text-rose-700 dark:text-rose-400`}>
-              <AlertTriangle className="w-3 h-3" /> Chuyện gì xảy ra
-            </span>
-            <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">{edgeCase.whatHappens}</p>
-          </div>
-          <div className="space-y-0.5 flex-1">
-            <span className={`${EYEBROW} flex items-center gap-1 text-emerald-700 dark:text-emerald-400`}>
-              <Wrench className="w-3 h-3" /> Cách xử lý
-            </span>
-            <p className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed">{edgeCase.fix}</p>
-          </div>
-          <code className={CODE_HINT}>{edgeCase.codeHint}</code>
-        </article>
-      ))}
-    </div>
+    <ReliabilityConcurrencyDiagram
+      isDark={isDark}
+      onOpenDemo={(scenarioId, title) => setDemoTarget({ scenarioId, title })}
+    />
   );
 };
+
+export const FailureRecoveryVisual: React.FC<{
+  stages: EvolutionStageItem[];
+  isDark: boolean;
+}> = ({ stages, isDark }) => {
+  const [demoTarget, setDemoTarget] = useState<{ scenarioId: string; title: string } | null>(null);
+  const demoStageCode = demoTarget ? findStageCodeOfScenario(stages, demoTarget.scenarioId) : null;
+
+  if (demoTarget && demoStageCode) {
+    return (
+      <div className="flex-1 min-h-0 flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setDemoTarget(null)}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800 inline-flex items-center gap-1.5"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Quay lại sơ đồ Sự cố &amp; Phục hồi</span>
+          </button>
+          <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            Mô phỏng: {demoTarget.title}
+          </span>
+        </div>
+        <EvolutionInteractiveLadder
+          stages={stages}
+          visibleStageCodes={[demoStageCode]}
+          initialScenarioId={demoTarget.scenarioId}
+          compact
+        />
+      </div>
+    );
+  }
+
+  return (
+    <FailureRecoveryDiagram
+      isDark={isDark}
+      onOpenDemo={(scenarioId, title) => setDemoTarget({ scenarioId, title })}
+    />
+  );
+};
+
+export const OperationsVisual: React.FC<{ isDark: boolean }> = ({ isDark }) => (
+  <OperationsLifecycleDiagram isDark={isDark} />
+);
 
 export const TalkTradeoffVisual: React.FC<{ tradeoff: TalkDeckContent['tradeoff'] }> = ({ tradeoff }) => (
   <div className="flex-1 min-h-0 flex flex-col justify-center gap-4">

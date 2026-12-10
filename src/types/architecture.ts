@@ -529,6 +529,7 @@ export interface SlideVisualDeckData {
 
 export type SlideKind =
   | 'hook'
+  | 'problem_pattern'
   | 'eli5'
   | 'evolution'
   | 'myths'
@@ -543,6 +544,8 @@ export type SlideKind =
   | 'ladder'
   | 'outbox_flow'
   | 'edge_cases'
+  | 'failure_recovery'
+  | 'operations'
   | 'talk_tradeoff'
   | 'talk_summary'
   | 'qa_bank';

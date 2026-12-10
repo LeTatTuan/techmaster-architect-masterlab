@@ -104,19 +104,23 @@ Mỗi chủ đề kiến trúc trong `SectionId` phải cung cấp đầy đủ 
 
 ## 6. Tiêu Chuẩn Slide Visual-First × Phương Pháp Feynman 4 Bước
 
-Áp dụng nguyên tắc **"Show, Don't Wall-of-Text"** (phối hợp `.skills/slides/SKILL.md`):
+Áp dụng nguyên tắc **"Show, Don't Wall-of-Text"** (phối hợp `.skills/slides/SKILL.md`) với **Quy tắc phân tầng ít chữ (Tiered Minimal-Text Slide Rule)**:
 
-- **Khung hình khóa `100vh` (`lg:h-screen`)**: Không cuộn dọc bất ngờ trên desktop; mỗi mặt slide giữ **≤ 30–40 từ hiển thị trực tiếp**.
+- **Khung hình khóa `100vh` (`lg:h-screen`)**: Không cuộn dọc bất ngờ trên desktop cho các slide thuyết trình chính.
+- **Phân tầng mật độ chữ theo vai trò slide**:
+  - **Slide thuyết trình chính (Problem/Pattern, Dual-Write, Evolution, Flow, Architecture, Sequence, Trade-off)**: Tối giản chữ tối đa (**≤ 25–35 từ hiển thị trực tiếp** trên mặt slide, ưu tiên sơ đồ thuần SVG `diagram-design` / `archify` + nhãn ngắn 2–4 từ + tương tác bật/tắt trạng thái). Tuyệt đối không đặt các đoạn văn giải thích dài lên mặt slide.
+  - **Nội dung diễn giải & Lời dẫn người nói mặc định ẨN**: Chuyển toàn bộ kịch bản nói, câu chuyện ví dụ, lời giải thích sâu và lưu ý phản biện vào **Speaker Notes Side Drawer (Phím `N`, mặc định đóng)** hoặc nút bật/tắt `Lời dẫn` (mặc định tắt) để người thuyết trình chỉ mở khi cần.
+  - **Ngoại lệ cho Slide Kết luận (`Summary`) & Slide Hỏi đáp (`Q&A`)**: Được phép giữ đầy đủ văn bản tóm tắt, câu chốt và danh sách câu hỏi/đáp án tham chiếu để khán giả chụp lại hoặc tra cứu trực tiếp trong phần Q&A.
 - **Speaker Notes Side Drawer (Phím `N`)**: Toàn bộ lời giảng dài và gợi ý Feynman nằm trong ngăn kéo nổi bên phải (overlay, không bóp/đẩy bố cục slide). Phím `←`/`→` chuyển slide; `Esc` đóng popover/drawer trước rồi mới thoát Slide Mode.
-- **Mạch 8 Slide neo vào 1 khối trực quan trung tâm**:
-  1. **Slide 1 (Feynman 1 · ELI5)**: Sơ đồ luồng SVG 2 tầng (*Đời thực ↔ Hệ thống*), click khối để sáng cầu nối ánh xạ.
-  2. **Slide 2 (Tiến hóa)**: Biểu đồ 3 thế hệ tương tác — bấm từng mốc để sáng đỏ điểm nghẽn (bottleneck).
-  3. **Slide 3 (Feynman 2 · Ngộ nhận)**: 3 thẻ lật tương tác *"Ngộ nhận → Thực tế Production"* kèm mã rủi ro.
-  4. **Slide 4 (Feynman 3 · Kiến trúc sống)**: `PacketFlowCanvas` chiếm `~78%` khung hình + điều khiển bước + **3 nút Tiêm lỗi 1-click** + thanh 1 dòng mở popover soi Node/Nguyên lý.
-  5. **Slide 5 (Sequence sống)**: `InteractiveSequenceCanvas` chiếm `~78%` khung hình + thanh 1 dòng mở **Wire Frame Popover** nền tối.
-  6. **Slide 6 (Đánh đổi)**: Biểu đồ thanh 5 chiều + **3 nút bối cảnh thực tế** tự highlight phương án khuyên dùng.
-  7. **Slide 7 (Case Study)**: Chuỗi 3 khối (*Điểm nghẽn → Giải pháp → Kết quả*) + biểu đồ cột ngang định lượng **Before / After**.
-  8. **Slide 8 (Feynman 4 · Teach-Back)**: Bố cục 2 cột — tự diễn đạt (lưu `localStorage`) + tự chấm **Rubric 3 ý cốt lõi** + nút nhảy thẳng sang `Code Lab & Quiz`.
+- **Mạch Slide neo vào 1 khối trực quan trung tâm**:
+  1. **Slide 1 (Feynman 1 · ELI5 hoặc Problem vs Pattern Delta)**: Sơ đồ luồng SVG 2 tầng (*Đời thực ↔ Hệ thống*) hoặc sơ đồ **Before / After Architecture Delta** so sánh trực tiếp lỗi gốc với Pattern.
+  2. **Slide 2 (Tiến hóa hoặc Bẫy lỗi cốt lõi)**: Biểu đồ thế hệ / sơ đồ bẫy 2 chiều tương tác (`Toggle` chuyển trạng thái) làm nổi bật điểm nghẽn (bottleneck).
+  3. **Slide 3 (Tiến hóa GĐ 0 → GĐ N hoặc Ngộ nhận)**: Màn hình tiến hóa 1 chạm (`GĐ 0 → GĐ 5` + mô phỏng lỗi `t1 → t4` trên canvas SVG) hoặc 3 thẻ lật *"Ngộ nhận → Thực tế Production"*.
+  4. **Slide 4 (Kiến trúc sống / Cơ chế Pattern)**: `PacketFlowCanvas` hoặc sơ đồ luồng bước chiếm `~78%` khung hình + điều khiển bước + Tiêm lỗi 1-click + nút `Lời dẫn` ẩn mặc định.
+  5. **Slide 5 (Sequence sống / Edge Cases)**: `InteractiveSequenceCanvas` chiếm `~78%` khung hình + thanh 1 dòng mở **Wire Frame Popover** nền tối, hoặc ma trận edge cases kèm mô phỏng 1 chạm.
+  6. **Slide 6 (Đánh đổi)**: Biểu đồ thanh 5 chiều / bảng so sánh nhanh + bối cảnh thực tế tự highlight phương án khuyên dùng.
+  7. **Slide 7 (Case Study / Tóm tắt — *miễn giới hạn chữ*)**: Chuỗi 3 khối (*Điểm nghẽn → Giải pháp → Kết quả*) hoặc bản tóm tắt đầy đủ (*Là gì / Được / Trả giá* + câu chốt).
+  8. **Slide 8 (Teach-Back / Hỏi đáp Q&A — *miễn giới hạn chữ*)**: Tự diễn đạt lưu `localStorage` + Rubric 3 ý, hoặc ngân hàng câu hỏi Q&A mở đáp án khi cần.
 
 ---
 

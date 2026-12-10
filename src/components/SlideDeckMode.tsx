@@ -15,10 +15,13 @@ import { resolveContentTopicId } from '../utils/topic-id';
 import { EvolutionInteractiveLadder } from './sections/EvolutionInteractiveLadder';
 import {
   TalkSlideHeader,
+  ProblemPatternVisual,
   DualWriteVisual,
   FailureLadderVisual,
   OutboxFlowVisual,
   EdgeCasesVisual,
+  FailureRecoveryVisual,
+  OperationsVisual,
   TalkTradeoffVisual,
   TalkSummaryVisual,
   QaBankVisual,
@@ -85,13 +88,16 @@ interface SlideDeckModeProps {
 }
 
 /** Slides whose interactive content is taller than the locked viewport and must scroll. */
-const SCROLLABLE_SLIDE_KINDS: SlideKind[] = ['ladder', 'outbox_flow', 'edge_cases', 'qa_bank'];
+const SCROLLABLE_SLIDE_KINDS: SlideKind[] = ['outbox_flow', 'qa_bank'];
 
 const TALK_SLIDE_KINDS: SlideKind[] = [
+  'problem_pattern',
   'dual_write',
   'ladder',
   'outbox_flow',
   'edge_cases',
+  'failure_recovery',
+  'operations',
   'talk_tradeoff',
   'talk_summary',
   'qa_bank',
@@ -561,10 +567,142 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             </ul>
           </div>
         ) : null;
+      case 'problem_pattern':
+        return tenMinConfig ? (
+          <div className="space-y-2.5">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-rose-600 dark:text-rose-400 font-semibold block">
+              Ghi chú diễn giải (Ẩn khỏi mặt slide)
+            </span>
+            <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-relaxed">
+              {tenMinConfig.hookHighlight.problemTitle}
+            </p>
+            <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+              {tenMinConfig.hookHighlight.patternDefinition}
+            </p>
+            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed italic">
+              {tenMinConfig.hookHighlight.meaningLine}
+            </p>
+            <div className="space-y-1.5 pt-2 border-t border-slate-200 dark:border-slate-800">
+              {tenMinConfig.hookHighlight.threeAnchors.map((a, idx) => (
+                <div key={a.label} className="text-xs leading-snug">
+                  <span className="font-mono text-cyan-600 dark:text-cyan-400 mr-1.5">0{idx + 1}.</span>
+                  <strong className="text-slate-900 dark:text-slate-100">{a.value}:</strong>{' '}
+                  <span className="text-slate-600 dark:text-slate-400">{a.detail}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null;
       case 'dual_write':
+        return talkContent ? (
+          <div className="space-y-2.5">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-rose-600 dark:text-rose-400 font-semibold block">
+              Diễn giải Dual-Write &amp; 3 cách chữa gãy
+            </span>
+            <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+              {talkContent.dualWrite.definition}
+            </p>
+            <div className="space-y-1.5 pt-2 border-t border-slate-200 dark:border-slate-800">
+              {talkContent.dualWrite.failedFixes.map((fix) => (
+                <div key={fix.attempt} className="text-xs leading-snug">
+                  <strong className="text-slate-900 dark:text-slate-100">✕ {fix.attempt}:</strong>{' '}
+                  <span className="text-slate-600 dark:text-slate-400">{fix.whyItFails}</span>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 pt-1">
+              → {talkContent.dualWrite.takeaway}
+            </p>
+          </div>
+        ) : null;
       case 'ladder':
-      case 'outbox_flow':
+        return (
+          <div className="space-y-2">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-cyan-600 dark:text-cyan-400 font-semibold block">
+              Mạch tiến hóa 6 giai đoạn (GĐ 0 → GĐ 5)
+            </span>
+            <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300 leading-snug">
+              {evolutionStages.map((st) => (
+                <li key={st.stageCode} className="flex gap-1.5">
+                  <span className="font-mono font-bold text-cyan-700 dark:text-cyan-400 shrink-0">
+                    {st.stageCode}
+                  </span>
+                  <span>
+                    <strong className="text-slate-900 dark:text-slate-100">{st.shortTitle}:</strong>{' '}
+                    {st.evolutionTriggerLabel}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
       case 'edge_cases':
+        return talkContent ? (
+          <div className="space-y-2.5">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-cyan-600 dark:text-cyan-400 font-semibold block">
+              Diễn giải Reliability &amp; Concurrency (Ẩn khỏi mặt slide)
+            </span>
+            {talkContent.edgeCases.slice(0, 3).map((ec, idx) => (
+              <div
+                key={ec.id}
+                className="text-xs space-y-0.5 pb-2 border-b border-slate-200 dark:border-slate-800 last:border-none"
+              >
+                <p className="font-semibold text-slate-900 dark:text-slate-100">
+                  {idx + 1}. {ec.title}
+                </p>
+                <p className="text-slate-600 dark:text-slate-400 leading-relaxed">{ec.fix}</p>
+              </div>
+            ))}
+          </div>
+        ) : null;
+      case 'failure_recovery':
+        return (
+          <div className="space-y-2">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-rose-600 dark:text-rose-400 font-semibold block">
+              Cơ chế tự phục hồi theo 5 sự cố
+            </span>
+            <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300 leading-snug">
+              <li>
+                <strong className="text-slate-900 dark:text-slate-100">1. Crash:</strong> Lease 30s hết hạn → Standby Relay reclaim với generation mới.
+              </li>
+              <li>
+                <strong className="text-slate-900 dark:text-slate-100">2. Timeout:</strong> Publish/ACK có deadline cứng, không giữ DB connection của API.
+              </li>
+              <li>
+                <strong className="text-slate-900 dark:text-slate-100">3. Broker Down:</strong> Outbox DB đệm backlog bền, API vẫn trả 200 OK.
+              </li>
+              <li>
+                <strong className="text-slate-900 dark:text-slate-100">4. Poison:</strong> Ghi bền <code>event_quarantine</code> TRƯỚC <code>msg.term()</code>.
+              </li>
+              <li>
+                <strong className="text-slate-900 dark:text-slate-100">5. Replay:</strong> Consumer Inbox (90d) chặn xử lý trùng khi replay từ Archive.
+              </li>
+            </ul>
+          </div>
+        );
+      case 'operations':
+        return (
+          <div className="space-y-2">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-600 dark:text-emerald-400 font-semibold block">
+              Checklist Vận hành Production
+            </span>
+            <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300 leading-snug">
+              <li>
+                <strong className="text-slate-900 dark:text-slate-100">Retry:</strong> Exponential backoff (1s→2s→4s→8s) + jitter; quá ngưỡng đẩy Quarantine.
+              </li>
+              <li>
+                <strong className="text-slate-900 dark:text-slate-100">Monitoring:</strong> Ưu tiên số 1 là <em>Oldest PENDING Age</em> + cảnh báo Quarantine &gt; 0.
+              </li>
+              <li>
+                <strong className="text-slate-900 dark:text-slate-100">Retention:</strong> Giữ <code>processed_events</code> ≥ cửa sổ Archive Replay (90 ngày).
+              </li>
+              <li>
+                <strong className="text-slate-900 dark:text-slate-100">Partitioning:</strong> Archive rồi <code>DETACH/DROP PARTITION</code> (O(1)), tránh <code>DELETE</code> hàng loạt gây bloat.
+              </li>
+            </ul>
+          </div>
+        );
+      case 'outbox_flow':
       case 'talk_tradeoff':
       case 'talk_summary':
       case 'qa_bank':
@@ -789,11 +927,12 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             />
           )}
 
-          {currentSlideKind === 'dual_write' && talkContent && <DualWriteVisual content={talkContent.dualWrite} />}
+          {currentSlideKind === 'problem_pattern' && <ProblemPatternVisual isDark={isDark} />}
+
+          {currentSlideKind === 'dual_write' && talkContent && <DualWriteVisual isDark={isDark} />}
 
           {currentSlideKind === 'ladder' && currentTenMinSpec?.ladderView && talkContent && (
             <FailureLadderVisual
-              sequences={talkContent.failureSequences}
               stages={evolutionStages}
               ladderStageCodes={currentTenMinSpec.ladderView.stageCodes}
               ladderScenarioId={currentTenMinSpec.ladderView.initialScenarioId}
@@ -821,8 +960,14 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
           )}
 
           {currentSlideKind === 'edge_cases' && talkContent && (
-            <EdgeCasesVisual edgeCases={talkContent.edgeCases} stages={evolutionStages} />
+            <EdgeCasesVisual stages={evolutionStages} isDark={isDark} />
           )}
+
+          {currentSlideKind === 'failure_recovery' && (
+            <FailureRecoveryVisual stages={evolutionStages} isDark={isDark} />
+          )}
+
+          {currentSlideKind === 'operations' && <OperationsVisual isDark={isDark} />}
 
           {currentSlideKind === 'talk_tradeoff' && talkContent && <TalkTradeoffVisual tradeoff={talkContent.tradeoff} />}
 
