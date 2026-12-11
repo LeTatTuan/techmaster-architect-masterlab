@@ -7,131 +7,151 @@ Nội dung trên slide lấy từ `src/data/outbox-v2/talk-guide.ts`. Sửa ở 
 
 | # | Slide | Thời lượng | Mốc kết thúc |
 |---|---|---|---|
-| 1 | Bài toán | 0:45 | 0:45 |
-| 2 | Dual Write | 0:45 | 1:30 |
-| 3 | Mô phỏng (GĐ 1–2) | 2:30 | 4:00 |
-| 4 | Outbox (3 bước + GĐ 5) | 1:30 | 5:30 |
-| 5 | 4 edge case | 2:30 | 8:00 |
-| 6 | Trade-off | 1:15 | 9:15 |
-| 7 | Tóm tắt | 0:30 | 9:45 |
-| 8 | Hỏi đáp | — | — |
+| 1 | Bài toán (`problem_pattern`) | 0:40 | 0:40 |
+| 2 | Dual Write (`dual_write`) | 0:40 | 1:20 |
+| 3 | Tiến hóa (`GĐ 0 → GĐ 5`) | 2:00 | 3:20 |
+| 4 | Outbox (3 bước + Stress Test GĐ 5) | 1:15 | 4:35 |
+| 5 | Độ tin cậy (Idempotency · Multi-Relay · Ordering) | 1:10 | 5:45 |
+| 6 | Sự cố & Phục hồi (5 kịch bản) | 1:15 | 7:00 |
+| 7 | Vận hành (4 trụ Production) | 1:00 | 8:00 |
+| 8 | Trade-off (Polling vs CDC · Khi không dùng) | 1:00 | 9:00 |
+| 9 | Tóm tắt | 0:30 | 9:30 |
+| 10 | Hỏi đáp | — | — |
 
-Nếu tới mốc 4:00 mà chưa xong slide 3, bỏ tab "Mô phỏng tương tác" và sang slide 4.
-Nếu tới mốc 8:00 mà chưa xong slide 5, bỏ các nút "Xem mô phỏng".
+Nếu tới mốc 3:20 mà chưa xong Slide 3, nhảy thẳng từ GĐ 2 sang GĐ 5 rồi qua Slide 4.
+Nếu tới mốc 7:00 mà chưa xong Slide 6, chỉ trình diễn 2 kịch bản **Crash** và **Poison** rồi sang Slide 7.
 
 ---
 
-## Slide 1 — Bài toán (0:00 → 0:45)
+## Slide 1 — Bài toán: Dual-Write vs Transactional Outbox (0:00 → 0:40)
+
+Màn hình mở ở chế độ **So sánh Trước / Sau** (trái: Dual-Write gãy giữa 2 lệnh; giữa: cột `Δ THAY ĐỔI`; phải: Outbox 1 ACID TX).
 
 > Khách đặt đơn #8842. Order Service lưu đơn vào database xong, đang định gửi sự kiện `OrderCreated` cho kho
 > thì pod bị kill vì deploy. Đơn có trong database, nhưng kho không hề biết: hàng không được giữ, có thể bán
 > vượt tồn, và không ai phát hiện cho tới khi khách khiếu nại.
 >
-> Đây là bài toán **Dual Write**. Transactional Outbox là cách giải phổ biến nhất.
+> Đây là bài toán **Dual Write**. Chỉ vào khung phải: **Transactional Outbox** gộp đơn hàng và dòng `outbox` vào
+> đúng 1 ACID transaction, rồi để Relay chuyển đi ngoài transaction và Consumer xử lý idempotent.
 >
-> Mình sẽ đi 4 phần: bài toán, các cách thử và vì sao gãy, edge case khi lên production, và cái giá phải trả.
+> Trong 10 phút này mình sẽ đi 7 mảnh ghép: bài toán → tiến hóa → cơ chế cốt lõi → độ tin cậy/song song →
+> sự cố & phục hồi → vận hành → trade-off.
 
 **Nếu bị hỏi "chuyện này hiếm lắm, có đáng không?"**: hiếm trên từng request, nhưng ở quy mô lớn thì chắc chắn
 xảy ra. Mỗi lần deploy, OOM hay mất mạng là một cơ hội. Khi xảy ra thì không ai phát hiện.
 
-## Slide 2 — Dual Write (0:45 → 1:30)
+## Slide 2 — Dual Write gãy theo cả 2 chiều (0:40 → 1:20)
+
+Bấm toggle giữa **Chiều 1 (Ghost)** ↔ **Chiều 2 (Phantom)**, rồi chỉ 3 ô cách chữa thất bại ở đáy sơ đồ.
 
 > Dual Write là ghi vào 2 hệ thống độc lập — database và message broker — mà **không có ranh giới nguyên tử
 > chung**. Ghi tuần tự cũng dính; vấn đề không nằm ở chữ "đồng thời".
 >
-> Nó lệch theo **2 chiều**. Ghost: database có đơn, sự kiện mất. Phantom: sự kiện đã đi, database rollback.
+> Nó lệch theo **2 chiều**. Chiều 1 (**Ghost**): ghi DB trước rồi chết trước publish → DB có đơn, sự kiện mất.
+> Bấm sang Chiều 2 (**Phantom**): đảo thứ tự publish trước rồi DB lỗi rollback → sự kiện đã đi, đơn ma.
 >
-> Hai cách chữa quen thuộc đều gãy. Retry thì nằm trong RAM: process chết sau COMMIT là không ai nhớ phải retry.
-> Đưa publish vào trong transaction thì broker không tham gia transaction đó: COMMIT lỗi sau khi publish vẫn ra
-> Phantom, lại còn giữ connection trong lúc chờ mạng.
+> 3 cách chữa quen thuộc đều gãy: **Retry** nằm trong RAM chết cùng process; **Publish trong TX** khiến broker
+> chậm làm cạn DB pool mà COMMIT lỗi vẫn ra Phantom; **2PC/XA** không được Kafka/NATS/RabbitMQ hỗ trợ.
 >
 > Kết luận: **không thể ghi nguyên tử vào 2 hệ thống. Chỉ ghi 1 nơi, rồi chuyển đi sau.**
 
-## Slide 3 — Mô phỏng (1:30 → 4:00)
+**Nếu bị hỏi "sao không dùng 2PC?"**: các broker phổ biến không hỗ trợ XA/2PC với DB; kể cả làm được, 2PC giữ lock
+suốt 2 pha và buộc DB sống chết cùng broker.
 
-Màn hình mở sẵn tab **GĐ 1 · Ghost**, đứng ở bước 1. Bấm **Bước tiếp** để đi từng mũi tên; lời dẫn của từng
-bước hiện ngay trên sơ đồ. Bấm thẳng vào một mũi tên để nhảy tới bước đó.
+## Slide 3 — Tiến hóa: GĐ 0 → GĐ 5 (1:20 → 3:20)
 
-1. **(≈50s) GĐ 1 · Ghost.** Bấm tới bước 3 (COMMIT OK):
-   > Đơn đã lưu bền vững. Từ đây không rút lại được nữa.
+Màn hình mở sẵn thang tiến hóa 6 giai đoạn (`GĐ 0 → GĐ 5`) kèm mô phỏng lỗi tương tác.
 
-   Bước 4–5 là nhánh trên của khung ALT, đường bình thường: publish, kho giữ hàng. Bấm sang bước 6, nhánh
-   `[pod bị kill ngay sau COMMIT]`: nhánh trên mờ đi vì trong dòng thời gian này nó không xảy ra.
-   > Pod chết đúng khe giữa COMMIT và publish. Retry không cứu được, vì process đã chết thì không còn ai để retry.
-2. **(≈40s) GĐ 2 · Phantom.** Bấm tab, đi tới bước 3:
-   > Đưa publish vào trong transaction. Connection DB bị giữ suốt lúc chờ broker.
+1. **(15s) GĐ 0 — Monolith 1 DB:**
+   > Nếu chưa tách DB thì **đừng dùng Outbox** — dùng thẳng local ACID. Tách DB là mất ranh giới ACID chung.
+2. **(40s) GĐ 1 → GĐ 2 — Dual-Write & Publish trong TX:**
+   > Bấm **Mô phỏng** trên GĐ 1 (`Ghost`) rồi nhảy GĐ 2 (`NATS Lag 500ms + Burst`): publish trong transaction
+   > vẫn sinh Phantom khi COMMIT lỗi, lại còn giữ connection chờ mạng làm cạn DB pool và kéo sập API.
+3. **(45s) GĐ 3 → GĐ 4 — Basic Outbox & Quên bảo vệ phía Consumer:**
+   > GĐ 3 tách bảng outbox giải phóng API, nhưng nhiều relay SELECT thường gây Race / Stale Overwrite.
+   > GĐ 4 sửa xong phía Publisher nhưng quên Consumer Inbox & Quarantine thì vẫn trừ tiền 2x và tắc hàng đợi vì Poison.
+4. **(20s) GĐ 5 — Production Baseline:**
+   > Nhấn **Tiếp → GĐ 5**: Atomic TX + `SKIP LOCKED`/Fencing + Consumer Inbox + Durable Quarantine.
 
-   Bước 4: kho đã giữ hàng. Bước 6, nhánh `[COMMIT lỗi → ROLLBACK]`:
-   > Broker không tham gia transaction của DB. COMMIT lỗi thì đơn mất, còn sự kiện đã đi, không thu hồi được.
-3. **(≈60s) Mô phỏng tương tác.** Bấm tab, rồi bấm GĐ 2 → kịch bản "NATS Lag 500ms + Burst" → Tự chạy.
-   > Tầng lỗi thứ hai của GĐ 2: mỗi transaction giữ connection trong lúc chờ broker. Broker chậm là pool cạn,
-   > API đặt hàng sập theo.
+**Nếu bị hỏi "đảo thứ tự publish trước rồi mới commit có hơn không?"**: không, chỉ đổi Ghost thành Phantom.
 
-Nếu lố giờ, bỏ bước 3 và chỉ nói câu trích dẫn trên. Lời dẫn ở bước 3 của tab Phantom đã nhắc chuyện cạn pool.
+## Slide 4 — Outbox: Ghi 1 nơi, chuyển đi sau (3:20 → 4:35)
 
-**Nếu bị hỏi "đảo thứ tự có hơn không?"**: không, chỉ đổi Ghost thành Phantom. Thứ tự nào cũng còn khe hở giữa 2 lệnh ghi.
-
-## Slide 4 — Outbox (4:00 → 5:30)
-
-Slide mở ở **Toàn cảnh**: sơ đồ đủ 3 bước, khung đứt nét xanh là ranh giới 1 transaction. Bấm lần lượt
-**1 · Ghi chung**, **2 · Relay chuyển đi**, **3 · Consumer idempotent** ở góc phải, hoặc bấm thẳng vào số bước
-trên sơ đồ. Bước đang chọn sáng lên kèm gói tin chạy qua; mô tả và SQL của bước đó hiện ngay trên sơ đồ.
+Slide mở ở **Toàn cảnh** (3 bước + khung nét đứt 1 transaction). Bấm lần lượt **Bước 1 → 2 → 3**, rồi chuyển tab
+**Mô phỏng GĐ 5 (Stress Test)**.
 
 > **Bước 1.** Trong cùng 1 transaction: INSERT đơn hàng và INSERT 1 dòng vào bảng `outbox` — "cần báo kho: đơn #8842".
-> Commit thì cả hai cùng có, rollback thì cả hai cùng mất. Đây là chỗ Dual Write biến mất: ta chỉ ghi vào 1 database.
+> Commit thì cả hai cùng có, rollback thì cả hai cùng mất. Dual Write biến mất vì ta chỉ ghi vào 1 database.
 >
-> **Bước 2.** Một relay riêng đọc bảng outbox, publish lên broker, thành công mới đánh dấu `PUBLISHED`.
-> Relay chết thì dòng vẫn nằm trong database, lần sau gửi lại.
+> **Bước 2.** Một relay riêng đọc bảng outbox (ngoài transaction của API), publish lên broker, thành công mới đánh dấu
+> `PUBLISHED`. Relay chết thì dòng vẫn nằm trong DB, lần sau gửi lại.
 >
-> **Bước 3.** Chỉ vào ghi chú in nghiêng: relay chết sau PUBLISH mà trước MARK PUBLISHED thì sự kiện bị gửi lại.
-> Vì vậy consumer phải idempotent: ghi `event_id` vào `processed_events` cùng transaction với việc trừ hàng, rồi mới ACK.
->
-> Quay về **Toàn cảnh**: Outbox đảm bảo không mất sự kiện, không có sự kiện ma. Nó **không** đảm bảo
-> exactly-once delivery — đó là việc của bước 3.
+> **Bước 3.** Relay chết sau publish mà trước khi đánh dấu `PUBLISHED` thì sự kiện bị gửi lại. Vì vậy consumer phải
+> **idempotent**: ghi `event_id` vào `processed_events` trong cùng transaction với việc trừ hàng, rồi mới ACK.
 
 Bấm tab **"Mô phỏng GĐ 5 (Stress Test)"** → Tự chạy:
 
 > Broker sập, replay sự kiện cũ, poison event — cùng lúc. Không mất đơn, không trừ kép, không nghẽn dây chuyền.
-> Message trùng vẫn đến, nhưng không gây tác dụng phụ trùng.
+> Message trùng vẫn đến, nhưng tạo **0 duplicate side-effect**.
 
-## Slide 5 — 4 edge case (5:30 → 8:00)
+## Slide 5 — Độ tin cậy: Chống trùng, Song song & Thứ tự (4:35 → 5:45)
 
-Khoảng 35 giây mỗi case, theo nhịp *chuyện gì xảy ra → cách xử lý*.
+Chuyển qua 3 tab SVG (`1 · Idempotency`, `2 · Multi-Relay & Fencing`, `3 · Ordering`).
 
-1. **Gửi trùng.** Trùng đến từ **cả hai đầu**: relay chết sau khi broker nhận nhưng trước khi đánh dấu `PUBLISHED`;
-   consumer chết sau khi trừ kho nhưng trước khi ACK. Cách xử lý: ghi `event_id` vào `processed_events` (unique)
-   **trong cùng transaction** với việc trừ kho. Dedup của broker chỉ là lớp phụ.
-2. **Nhiều relay.** Scale 3 relay mà SELECT thường thì cả 3 cùng gửi một dòng. Dùng `FOR UPDATE SKIP LOCKED`;
-   thêm lease để relay chết thì dòng không kẹt; thêm fencing token để relay "tỉnh dậy" sau GC pause không ghi đè.
-3. **Sai thứ tự.** `SKIP LOCKED` tự nó phá thứ tự: relay A khoá `Created`, relay B gửi `Cancelled` trước.
-   Thứ tự phải thiết kế theo aggregate: claim sự kiện cũ nhất chưa gửi của mỗi đơn, hoặc chia key cho một worker.
-4. **Poison event.** Một sự kiện lỗi vĩnh viễn: retry mãi thì tắc, bỏ qua thì mất. Phân loại lỗi; lỗi vĩnh viễn
-   thì ghi bền vào bảng quarantine rồi mới bỏ qua, có alert và công cụ replay.
+1. **(25s) Tab 1 — Idempotency:**
+   > Trùng đến từ **cả hai đầu** (relay chết trước `PUBLISHED`, consumer chết trước `ACK`). Dedup ở broker chỉ kéo dài
+   > vài phút, nên `INSERT processed_events(event_id) ON CONFLICT DO NOTHING` trong cùng TX nghiệp vụ là bắt buộc.
+2. **(25s) Tab 2 — Multi-Relay & Fencing:**
+   > Scale nhiều relay dùng `FOR UPDATE SKIP LOCKED` + lease 30s (`locked_until`). Khi Relay cũ bị GC pause quá 30s tỉnh
+   > dậy, `claim_generation` (fencing token) chặn nó ghi đè trạng thái DB (`0 Rows Affected`).
+   > *(Lưu ý: Fencing chặn ghi DB, không thu hồi được gói đã gửi lên broker — consumer idempotent chặn nốt.)*
+3. **(20s) Tab 3 — Per-Aggregate Ordering:**
+   > `SKIP LOCKED` tự nó phá thứ tự giữa các sự kiện cùng đơn. Giải quyết bằng chia làn theo `aggregate_id` (chỉ claim
+   > sự kiện cũ nhất chưa gửi của mỗi aggregate) kết hợp consumer kiểm tra version: `version > last + 1` thì `NAK with delay`,
+   > còn `version <= last` thì bỏ qua và `ACK`.
 
-Nút "Xem mô phỏng" (dùng khi còn giờ): case 1 → GĐ 4 trừ tiền 2 lần, case 2 → GĐ 3 hai worker trùng dòng,
-case 4 → GĐ 4 poison. Lưu ý: mô phỏng của case 1 và 4 dùng ví dụ **thanh toán / gia hạn** (invoice #991),
-không phải kho hàng — nói trước một câu để khán giả không bị lạc.
+## Slide 6 — Sự cố & Phục hồi: 5 kịch bản trên 1 sơ đồ (5:45 → 7:00)
 
-## Slide 6 — Trade-off (8:00 → 9:15)
+Bấm lần lượt 5 nút kịch bản trên sơ đồ Recovery (~15s mỗi kịch bản):
 
-> Cái giá: thêm độ trễ — tối đa 1 chu kỳ polling; thêm bảng phải dọn; thêm relay phải vận hành và giám sát;
-> và chấp nhận at-least-once.
+1. **1 · Crash:** Relay chết giữa chừng → hết lease 30s → Standby Relay reclaim với `claim_generation` mới, không mất tin.
+2. **2 · Timeout:** Publish / ACK quá hạn → cắt theo deadline cứng và retry có backoff, DB Pool của Order API hoàn toàn tách biệt.
+3. **3 · Broker Down:** Broker sập 5 phút → Order API vẫn trả `200 OK`, Outbox DB giữ backlog bền và tự xả khi Broker hồi.
+4. **4 · Poison:** Payload hỏng schema → ghi bền vào `event_quarantine` (idempotent) **trước** khi gọi `msg.term()`, mở tắc hàng đợi mà không mất dữ liệu.
+5. **5 · Replay:** Archive Replay ngày thứ 45 → cửa sổ dedup broker đã hết từ lâu, nhưng Consumer Inbox giữ ≥ 90 ngày chặn sạch trừ kép.
+
+**Nếu bị hỏi "NATS gọi `msg.term()` có tự đưa sang DLQ không?"**: không. `Term()` chỉ dừng delivery trên JetStream;
+phải ghi Durable Quarantine idempotent trước khi gọi `Term()`.
+
+## Slide 7 — Vận hành Production: 4 trụ cột (7:00 → 8:00)
+
+Bấm lần lượt 4 góc phần tư (`Retry & Backoff`, `Monitoring`, `Retention`, `Partitioning`), ~15s mỗi trụ:
+
+1. **Retry & Backoff:** Exponential backoff (`1s → 2s → 4s → 8s`) + full jitter tránh retry storm; giới hạn số lần thử (bounded retry) rồi đẩy Quarantine + Alert.
+2. **Monitoring (4 chỉ số vàng):** Quan trọng nhất là **Oldest PENDING Age** (tuổi sự kiện chưa gửi cũ nhất — tăng vọt nghĩa là relay/broker đang kẹt), kèm **Quarantine > 0**, **Outbox Size**, **Consumer Lag**.
+3. **Retention Alignment:** Broker dedup chỉ ~2 phút; nếu Archive cho phép Replay 90 ngày thì bảng `processed_events` phải giữ tối thiểu **90 ngày** (hoặc có Business Idempotency Key bền lâu hơn).
+4. **Cleanup & Partitioning:** Chia partition theo thời gian → Archive (có integrity check) → kiểm tra **0 dòng unresolved** → `DETACH`/`DROP PARTITION` ở `O(1)`, 0 bloat. Tuyệt đối tránh `DELETE` hàng loạt.
+
+## Slide 8 — Trade-off: Polling vs CDC & Khi KHÔNG dùng (8:00 → 9:00)
+
+> Cái giá phải trả: thêm độ trễ (tối đa 1 chu kỳ polling), thêm bảng phải dọn, thêm relay phải vận hành & giám sát,
+> và bắt buộc chấp nhận at-least-once (mọi consumer phải idempotent).
 >
-> Relay có 2 cách đọc outbox. Polling đơn giản, chạy với mọi database, nhưng trễ hơn và tốn query.
-> CDC đọc WAL như Debezium thì trễ thấp, nhưng phải vận hành thêm connector và có rủi ro WAL phình đầy ổ khi connector chết.
+> So sánh 2 cách đọc outbox: **Polling** đơn giản, chạy mọi DB nhưng trễ hơn và tốn query; **CDC (Debezium đọc WAL)**
+> trễ thấp gần realtime nhưng phải vận hành thêm connector và có rủi ro **WAL phình đầy ổ** khi connector chết lâu.
 >
-> Và quan trọng nhất: **khi nào không cần Outbox**. Monolith dùng chung 1 database thì dùng transaction cục bộ.
-> Dữ liệu chấp nhận mất như log, clickstream thì không cần. Không ai tiêu thụ sự kiện thì đừng thêm broker chỉ cho đẹp.
+> **3 trường hợp KHÔNG dùng Outbox:** Monolith chung 1 DB (dùng local ACID); dữ liệu chấp nhận mất (log, clickstream,
+> metrics); hoặc không có consumer tiêu thụ bất đồng bộ.
 
-## Slide 7 — Tóm tắt (9:15 → 9:45)
+## Slide 9 — Tóm tắt (9:00 → 9:30)
 
-Đọc 3 dòng **Là gì / Được / Trả giá**, dừng một nhịp, rồi:
+Đọc 3 dòng **Là gì / Được / Trả giá**, dừng một nhịp, rồi chốt:
 
 > **Đừng cố ghi 2 nơi cùng lúc. Ghi 1 nơi cho chắc, rồi chuyển đi sau.**
 
 ---
 
-## Slide 8 — Ngân hàng hỏi đáp
+## Slide 10 — Ngân hàng hỏi đáp
 
 Mỗi câu trả lời không quá 30 giây. Câu không chắc: thừa nhận, ghi lại, hẹn trả lời sau.
 
@@ -152,7 +172,8 @@ Không. Dedup của broker chỉ chặn trùng phía publish trong một cửa s
 trước ACK, cũng không chặn khi replay sự kiện cũ.
 
 **Q5. `PUBLISHED` có nghĩa là kho đã xử lý xong?**
-Không. `PUBLISHED` chỉ là broker đã xác nhận nhận được. Consumer có thể đang lag, đang retry hoặc lỗi.
+Không. `PUBLISHED` chỉ là broker đã xác nhận nhận được (`PubAck`). Consumer có thể đang lag, đang retry hoặc lỗi.
+Ba trạng thái `Outbox PUBLISHED` ≠ `Consumer ACK` ≠ `Business Completion` độc lập với nhau.
 
 **Q6. Có cách nào khác ngoài Outbox không?**
 "Listen to yourself": publish trước, chính service tự consume để ghi database — đổi lại đọc ngay sau khi ghi có thể
@@ -168,64 +189,89 @@ Mỗi lần claim tăng `claim_generation`; UPDATE chỉ thành công khi genera
 `LISTEN/NOTIFY` của Postgres để đánh thức relay. Con số cụ thể phải đo trên tải thật.
 
 **Q9. Dọn bảng outbox thế nào?**
-Partition theo thời gian, archive rồi `DETACH`/`DROP PARTITION` khi mọi dòng đã ở trạng thái cuối. Tránh `DELETE`
-hàng loạt vì gây bloat và đè autovacuum. Không drop partition còn dòng lỗi.
+Partition theo thời gian, archive rồi `DETACH`/`DROP PARTITION` khi mọi dòng đã ở trạng thái cuối (0 dòng unresolved).
+Tránh `DELETE` hàng loạt vì gây bloat và đè autovacuum.
 
 **Q10. Payload sự kiện nên chứa gì?**
-Đủ để consumer xử lý mà không phải gọi ngược lại, hạn chế dữ liệu cá nhân. Có `event_id`, `aggregate_id`, version
-và `event_version` để tiến hoá schema.
+Hybrid Event: đủ để consumer xử lý mà không phải gọi ngược lại, hạn chế PII. Tách bạch 3 định danh `event_id` (danh tính),
+`aggregate_version` (thứ tự state) và `event_version` (phiên bản schema).
 
 **Q11. Cần giám sát những gì?**
-Tuổi của sự kiện cũ nhất chưa gửi (quan trọng nhất), số sự kiện lỗi, kích thước bảng outbox, consumer lag,
-số sự kiện trong quarantine.
+Tuổi của sự kiện cũ nhất chưa gửi (`Oldest PENDING Age` — quan trọng nhất), số sự kiện lỗi, kích thước bảng outbox,
+consumer lag, và số sự kiện trong quarantine.
 
 **Q12. Outbox liên quan gì tới Saga?**
 Saga là quy trình nhiều bước giữa các service; mỗi bước cần phát sự kiện tin cậy. Outbox là "đường ống",
 Saga là "kịch bản" điều phối và bù trừ.
 
+**Q13. Scale nhiều consumer trên NATS JetStream mà vẫn giữ thứ tự theo aggregate thế nào?**
+JetStream không có Kafka-like key partitioning tự động. Cần chia partition theo `(aggregate_type, aggregate_id)` ở tầng ứng
+dụng hoặc subject topology bằng Consistent/Rendezvous Hashing (tránh `hash(key) % worker_count` vì đổi số worker sẽ xáo trộn
+ánh xạ), kèm Dynamic Lease Ownership và kiểm tra Fencing tại state boundary. Phân biệt rõ: *Application Partition Ownership ≠ JetStream Consumer Ownership*.
+
 ---
 
 ## Phụ lục — Kiến thức cần chắc
 
-### Claim dòng outbox an toàn với nhiều relay
+*(Ghi chú đồng bộ trạng thái: trong deck thuyết trình v2, `PENDING` tương đương trạng thái `NEW` ở Decision 06 / `outbox` Deep Dive; vòng đời đầy đủ là `PENDING/NEW → PROCESSING → PUBLISHED | FAILED | DEAD_LETTER`.)*
+
+### Claim dòng outbox an toàn với nhiều relay (kèm Head-of-Line Ordering)
 
 ```sql
--- Bước 1: claim (transaction rất ngắn)
-WITH picked AS (
-  SELECT id FROM outbox
-  WHERE status = 'PENDING'
-     OR (status = 'IN_FLIGHT' AND locked_until < now())  -- lấy lại dòng của relay đã chết
-  ORDER BY id
+-- Bước 1: claim ngắn (transaction rất ngắn, COMMIT trước khi gọi broker)
+WITH head_of_line AS (
+  SELECT DISTINCT ON (aggregate_type, aggregate_id)
+         created_at, id
+  FROM outbox_events
+  WHERE (status IN ('PENDING', 'FAILED') AND next_retry_at <= now())
+     OR (status = 'PROCESSING' AND locked_until < now())  -- reclaim dòng của relay đã chết
+  ORDER BY aggregate_type, aggregate_id, aggregate_version ASC
+),
+picked AS (
+  SELECT o.created_at, o.id
+  FROM outbox_events o
+  JOIN head_of_line h ON o.created_at = h.created_at AND o.id = h.id
+  ORDER BY o.created_at ASC
   LIMIT 100
-  FOR UPDATE SKIP LOCKED                                  -- dòng relay khác đang giữ thì bỏ qua, không chờ
+  FOR UPDATE OF o SKIP LOCKED                              -- bỏ qua dòng relay khác đang giữ
 )
-UPDATE outbox o
-SET status = 'IN_FLIGHT',
+UPDATE outbox_events o
+SET status = 'PROCESSING',
+    locked_by = $1,
     locked_until = now() + interval '30 seconds',
-    claim_generation = o.claim_generation + 1
-FROM picked
-WHERE o.id = picked.id
+    claim_generation = o.claim_generation + 1,
+    attempts = o.attempts + 1
+FROM picked p
+WHERE o.created_at = p.created_at AND o.id = p.id
 RETURNING o.*;
 COMMIT;
 
--- Bước 2: publish lên broker (ngoài transaction)
+-- Bước 2: publish lên broker (ngoài transaction, kèm Nats-Msg-Id = event_id)
 
--- Bước 3: đánh dấu, chỉ khi generation còn khớp (fencing)
-UPDATE outbox SET status = 'PUBLISHED'
-WHERE id = $1 AND claim_generation = $2;
+-- Bước 3: đánh dấu PUBLISHED kèm partition key (created_at) + fencing token
+UPDATE outbox_events
+SET status = 'PUBLISHED',
+    published_at = now(),
+    locked_by = NULL,
+    locked_until = NULL
+WHERE created_at = $1
+  AND id = $2
+  AND locked_by = $3
+  AND claim_generation = $4;
 ```
 
-- Relay chết → lease hết hạn → relay khác lấy lại. Cái giá: có thể gửi trùng → consumer phải idempotent.
+- Relay chết → lease hết hạn → relay khác lấy lại với `claim_generation` mới. Cái giá: có thể gửi trùng → consumer phải idempotent.
 - Cách đơn giản hơn: giữ `FOR UPDATE` trong lúc publish; relay chết thì kết nối đứt, database tự nhả lock.
   Đổi lại transaction giữ connection khi chờ mạng — quay lại bệnh của GĐ 2, chỉ nhẹ hơn.
 
 ### Vì sao `SKIP LOCKED` phá thứ tự
 
-Đơn #8842 có `Created` (id 1) và `Cancelled` (id 2). Relay A khoá id 1, relay B bỏ qua id 1 và gửi id 2 trước.
-Retry cũng gây hệ quả tương tự (id 1 lỗi phải thử lại, id 2 đã đi).
+Đơn #8842 có `Created` (v1) và `Cancelled` (v2). Nếu không dùng `head_of_line`, Relay A khoá v1, Relay B bỏ qua v1 và
+gửi v2 trước. Retry cũng gây hệ quả tương tự (v1 lỗi phải thử lại, v2 đã đi).
 
-Cách xử lý: claim sự kiện cũ nhất chưa gửi của mỗi `aggregate_id` (head-of-line), hoặc gán mỗi key cho một
-worker/partition, và consumer kiểm tra version — nhảy cóc thì trả lại xử lý sau.
+Cách xử lý: kết hợp **Per-aggregate head-of-line claiming** ở Postgres + **Consumer sequence validation**:
+- `version > last + 1` (thiếu version / gap) → `ROLLBACK` + `NAK with delay` (không âm thầm bỏ qua gap).
+- `version <= last` (event cũ / duplicate) → bỏ qua side-effect và `ACK`.
 
 > *SKIP LOCKED giải quyết tranh chấp, nhưng tự nó phá thứ tự. Thứ tự phải được thiết kế theo từng aggregate.*
 
@@ -233,12 +279,19 @@ worker/partition, và consumer kiểm tra version — nhảy cóc thì trả l�
 
 ```sql
 BEGIN;
+-- 1. Kiểm tra thứ tự aggregate (nếu yêu cầu strict ordering)
+--    version > last + 1 → ROLLBACK + msg.nak(delayMs)
+--    version <= last    → COMMIT + msg.ack() (idempotent skip)
+
+-- 2. Chèn event_id vào Inbox trong cùng transaction
 INSERT INTO processed_events (event_id) VALUES ($1) ON CONFLICT DO NOTHING;
 -- 0 dòng được chèn → đã xử lý rồi → COMMIT và ACK, không làm gì thêm
+
+-- 3. Cập nhật nghiệp vụ trong CÙNG transaction
 UPDATE inventory SET reserved = reserved + $qty WHERE sku = $sku;
 COMMIT;
--- rồi mới ACK message
+-- 4. Chỉ gọi msg.ack() SAU KHI COMMIT thành công
 ```
 
 Kiểm tra key ở một bước rồi ghi nghiệp vụ ở bước khác là sai: crash ở giữa hai bước, hoặc hai consumer chạy song song,
-vẫn trừ kho 2 lần. `processed_events` phải giữ ít nhất bằng khoảng thời gian có thể replay sự kiện.
+vẫn trừ kho 2 lần. `processed_events` phải giữ ít nhất bằng khoảng thời gian có thể replay sự kiện (ví dụ ≥ 90 ngày).

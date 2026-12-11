@@ -542,7 +542,7 @@ export const outboxV2TalkGuide: FeynmanGuide = {
           whatHappens:
             'Đơn #8842 có Created rồi Cancelled. Relay A khoá Created, relay B bỏ qua dòng bị khoá và gửi Cancelled trước → kho nhận "Huỷ" trước "Tạo".',
           fix: 'Thứ tự phải thiết kế theo aggregate: chỉ claim sự kiện cũ nhất chưa gửi của mỗi aggregate_id, hoặc gán mỗi key cho 1 worker/partition; consumer kiểm tra version, nhảy cóc thì trả lại xử lý sau.',
-          codeHint: 'ORDER BY aggregate_id, aggregate_version — consumer: version != last + 1 → NAK with delay',
+          codeHint: 'ORDER BY aggregate_id, aggregate_version — consumer: version > last + 1 → NAK with delay; version <= last → skip + ACK',
         },
         {
           id: 'poison',
@@ -646,6 +646,11 @@ export const outboxV2TalkGuide: FeynmanGuide = {
           question: 'Outbox liên quan gì tới Saga?',
           answer:
             'Saga là quy trình nhiều bước giữa các service; mỗi bước cần phát sự kiện tin cậy. Outbox là "đường ống" đảm bảo sự kiện của từng bước không mất, Saga là "kịch bản" điều phối và bù trừ.',
+        },
+        {
+          question: 'Scale nhiều consumer trên NATS JetStream mà vẫn giữ thứ tự theo aggregate thế nào?',
+          answer:
+            'JetStream không có Kafka-like key partitioning tự động. Cần chia partition theo (aggregate_type, aggregate_id) ở tầng ứng dụng hoặc subject topology bằng Consistent/Rendezvous Hashing (tránh hash(key) % worker_count vì đổi số worker sẽ lệch ánh xạ), kèm Dynamic Lease Ownership và Fencing tại state boundary. Lưu ý: Application Partition Ownership ≠ JetStream Consumer Ownership.',
         },
       ],
     },

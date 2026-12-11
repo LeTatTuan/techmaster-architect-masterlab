@@ -77,18 +77,21 @@ SET status           = 'PROCESSING',
     attempts         = o.attempts + 1
 FROM eligible e
 WHERE o.created_at = e.created_at AND o.id = e.id
-RETURNING o.id, o.event_id, o.aggregate_type, o.aggregate_id,
-          o.aggregate_version, o.event_type, o.payload, o.claim_generation;
+RETURNING o.created_at, o.id, o.event_id, o.aggregate_type, o.aggregate_id,
+          o.aggregate_version, o.event_type, o.event_version, o.payload,
+          o.claim_generation, o.attempts;
 
--- Bước sau PubAck: Kiểm tra Fencing Token (claim_generation) khi đánh dấu PUBLISHED
+-- Bước sau PubAck: Kèm created_at (partition key) để PostgreSQL partition pruning
+-- và kiểm tra Fencing Token (claim_generation) khi đánh dấu PUBLISHED
 UPDATE outbox_events
 SET status       = 'PUBLISHED',
     published_at = NOW(),
     locked_by    = NULL,
     locked_until = NULL
-WHERE id = $1
-  AND locked_by = $2
-  AND claim_generation = $3; -- Reject stale publisher đã hết lease!`,
+WHERE created_at = $1
+  AND id = $2
+  AND locked_by = $3
+  AND claim_generation = $4; -- Reject stale publisher đã hết lease!`,
     },
   ],
   executionSteps: [

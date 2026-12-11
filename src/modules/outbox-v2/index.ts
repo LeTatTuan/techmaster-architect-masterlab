@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * Talk variant (v2) of the Outbox topic. Reuses every v1 section by reference and only swaps
- * the evolution ladder (corrected copy) and the slide guide (8-slide 10-minute talk).
+ * the evolution ladder (corrected copy) and the slide guide (10-slide 10-minute talk).
  */
 
 import { FullTopicData } from '../../types/architecture';

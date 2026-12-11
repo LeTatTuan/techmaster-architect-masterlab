@@ -26,8 +26,10 @@ export const outboxLab2: LabItem = {
 import { JetStreamClient, headers } from 'nats';
 
 interface ClaimedEvent {
+  created_at: string;
   id: string;
   event_id: string;
+  domain: string;
   aggregate_type: string;
   aggregate_id: string;
   aggregate_version: number;
@@ -37,6 +39,8 @@ interface ClaimedEvent {
   claim_generation: number;
   attempts: number;
 }
+
+const MAX_PUBLISH_ATTEMPTS = 8;
 
 export async function runPublishCycle(
   pool: Pool,
@@ -64,7 +68,8 @@ export async function runPublishCycle(
 
   // 2. NETWORK I/O NGOÀI DB TRANSACTION (Decision 08 & Principle #4)
   for (const evt of claimed) {
-    const subject = \`events.\${evt.aggregate_type}.\${evt.aggregate_type}.\${evt.event_type}\`;
+    // Decision 13: events.<domain>.<aggregate>.<event-type>
+    const subject = \`events.\${evt.domain}.\${evt.aggregate_type}.\${evt.event_type}\`;
     const h = headers();
     h.set('Nats-Msg-Id', evt.event_id);
     h.set('X-Event-Version', String(evt.event_version));
@@ -82,28 +87,39 @@ export async function runPublishCycle(
         { msgID: evt.event_id, headers: h, timeout: 3000 }
       );
 
-      // 3. Đánh dấu PUBLISHED kèm Fencing Token (claim_generation)
+      // 3. Đánh dấu PUBLISHED kèm created_at (partition pruning) + Fencing Token
       const updated = await pool.query(
         \`UPDATE outbox_events
          SET status = 'PUBLISHED', published_at = NOW(), locked_by = NULL, locked_until = NULL
-         WHERE id = $1 AND locked_by = $2 AND claim_generation = $3\`,
-        [evt.id, workerId, evt.claim_generation]
+         WHERE created_at = $1 AND id = $2 AND locked_by = $3 AND claim_generation = $4\`,
+        [evt.created_at, evt.id, workerId, evt.claim_generation]
       );
 
       if (updated.rowCount === 0) {
         console.warn(\`[FENCE] Stale worker \${workerId} ignored after PubAck seq=\${ack.seq}\`);
       }
     } catch (err) {
-      // Exponential Backoff + Full Jitter (Decision 07)
+      // Decision 07: Bounded Retry + Exponential Backoff + Full Jitter
+      if (evt.attempts >= MAX_PUBLISH_ATTEMPTS) {
+        await pool.query(
+          \`UPDATE outbox_events
+           SET status = 'DEAD_LETTER', locked_by = NULL, locked_until = NULL
+           WHERE created_at = $1 AND id = $2 AND locked_by = $3 AND claim_generation = $4\`,
+          [evt.created_at, evt.id, workerId, evt.claim_generation]
+        );
+        console.error(\`[QUARANTINE] Outbox evt=\${evt.event_id} exceeded max attempts (\${MAX_PUBLISH_ATTEMPTS})\`, err);
+        continue;
+      }
+
       const baseMs = Math.min(30_000, 500 * Math.pow(2, evt.attempts));
       const jitterMs = Math.floor(Math.random() * baseMs);
       await pool.query(
         \`UPDATE outbox_events
          SET status = 'FAILED',
-             next_retry_at = NOW() + ($4 || ' milliseconds')::interval,
+             next_retry_at = NOW() + ($5 || ' milliseconds')::interval,
              locked_by = NULL, locked_until = NULL
-         WHERE id = $1 AND locked_by = $2 AND claim_generation = $3\`,
-        [evt.id, workerId, evt.claim_generation, jitterMs]
+         WHERE created_at = $1 AND id = $2 AND locked_by = $3 AND claim_generation = $4\`,
+        [evt.created_at, evt.id, workerId, evt.claim_generation, jitterMs]
       );
     }
   }
