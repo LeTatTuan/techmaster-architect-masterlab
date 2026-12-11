@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * Slide 06 (Outbox v2): Minimal-text interactive SVG diagram for Failure & Recovery.
- * Single end-to-end architecture topology showing 5 real-world fault scenarios:
+ * Tactile 2D Editorial SVG topology showing 5 real-world fault scenarios:
  *   1. Crash (Relay crash -> Lease expiry -> Reclaim)
  *   2. Timeout (Publish/ACK timeout -> Bounded deadline, API DB pool isolated)
  *   3. Broker Down (Broker offline -> Outbox DB buffers safely -> Auto-drain)
@@ -14,7 +14,14 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Eye, EyeOff, PlayCircle } from 'lucide-react';
 import { DiagramViewport } from '../diagrams/DiagramViewport';
-import { MONO_FONT, SANS_FONT, getTalkDiagramPalette, monoTextWidth } from './talk-diagram-palette';
+import { TactileSvgStageBackdrop } from './tactile-svg-stage-backdrop';
+import {
+  DiagramToneKey,
+  MONO_FONT,
+  SANS_FONT,
+  getTalkDiagramPalette,
+  monoTextWidth,
+} from './talk-diagram-palette';
 
 export type FailureScenarioKey = 'crash' | 'timeout' | 'broker_down' | 'poison' | 'replay';
 
@@ -110,20 +117,32 @@ const SCENARIOS: Record<FailureScenarioKey, ScenarioConfig> = {
   },
 };
 
-const TOP_NODES = [
-  { id: 'api', x: 24, y: 72, w: 132, h: 64, tag: 'API', title: 'Order API', defaultSub: 'POST /orders' },
-  { id: 'outbox', x: 204, y: 72, w: 140, h: 64, tag: 'DB', title: 'Outbox DB', defaultSub: 'orders + outbox' },
-  { id: 'relay', x: 392, y: 72, w: 136, h: 64, tag: 'WORKER', title: 'Relay', defaultSub: 'publish ngoài TX' },
-  { id: 'broker', x: 576, y: 72, w: 140, h: 64, tag: 'BROKER', title: 'Broker', defaultSub: 'NATS / Kafka' },
-  { id: 'consumer', x: 764, y: 72, w: 172, h: 64, tag: 'CONSUMER', title: 'Consumer', defaultSub: 'Inventory / Billing' },
-] as const;
+interface RecoveryNodeSpec {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  tag: string;
+  title: string;
+  defaultSub: string;
+  roleTone: DiagramToneKey;
+}
 
-const BOTTOM_NODES = [
-  { id: 'standby', x: 392, y: 224, w: 136, h: 60, tag: 'RECOVERY', title: 'Standby / Retry', defaultSub: 'Lease 30s · Backoff' },
-  { id: 'archive', x: 576, y: 224, w: 140, h: 60, tag: 'ARCHIVE', title: 'Archive Store', defaultSub: 'Replay 90 ngày' },
-  { id: 'inbox', x: 728, y: 224, w: 104, h: 60, tag: 'INBOX', title: 'Inbox', defaultSub: 'UNIQUE id' },
-  { id: 'quarantine', x: 844, y: 224, w: 104, h: 60, tag: 'DLQ', title: 'Quarantine', defaultSub: 'trước Term()' },
-] as const;
+const TOP_NODES: readonly RecoveryNodeSpec[] = [
+  { id: 'api', x: 24, y: 72, w: 132, h: 64, tag: 'API', title: 'Order API', defaultSub: 'POST /orders', roleTone: 'blue' },
+  { id: 'outbox', x: 204, y: 72, w: 140, h: 64, tag: 'DB', title: 'Outbox DB', defaultSub: 'orders + outbox', roleTone: 'purple' },
+  { id: 'relay', x: 392, y: 72, w: 136, h: 64, tag: 'WORKER', title: 'Relay', defaultSub: 'publish ngoài TX', roleTone: 'yellow' },
+  { id: 'broker', x: 576, y: 72, w: 140, h: 64, tag: 'BROKER', title: 'Broker', defaultSub: 'NATS / Kafka', roleTone: 'orange' },
+  { id: 'consumer', x: 764, y: 72, w: 172, h: 64, tag: 'CONSUMER', title: 'Consumer', defaultSub: 'Inventory / Billing', roleTone: 'green' },
+];
+
+const BOTTOM_NODES: readonly RecoveryNodeSpec[] = [
+  { id: 'standby', x: 392, y: 224, w: 136, h: 60, tag: 'RECOVERY', title: 'Standby / Retry', defaultSub: 'Lease 30s · Backoff', roleTone: 'yellow' },
+  { id: 'archive', x: 576, y: 224, w: 140, h: 60, tag: 'ARCHIVE', title: 'Archive Store', defaultSub: 'Replay 90 ngày', roleTone: 'purple' },
+  { id: 'inbox', x: 728, y: 224, w: 104, h: 60, tag: 'INBOX', title: 'Inbox', defaultSub: 'UNIQUE id', roleTone: 'green' },
+  { id: 'quarantine', x: 844, y: 224, w: 104, h: 60, tag: 'DLQ', title: 'Quarantine', defaultSub: 'trước Term()', roleTone: 'purple' },
+];
 
 export const FailureRecoveryDiagram: React.FC<{
   isDark: boolean;
@@ -135,7 +154,6 @@ export const FailureRecoveryDiagram: React.FC<{
   const [showCue, setShowCue] = useState(false);
 
   const palette = useMemo(() => getTalkDiagramPalette(isDark), [isDark]);
-  const amberColor = isDark ? '#FBBF24' : '#D97706';
   const cfg = SCENARIOS[scenario];
 
   const marker = (id: string, color: string) => (
@@ -145,10 +163,19 @@ export const FailureRecoveryDiagram: React.FC<{
   );
 
   const renderEdgeLabel = (text: string, x: number, y: number, color: string) => {
-    const w = monoTextWidth(text, 8.5) + 10;
+    const w = monoTextWidth(text, 8.5) + 12;
     return (
       <g>
-        <rect x={x - w / 2} y={y - 9.5} width={w} height="13" rx="2" fill={palette.paper} />
+        <rect
+          x={x - w / 2}
+          y={y - 10}
+          width={w}
+          height="14"
+          rx="3"
+          fill={palette.paper}
+          stroke={palette.rule}
+          strokeWidth="0.7"
+        />
         <text
           x={x}
           y={y}
@@ -164,25 +191,23 @@ export const FailureRecoveryDiagram: React.FC<{
     );
   };
 
-  const renderBox = (node: {
-    id: string;
-    x: number;
-    y: number;
-    w: number;
-    h: number;
-    tag: string;
-    title: string;
-    defaultSub: string;
-  }) => {
+  const renderBox = (node: RecoveryNodeSpec) => {
     const isDanger = cfg.dangerNodeIds.includes(node.id);
     const isActive = cfg.activeNodeIds.includes(node.id);
     const dimmed = !isActive;
     const opacity = dimmed ? (focusLens ? 0.16 : 0.36) : 1;
 
-    const stroke = isDanger ? palette.danger : isActive ? palette.success : palette.rule;
-    const fill = isDanger ? palette.dangerWash : isActive ? palette.successWash : 'transparent';
+    const toneKey: DiagramToneKey = isDanger ? 'red' : isActive ? node.roleTone : 'slab';
+    const tone = palette.tones[toneKey];
+    const stroke = isDanger ? palette.danger : isActive ? tone.stroke : palette.rule;
     const sub = cfg.badgeOverrides[node.id] ?? node.defaultSub;
-    const subColor = isDanger ? palette.danger : isActive ? palette.success : palette.muted;
+    const subColor = isDanger
+      ? palette.tones.red.ink
+      : cfg.badgeOverrides[node.id]
+      ? palette.tones.green.ink
+      : isActive
+      ? tone.ink
+      : palette.muted;
     const cx = node.x + node.w / 2;
     const tagW = monoTextWidth(node.tag, 7) + 10;
 
@@ -193,40 +218,57 @@ export const FailureRecoveryDiagram: React.FC<{
         data-focus-dim={dimmed ? 'true' : undefined}
         style={{ transition: 'opacity 180ms ease' }}
       >
-        <rect x={node.x} y={node.y} width={node.w} height={node.h} rx="7" fill={palette.paper} />
+        {/* Hard-offset tactile shadow */}
         <rect
           x={node.x}
           y={node.y}
           width={node.w}
           height={node.h}
           rx="7"
-          fill={fill}
+          transform="translate(2 3)"
+          fill={palette.dropShadow}
+          opacity={dimmed ? palette.dropShadowOpacity * 0.45 : palette.dropShadowOpacity}
+        />
+
+        {/* Pastel node body */}
+        <rect
+          x={node.x}
+          y={node.y}
+          width={node.w}
+          height={node.h}
+          rx="7"
+          fill={tone.fill}
           stroke={stroke}
-          strokeWidth={isDanger || isActive ? 1.6 : 1}
+          strokeWidth={isDanger || isActive ? 1.8 : 1.2}
           strokeDasharray={isDanger ? '5 3' : undefined}
         />
+
+        {/* Role tag pill */}
         <rect
           x={node.x + 8}
           y={node.y + 6}
           width={tagW}
-          height="12"
-          rx="2"
-          fill={palette.paper}
-          stroke={palette.muted}
-          strokeOpacity="0.4"
+          height="13"
+          rx="2.5"
+          fill={tone.badgeBg}
+          stroke={tone.stroke}
+          strokeOpacity="0.45"
           strokeWidth="0.8"
         />
         <text
           x={node.x + 8 + tagW / 2}
-          y={node.y + 14.5}
+          y={node.y + 15}
           textAnchor="middle"
-          fill={palette.muted}
+          fill={tone.ink}
           fontSize="7"
+          fontWeight="700"
           fontFamily={MONO_FONT}
           letterSpacing="0.06em"
         >
           {node.tag}
         </text>
+
+        {/* Title (Be Vietnam Pro) */}
         <text
           x={cx}
           y={node.y + node.h - 21}
@@ -238,6 +280,8 @@ export const FailureRecoveryDiagram: React.FC<{
         >
           {node.title}
         </text>
+
+        {/* Status / Technical subtitle (JetBrains Mono) */}
         <text
           x={cx}
           y={node.y + node.h - 7}
@@ -258,7 +302,7 @@ export const FailureRecoveryDiagram: React.FC<{
       r="3.8"
       fill={color}
       stroke={palette.paper}
-      strokeWidth="1"
+      strokeWidth="1.2"
       aria-hidden="true"
       data-viewer-only="true"
       className="motion-reduce:hidden"
@@ -274,6 +318,7 @@ export const FailureRecoveryDiagram: React.FC<{
         <div role="tablist" aria-label="5 kịch bản sự cố và phục hồi" className="flex flex-wrap items-center gap-1.5">
           {(['crash', 'timeout', 'broker_down', 'poison', 'replay'] as const).map((key) => {
             const isSelected = scenario === key;
+            const isReplay = key === 'replay';
             return (
               <button
                 key={key}
@@ -281,15 +326,17 @@ export const FailureRecoveryDiagram: React.FC<{
                 role="tab"
                 aria-selected={isSelected}
                 onClick={() => setScenario(key)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 ${
-                  isSelected
-                    ? key === 'replay'
-                      ? 'bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 border-cyan-600 dark:border-cyan-500'
-                      : 'bg-rose-600 text-white border-rose-600'
-                    : 'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800'
+                className={`px-3 py-1.5 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] ${
+                  isSelected ? 'tactile-pop' : 'tactile-ghost'
                 }`}
               >
-                {SCENARIOS[key].tabLabel}
+                <span
+                  aria-hidden="true"
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                    isReplay ? 'bg-[var(--green-ink)]' : 'bg-[var(--red-danger)]'
+                  }`}
+                />
+                <span>{SCENARIOS[key].tabLabel}</span>
               </button>
             );
           })}
@@ -300,9 +347,9 @@ export const FailureRecoveryDiagram: React.FC<{
             <button
               type="button"
               onClick={() => onOpenDemo(cfg.demoScenarioId!, cfg.demoTitle!)}
-              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-cyan-500/40 bg-cyan-500/10 text-cyan-800 dark:text-cyan-200 hover:bg-cyan-500/20 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+              className="tactile-ghost px-2.5 py-1.5 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)]"
             >
-              <PlayCircle className="w-3.5 h-3.5" />
+              <PlayCircle className="w-3.5 h-3.5 text-[var(--green-ink)]" />
               <span>Xem mô phỏng</span>
             </button>
           )}
@@ -310,10 +357,8 @@ export const FailureRecoveryDiagram: React.FC<{
             type="button"
             onClick={() => setShowCue((v) => !v)}
             aria-pressed={showCue}
-            className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
-              showCue
-                ? 'bg-amber-500/15 border-amber-500/45 text-amber-800 dark:text-amber-200'
-                : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
+            className={`px-2.5 py-1.5 text-xs inline-flex items-center gap-1 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] ${
+              showCue ? 'tactile-pop' : 'tactile-ghost'
             }`}
           >
             {showCue ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -352,10 +397,17 @@ export const FailureRecoveryDiagram: React.FC<{
               {marker('arrow-link', palette.link)}
               {marker('arrow-success', palette.success)}
               {marker('arrow-danger', palette.danger)}
-              {marker('arrow-amber', amberColor)}
+              {marker('arrow-amber', palette.amber)}
             </defs>
 
-            <rect x="0" y="0" width={CANVAS_WIDTH} height={CANVAS_HEIGHT} fill={palette.paper} data-export-bg="true" />
+            <g data-export-bg="true">
+              <TactileSvgStageBackdrop
+                idPrefix="frd"
+                width={CANVAS_WIDTH}
+                height={CANVAS_HEIGHT}
+                palette={palette}
+              />
+            </g>
 
             {/* Subtle Base Backbone Edges */}
             {[
@@ -371,7 +423,7 @@ export const FailureRecoveryDiagram: React.FC<{
                 x2={edge.x2}
                 y2="104"
                 stroke={palette.rule}
-                strokeWidth="1.4"
+                strokeWidth="1.5"
                 markerEnd={`url(#${SLUG}-arrow-muted)`}
               />
             ))}
@@ -386,7 +438,7 @@ export const FailureRecoveryDiagram: React.FC<{
                   x2="388"
                   y2="104"
                   stroke={palette.danger}
-                  strokeWidth="2"
+                  strokeWidth="2.1"
                   strokeDasharray="5 4"
                   markerEnd={`url(#${SLUG}-arrow-danger)`}
                 />
@@ -399,7 +451,7 @@ export const FailureRecoveryDiagram: React.FC<{
                   markerEnd={`url(#${SLUG}-arrow-success)`}
                 />
                 {renderAnimatedDot('M274,136 V246 Q274,254 282,254 H388', palette.success)}
-                {renderEdgeLabel('HẾT LEASE 30s', 320, 242, palette.success)}
+                {renderEdgeLabel('HẾT LEASE 30s', 320, 240, palette.tones.green.ink)}
 
                 <path
                   d="M528,254 H544 Q552,254 552,246 V128 Q552,120 560,120 H572"
@@ -409,7 +461,7 @@ export const FailureRecoveryDiagram: React.FC<{
                   markerEnd={`url(#${SLUG}-arrow-success)`}
                 />
                 {renderAnimatedDot('M528,254 H544 Q552,254 552,246 V128 Q552,120 560,120 H572', palette.success)}
-                {renderEdgeLabel('GỬI LẠI AN TOÀN', 550, 184, palette.success)}
+                {renderEdgeLabel('GỬI LẠI AN TOÀN', 550, 184, palette.tones.green.ink)}
               </g>
             )}
 
@@ -425,7 +477,7 @@ export const FailureRecoveryDiagram: React.FC<{
                   strokeWidth="2.2"
                   markerEnd={`url(#${SLUG}-arrow-success)`}
                 />
-                {renderEdgeLabel('1 ACID TX', 178, 92, palette.success)}
+                {renderEdgeLabel('1 ACID TX', 178, 90, palette.tones.green.ink)}
                 {/* Slow / Timed out call Relay -> Broker */}
                 <line
                   x1="528"
@@ -437,12 +489,12 @@ export const FailureRecoveryDiagram: React.FC<{
                   strokeDasharray="5 4"
                   markerEnd={`url(#${SLUG}-arrow-danger)`}
                 />
-                {renderEdgeLabel('TIMEOUT', 550, 88, palette.danger)}
+                {renderEdgeLabel('TIMEOUT', 550, 88, palette.tones.red.ink)}
                 {/* Retry loop Relay <-> Standby */}
                 <path
                   d="M444,136 V220"
                   fill="none"
-                  stroke={amberColor}
+                  stroke={palette.amber}
                   strokeWidth="2"
                   markerEnd={`url(#${SLUG}-arrow-amber)`}
                 />
@@ -454,7 +506,7 @@ export const FailureRecoveryDiagram: React.FC<{
                   markerEnd={`url(#${SLUG}-arrow-link)`}
                 />
                 {renderAnimatedDot('M476,224 V140', palette.link)}
-                {renderEdgeLabel('BACKOFF RETRY', 460, 184, amberColor)}
+                {renderEdgeLabel('BACKOFF RETRY', 460, 184, palette.amberInk)}
               </g>
             )}
 
@@ -471,7 +523,7 @@ export const FailureRecoveryDiagram: React.FC<{
                   markerEnd={`url(#${SLUG}-arrow-success)`}
                 />
                 {renderAnimatedDot('M156,104 L200,104', palette.success)}
-                {renderEdgeLabel('200 OK', 178, 92, palette.success)}
+                {renderEdgeLabel('200 OK', 178, 90, palette.tones.green.ink)}
 
                 {/* Outbox -> Relay waiting */}
                 <line
@@ -501,7 +553,7 @@ export const FailureRecoveryDiagram: React.FC<{
                   strokeWidth="2"
                   strokeLinecap="round"
                 />
-                {renderEdgeLabel('TỰ XẢ KHI HỒI', 550, 134, palette.link)}
+                {renderEdgeLabel('TỰ XẢ KHI HỒI', 550, 134, palette.tones.blue.ink)}
               </g>
             )}
 
@@ -517,7 +569,7 @@ export const FailureRecoveryDiagram: React.FC<{
                   strokeWidth="2.2"
                   markerEnd={`url(#${SLUG}-arrow-danger)`}
                 />
-                {renderEdgeLabel('POISON', 738, 92, palette.danger)}
+                {renderEdgeLabel('POISON', 738, 90, palette.tones.red.ink)}
 
                 {/* Consumer -> Quarantine (Durable write BEFORE Term) */}
                 <path
@@ -528,18 +580,18 @@ export const FailureRecoveryDiagram: React.FC<{
                   markerEnd={`url(#${SLUG}-arrow-success)`}
                 />
                 {renderAnimatedDot('M896,136 V220', palette.success)}
-                {renderEdgeLabel('1 · GHI BỀN', 896, 172, palette.success)}
+                {renderEdgeLabel('1 · GHI BỀN', 896, 174, palette.tones.green.ink)}
 
                 {/* Return Term() signal back to Broker */}
                 <path
                   d="M844,254 H790 Q782,254 782,246 V176 Q782,168 774,168 H654 Q646,168 646,160 V140"
                   fill="none"
                   stroke={palette.link}
-                  strokeWidth="1.8"
+                  strokeWidth="1.9"
                   strokeDasharray="5 4"
                   markerEnd={`url(#${SLUG}-arrow-link)`}
                 />
-                {renderEdgeLabel('2 · msg.term() SAU KHI LƯU', 714, 168, palette.link)}
+                {renderEdgeLabel('2 · msg.term() SAU KHI LƯU', 714, 168, palette.tones.blue.ink)}
               </g>
             )}
 
@@ -554,7 +606,7 @@ export const FailureRecoveryDiagram: React.FC<{
                   markerEnd={`url(#${SLUG}-arrow-link)`}
                 />
                 {renderAnimatedDot('M646,224 V140', palette.link)}
-                {renderEdgeLabel('REPLAY NGÀY 45', 646, 184, palette.link)}
+                {renderEdgeLabel('REPLAY NGÀY 45', 646, 184, palette.tones.blue.ink)}
 
                 {/* Broker -> Consumer */}
                 <line
@@ -576,7 +628,7 @@ export const FailureRecoveryDiagram: React.FC<{
                   markerEnd={`url(#${SLUG}-arrow-success)`}
                 />
                 {renderAnimatedDot('M780,136 V220', palette.success)}
-                {renderEdgeLabel('CHECK UNIQUE ✓', 780, 184, palette.success)}
+                {renderEdgeLabel('CHECK UNIQUE ✓', 780, 184, palette.tones.green.ink)}
               </g>
             )}
 
@@ -602,7 +654,7 @@ export const FailureRecoveryDiagram: React.FC<{
 
       {/* Optional Collapsible Presenter Cue (Hidden by default) */}
       {showCue && (
-        <div className="shrink-0 rounded-lg px-3.5 py-2 bg-amber-50/80 dark:bg-amber-950/25 border border-amber-300/60 dark:border-amber-800/60 text-xs text-amber-950 dark:text-amber-100 leading-snug">
+        <div className="shrink-0 rounded-lg px-3.5 py-2 bg-[var(--amber)] border border-[var(--amber-mark-line)] text-xs text-[var(--amber-ink)] leading-snug">
           <strong className="font-mono uppercase text-[10.5px] mr-1.5">Lời dẫn:</strong>
           {cfg.cue}
         </div>
@@ -612,14 +664,14 @@ export const FailureRecoveryDiagram: React.FC<{
       <div
         className={`shrink-0 rounded-xl px-3.5 py-2 border flex items-center gap-2 text-xs sm:text-[13px] ${
           scenario === 'replay'
-            ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-900 dark:text-emerald-200'
-            : 'bg-rose-500/8 border-rose-500/30 text-rose-900 dark:text-rose-200'
+            ? 'bg-[var(--green-tile)] border-[var(--green-tile-line)] text-[var(--ink)]'
+            : 'bg-[var(--red-tint)] border-[var(--red-border)] text-[var(--red-ink)]'
         }`}
       >
         {scenario === 'replay' ? (
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <CheckCircle2 className="w-4 h-4 text-[var(--green-ink)] shrink-0" />
         ) : (
-          <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+          <AlertTriangle className="w-4 h-4 text-[var(--red-danger)] shrink-0" />
         )}
         <span className="font-semibold truncate">{cfg.verdict}</span>
       </div>

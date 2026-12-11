@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * Slide 05 (Outbox v2): Minimal-text interactive SVG diagram for Reliability & Concurrency.
- * Covers 3 core production guarantees via 1-click mode tabs:
+ * Tactile 2D Editorial SVG covering 3 core production guarantees via 1-click mode tabs:
  *   1. Idempotency (Consumer Inbox ON CONFLICT DO NOTHING)
  *   2. Multi-Relay Concurrency (FOR UPDATE SKIP LOCKED + Lease + Fencing Token)
  *   3. Per-Aggregate Ordering (Ordered Lanes + Consumer Version Guard)
@@ -12,7 +12,14 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Eye, EyeOff, PlayCircle } from 'lucide-react';
 import { DiagramViewport } from '../diagrams/DiagramViewport';
-import { MONO_FONT, SANS_FONT, getTalkDiagramPalette, monoTextWidth } from './talk-diagram-palette';
+import { TactileSvgStageBackdrop } from './tactile-svg-stage-backdrop';
+import {
+  DiagramToneKey,
+  MONO_FONT,
+  SANS_FONT,
+  getTalkDiagramPalette,
+  monoTextWidth,
+} from './talk-diagram-palette';
 
 export type ReliabilityMode = 'idempotency' | 'concurrency' | 'ordering';
 
@@ -69,8 +76,6 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
   const [showCue, setShowCue] = useState(false);
 
   const palette = useMemo(() => getTalkDiagramPalette(isDark), [isDark]);
-  const amberColor = isDark ? '#FBBF24' : '#D97706';
-  const amberWash = isDark ? 'rgba(251, 191, 36, 0.12)' : 'rgba(217, 119, 6, 0.08)';
   const meta = MODE_META[mode];
 
   const marker = (id: string, color: string) => (
@@ -87,49 +92,69 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
     tag: string;
     title: string;
     subtitle: string;
-    stroke: string;
-    fill?: string;
+    tone: DiagramToneKey;
+    stroke?: string;
     dashed?: boolean;
     subtitleColor?: string;
   }) => {
+    const toneColors = palette.tones[opts.tone];
     const cx = opts.x + opts.w / 2;
     const tagW = monoTextWidth(opts.tag, 7.5) + 12;
+    const borderStroke = opts.stroke ?? toneColors.stroke;
+
     return (
       <g>
-        <rect x={opts.x} y={opts.y} width={opts.w} height={opts.h} rx="7" fill={palette.paper} />
+        {/* Hard-offset tactile shadow */}
         <rect
           x={opts.x}
           y={opts.y}
           width={opts.w}
           height={opts.h}
-          rx="7"
-          fill={opts.fill ?? 'transparent'}
-          stroke={opts.stroke}
-          strokeWidth="1.4"
+          rx="8"
+          transform="translate(2 3)"
+          fill={palette.dropShadow}
+          opacity={palette.dropShadowOpacity}
+        />
+
+        {/* Pastel node body */}
+        <rect
+          x={opts.x}
+          y={opts.y}
+          width={opts.w}
+          height={opts.h}
+          rx="8"
+          fill={toneColors.fill}
+          stroke={borderStroke}
+          strokeWidth="1.8"
           strokeDasharray={opts.dashed ? '5 3' : undefined}
         />
+
+        {/* Role tag pill */}
         <rect
           x={opts.x + 10}
           y={opts.y + 8}
           width={tagW}
-          height="13"
-          rx="2.5"
-          fill={palette.paper}
-          stroke={palette.muted}
+          height="14"
+          rx="3"
+          fill={toneColors.badgeBg}
+          stroke={toneColors.stroke}
           strokeOpacity="0.45"
           strokeWidth="0.8"
         />
         <text
           x={opts.x + 10 + tagW / 2}
-          y={opts.y + 17.5}
+          y={opts.y + 18}
           textAnchor="middle"
-          fill={palette.muted}
+          fill={toneColors.ink}
           fontSize="7.5"
+          fontWeight="700"
           fontFamily={MONO_FONT}
           letterSpacing="0.08em"
         >
           {opts.tag}
         </text>
+
+        {/* Title (Be Vietnam Pro) */}
         <text
           x={cx}
           y={opts.y + opts.h - 24}
@@ -141,13 +166,15 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
         >
           {opts.title}
         </text>
+
+        {/* Technical subtitle (JetBrains Mono) */}
         <text
           x={cx}
           y={opts.y + opts.h - 9}
           textAnchor="middle"
-          fill={opts.subtitleColor ?? palette.muted}
+          fill={opts.subtitleColor ?? toneColors.ink}
           fontSize="9.5"
-          fontWeight={opts.subtitleColor ? '700' : '500'}
+          fontWeight="700"
           fontFamily={MONO_FONT}
         >
           {opts.subtitle}
@@ -157,10 +184,19 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
   };
 
   const renderEdgeLabel = (text: string, x: number, y: number, color: string) => {
-    const w = monoTextWidth(text, 9) + 12;
+    const w = monoTextWidth(text, 9) + 14;
     return (
       <g>
-        <rect x={x - w / 2} y={y - 10.5} width={w} height="14" rx="2.5" fill={palette.paper} />
+        <rect
+          x={x - w / 2}
+          y={y - 11}
+          width={w}
+          height="15"
+          rx="3"
+          fill={palette.paper}
+          stroke={palette.rule}
+          strokeWidth="0.7"
+        />
         <text
           x={x}
           y={y}
@@ -191,10 +227,8 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                 role="tab"
                 aria-selected={isSelected}
                 onClick={() => setMode(key)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
-                  isSelected
-                    ? 'bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 border-cyan-600 dark:border-cyan-500'
-                    : 'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800'
+                className={`px-3 py-1.5 text-xs whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] ${
+                  isSelected ? 'tactile-pop' : 'tactile-ghost'
                 }`}
               >
                 {MODE_META[key].tabLabel}
@@ -208,9 +242,9 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
             <button
               type="button"
               onClick={() => onOpenDemo(meta.demoScenarioId!, meta.demoTitle!)}
-              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-cyan-500/40 bg-cyan-500/10 text-cyan-800 dark:text-cyan-200 hover:bg-cyan-500/20 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+              className="tactile-ghost px-2.5 py-1.5 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)]"
             >
-              <PlayCircle className="w-3.5 h-3.5" />
+              <PlayCircle className="w-3.5 h-3.5 text-[var(--green-ink)]" />
               <span>Xem mô phỏng</span>
             </button>
           )}
@@ -218,10 +252,8 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
             type="button"
             onClick={() => setShowCue((v) => !v)}
             aria-pressed={showCue}
-            className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
-              showCue
-                ? 'bg-amber-500/15 border-amber-500/45 text-amber-800 dark:text-amber-200'
-                : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
+            className={`px-2.5 py-1.5 text-xs inline-flex items-center gap-1 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] ${
+              showCue ? 'tactile-pop' : 'tactile-ghost'
             }`}
           >
             {showCue ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -259,10 +291,17 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
               {marker('arrow-link', palette.link)}
               {marker('arrow-success', palette.success)}
               {marker('arrow-danger', palette.danger)}
-              {marker('arrow-amber', amberColor)}
+              {marker('arrow-amber', palette.amber)}
             </defs>
 
-            <rect x="0" y="0" width={CANVAS_WIDTH} height={CANVAS_HEIGHT} fill={palette.paper} data-export-bg="true" />
+            <g data-export-bg="true">
+              <TactileSvgStageBackdrop
+                idPrefix="rcd"
+                width={CANVAS_WIDTH}
+                height={CANVAS_HEIGHT}
+                palette={palette}
+              />
+            </g>
 
             {/* ================= MODE 1: IDEMPOTENCY ================= */}
             {mode === 'idempotency' && (
@@ -274,15 +313,16 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   width="444"
                   height="248"
                   rx="10"
-                  fill={palette.successWash}
+                  fill={palette.tones.green.fill}
+                  fillOpacity={0.38}
                   stroke={palette.success}
-                  strokeWidth="1.5"
+                  strokeWidth="1.6"
                   strokeDasharray="6 4"
                 />
                 <text
                   x="468"
                   y="54"
-                  fill={palette.success}
+                  fill={palette.tones.green.ink}
                   fontSize="9.5"
                   fontWeight="700"
                   fontFamily={MONO_FONT}
@@ -303,14 +343,14 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   r="4"
                   fill={palette.success}
                   stroke={palette.paper}
-                  strokeWidth="1"
+                  strokeWidth="1.2"
                   aria-hidden="true"
                   data-viewer-only="true"
                   className="motion-reduce:hidden"
                 >
                   <animateMotion dur="2s" repeatCount="indefinite" path="M176,120 H472" />
                 </circle>
-                {renderEdgeLabel('LẦN 1 · event #8842', 324, 108, palette.success)}
+                {renderEdgeLabel('LẦN 1 · event #8842', 324, 106, palette.tones.green.ink)}
 
                 {/* processed_events -> inventory */}
                 <path
@@ -320,28 +360,28 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   strokeWidth="2.2"
                   markerEnd={`url(#${SLUG}-arrow-success)`}
                 />
-                {renderEdgeLabel('MỚI ✓', 676, 108, palette.success)}
+                {renderEdgeLabel('MỚI ✓', 676, 106, palette.tones.green.ink)}
 
                 {/* Delivery #2 (Duplicate path -> blocked) */}
                 <path
                   d="M176,156 H244 Q252,156 252,164 V216 Q252,224 260,224 H472"
                   fill="none"
-                  stroke={amberColor}
+                  stroke={palette.amber}
                   strokeWidth="2"
                   strokeDasharray="6 4"
                   markerEnd={`url(#${SLUG}-arrow-amber)`}
                 />
-                {renderEdgeLabel('LẦN 2 · REDELIVER TRÙNG', 356, 212, amberColor)}
+                {renderEdgeLabel('LẦN 2 · REDELIVER TRÙNG', 356, 210, palette.amberInk)}
 
                 {/* Block marker from Inbox to Inventory on duplicate */}
                 <path
                   d="M652,224 H700"
                   fill="none"
                   stroke={palette.danger}
-                  strokeWidth="1.6"
+                  strokeWidth="1.8"
                   strokeDasharray="4 4"
                 />
-                <circle cx="676" cy="224" r="10" fill={palette.paper} stroke={palette.danger} strokeWidth="1.6" />
+                <circle cx="676" cy="224" r="10" fill={palette.paper} stroke={palette.danger} strokeWidth="1.8" />
                 <path
                   d="M672,220 L680,228 M680,220 L672,228"
                   stroke={palette.danger}
@@ -358,7 +398,7 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   tag: 'AT-LEAST-ONCE',
                   title: 'Message Broker',
                   subtitle: 'có thể gửi ×2',
-                  stroke: palette.ink,
+                  tone: 'orange',
                 })}
                 {renderNode({
                   x: 476,
@@ -368,9 +408,7 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   tag: 'INBOX TABLE',
                   title: 'processed_events',
                   subtitle: 'UNIQUE(event_id)',
-                  stroke: palette.link,
-                  fill: palette.rowActiveFill,
-                  subtitleColor: palette.link,
+                  tone: 'purple',
                 })}
                 {renderNode({
                   x: 704,
@@ -380,8 +418,8 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   tag: 'BUSINESS',
                   title: 'inventory',
                   subtitle: '✓ TRỪ KHO ĐÚNG 1x',
-                  stroke: palette.success,
-                  subtitleColor: palette.success,
+                  tone: 'green',
+                  subtitleColor: palette.tones.green.ink,
                 })}
                 {renderNode({
                   x: 476,
@@ -391,9 +429,8 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   tag: 'GUARD',
                   title: 'ON CONFLICT',
                   subtitle: 'DO NOTHING → ACK',
-                  stroke: amberColor,
-                  fill: amberWash,
-                  subtitleColor: amberColor,
+                  tone: 'yellow',
+                  subtitleColor: palette.amberInk,
                 })}
                 {renderNode({
                   x: 704,
@@ -403,9 +440,9 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   tag: 'RESULT',
                   title: 'Không chạy lại',
                   subtitle: '0 DUPLICATE EFFECT',
-                  stroke: palette.success,
+                  tone: 'green',
                   dashed: true,
-                  subtitleColor: palette.success,
+                  subtitleColor: palette.tones.green.ink,
                 })}
               </g>
             )}
@@ -425,14 +462,14 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   r="4"
                   fill={palette.success}
                   stroke={palette.paper}
-                  strokeWidth="1"
+                  strokeWidth="1.2"
                   aria-hidden="true"
                   data-viewer-only="true"
                   className="motion-reduce:hidden"
                 >
                   <animateMotion dur="1.8s" repeatCount="indefinite" path="M196,136 H252 Q260,136 260,128 V92 Q260,84 268,84 H336" />
                 </circle>
-                {renderEdgeLabel('SKIP LOCKED · gen=2', 268, 66, palette.success)}
+                {renderEdgeLabel('SKIP LOCKED · gen=2', 268, 66, palette.tones.green.ink)}
 
                 {/* Relay A -> Fencing Gate (Success) */}
                 <path
@@ -442,7 +479,7 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   strokeWidth="2.2"
                   markerEnd={`url(#${SLUG}-arrow-success)`}
                 />
-                {renderEdgeLabel('WHERE gen = 2 ✓', 594, 72, palette.success)}
+                {renderEdgeLabel('WHERE gen = 2 ✓', 594, 70, palette.tones.green.ink)}
 
                 {/* Outbox -> Relay B (Stale gen=1) */}
                 <path
@@ -453,7 +490,7 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   strokeDasharray="6 4"
                   markerEnd={`url(#${SLUG}-arrow-danger)`}
                 />
-                {renderEdgeLabel('LEASE HẾT HẠN (GC PAUSE)', 276, 248, palette.danger)}
+                {renderEdgeLabel('LEASE HẾT HẠN (GC PAUSE)', 276, 250, palette.tones.red.ink)}
 
                 {/* Relay B -> Fencing Gate (Blocked) */}
                 <path
@@ -470,7 +507,7 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   strokeWidth="2"
                   strokeLinecap="round"
                 />
-                {renderEdgeLabel('gen=1 ≠ 2 · BỊ CHẶN', 596, 206, palette.danger)}
+                {renderEdgeLabel('gen=1 ≠ 2 · BỊ CHẶN', 596, 204, palette.tones.red.ink)}
 
                 {/* Nodes */}
                 {renderNode({
@@ -481,9 +518,7 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   tag: 'OUTBOX TABLE',
                   title: 'outbox_events',
                   subtitle: 'locked_until · gen=2',
-                  stroke: palette.link,
-                  fill: palette.rowActiveFill,
-                  subtitleColor: palette.link,
+                  tone: 'purple',
                 })}
                 {renderNode({
                   x: 340,
@@ -493,9 +528,8 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   tag: 'ACTIVE WORKER',
                   title: 'Relay A (Mới)',
                   subtitle: 'Lease 30s · gen = 2',
-                  stroke: palette.success,
-                  fill: palette.successWash,
-                  subtitleColor: palette.success,
+                  tone: 'yellow',
+                  subtitleColor: palette.tones.green.ink,
                 })}
                 {renderNode({
                   x: 340,
@@ -505,10 +539,10 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   tag: 'STALE WORKER',
                   title: 'Relay B (Tỉnh dậy)',
                   subtitle: 'Giữ token cũ gen = 1',
+                  tone: 'red',
                   stroke: palette.danger,
-                  fill: palette.dangerWash,
                   dashed: true,
-                  subtitleColor: palette.danger,
+                  subtitleColor: palette.tones.red.ink,
                 })}
                 {renderNode({
                   x: 668,
@@ -518,9 +552,8 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   tag: 'FENCING GUARD',
                   title: 'UPDATE PUBLISHED',
                   subtitle: '✓ KHỚP GEN = 2 (1 ROW)',
-                  stroke: palette.success,
-                  fill: palette.successWash,
-                  subtitleColor: palette.success,
+                  tone: 'green',
+                  subtitleColor: palette.tones.green.ink,
                 })}
                 {renderNode({
                   x: 668,
@@ -530,9 +563,10 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   tag: 'REJECTED WRITE',
                   title: '0 Rows Affected',
                   subtitle: '✕ KHÔNG GHI ĐÈ TRẠNG THÁI',
+                  tone: 'red',
                   stroke: palette.danger,
                   dashed: true,
-                  subtitleColor: palette.danger,
+                  subtitleColor: palette.tones.red.ink,
                 })}
               </g>
             )}
@@ -540,22 +574,23 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
             {/* ================= MODE 3: PER-AGGREGATE ORDERING ================= */}
             {mode === 'ordering' && (
               <g>
-                {/* Lane 1 Container (#8842) */}
+                {/* Lane 1 Container (#8842 — tones.blue) */}
                 <rect
                   x="236"
                   y="36"
                   width="428"
                   height="104"
-                  rx="8"
-                  fill={palette.rowActiveFill}
-                  stroke={palette.link}
-                  strokeWidth="1.2"
+                  rx="9"
+                  fill={palette.tones.blue.fill}
+                  fillOpacity={0.44}
+                  stroke={palette.tones.blue.ink}
+                  strokeWidth="1.5"
                   strokeDasharray="6 4"
                 />
                 <text
                   x="252"
                   y="54"
-                  fill={palette.link}
+                  fill={palette.tones.blue.ink}
                   fontSize="9"
                   fontWeight="700"
                   fontFamily={MONO_FONT}
@@ -564,22 +599,23 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   LANE 1 · AGGREGATE #8842 (TUẦN TỰ NGHIÊM NGẶT)
                 </text>
 
-                {/* Lane 2 Container (#8849) */}
+                {/* Lane 2 Container (#8849 — tones.green) */}
                 <rect
                   x="236"
                   y="172"
                   width="428"
                   height="104"
-                  rx="8"
-                  fill={palette.successWash}
-                  stroke={palette.success}
-                  strokeWidth="1.2"
+                  rx="9"
+                  fill={palette.tones.green.fill}
+                  fillOpacity={0.44}
+                  stroke={palette.tones.green.ink}
+                  strokeWidth="1.5"
                   strokeDasharray="6 4"
                 />
                 <text
                   x="252"
                   y="190"
-                  fill={palette.success}
+                  fill={palette.tones.green.ink}
                   fontSize="9"
                   fontWeight="700"
                   fontFamily={MONO_FONT}
@@ -593,14 +629,14 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   d="M172,136 H204 Q212,136 212,128 V104 Q212,96 220,96 H252"
                   fill="none"
                   stroke={palette.link}
-                  strokeWidth="2"
+                  strokeWidth="2.1"
                   markerEnd={`url(#${SLUG}-arrow-link)`}
                 />
                 <path
                   d="M172,172 H204 Q212,172 212,180 V224 Q212,232 220,232 H252"
                   fill="none"
                   stroke={palette.success}
-                  strokeWidth="2"
+                  strokeWidth="2.1"
                   markerEnd={`url(#${SLUG}-arrow-success)`}
                 />
 
@@ -609,33 +645,33 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   d="M416,96 H472"
                   fill="none"
                   stroke={palette.link}
-                  strokeWidth="2"
+                  strokeWidth="2.1"
                   markerEnd={`url(#${SLUG}-arrow-link)`}
                 />
-                {renderEdgeLabel('FIFO', 444, 86, palette.link)}
+                {renderEdgeLabel('FIFO', 444, 84, palette.tones.blue.ink)}
 
                 <path
                   d="M416,232 H472"
                   fill="none"
                   stroke={palette.success}
-                  strokeWidth="2"
+                  strokeWidth="2.1"
                   markerEnd={`url(#${SLUG}-arrow-success)`}
                 />
-                {renderEdgeLabel('FIFO', 444, 222, palette.success)}
+                {renderEdgeLabel('FIFO', 444, 220, palette.tones.green.ink)}
 
                 {/* Lanes -> Consumer Version Guard */}
                 <path
                   d="M644,96 H684 Q692,96 692,104 V136 Q692,144 700,144 H716"
                   fill="none"
                   stroke={palette.link}
-                  strokeWidth="2"
+                  strokeWidth="2.1"
                   markerEnd={`url(#${SLUG}-arrow-link)`}
                 />
                 <path
                   d="M644,232 H684 Q692,232 692,224 V180 Q692,172 700,172 H716"
                   fill="none"
                   stroke={palette.success}
-                  strokeWidth="2"
+                  strokeWidth="2.1"
                   markerEnd={`url(#${SLUG}-arrow-success)`}
                 />
 
@@ -648,7 +684,7 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   tag: 'PARTITION KEY',
                   title: 'Outbox Router',
                   subtitle: 'by aggregate_id',
-                  stroke: palette.ink,
+                  tone: 'purple',
                 })}
                 {renderNode({
                   x: 256,
@@ -658,7 +694,7 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   tag: 'v1',
                   title: 'OrderCreated',
                   subtitle: '#8842 · gửi trước',
-                  stroke: palette.link,
+                  tone: 'blue',
                 })}
                 {renderNode({
                   x: 476,
@@ -668,7 +704,7 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   tag: 'v2',
                   title: 'OrderCancelled',
                   subtitle: '#8842 · chờ v1 xong',
-                  stroke: palette.link,
+                  tone: 'blue',
                 })}
                 {renderNode({
                   x: 256,
@@ -678,7 +714,7 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   tag: 'v1',
                   title: 'OrderCreated',
                   subtitle: '#8849 · không bị chặn',
-                  stroke: palette.success,
+                  tone: 'green',
                 })}
                 {renderNode({
                   x: 476,
@@ -688,7 +724,7 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   tag: 'v2',
                   title: 'OrderPaid',
                   subtitle: '#8849 · song song',
-                  stroke: palette.success,
+                  tone: 'green',
                 })}
                 {renderNode({
                   x: 720,
@@ -698,9 +734,7 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
                   tag: 'VERSION GUARD',
                   title: 'Consumer',
                   subtitle: 'v ≠ last+1 → NAK',
-                  stroke: palette.success,
-                  fill: palette.successWash,
-                  subtitleColor: palette.success,
+                  tone: 'green',
                 })}
               </g>
             )}
@@ -710,19 +744,22 @@ export const ReliabilityConcurrencyDiagram: React.FC<{
 
       {/* Optional Collapsible Presenter Cue (Hidden by default) */}
       {showCue && (
-        <div className="shrink-0 rounded-lg px-3.5 py-2 bg-amber-50/80 dark:bg-amber-950/25 border border-amber-300/60 dark:border-amber-800/60 text-xs text-amber-950 dark:text-amber-100 leading-snug">
+        <div className="shrink-0 rounded-lg px-3.5 py-2 bg-[var(--amber)] border border-[var(--amber-mark-line)] text-xs text-[var(--amber-ink)] leading-snug">
           <strong className="font-mono uppercase text-[10.5px] mr-1.5">Lời dẫn:</strong>
           {meta.cue}
         </div>
       )}
 
       {/* Slim Bottom 1-Line Verdict + SQL Hint */}
-      <div className="shrink-0 rounded-xl px-3.5 py-2 bg-slate-50 dark:bg-[#0F1627] border border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0 text-xs sm:text-[13px] text-slate-800 dark:text-slate-100">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+      <div className="tactile-card shrink-0 px-3.5 py-2 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0 text-xs sm:text-[13px] text-[var(--ink)]">
+          <CheckCircle2 className="w-4 h-4 text-[var(--green-ink)] shrink-0" />
           <span className="font-semibold truncate">{meta.verdict}</span>
         </div>
-        <code className="text-[11px] font-mono px-2.5 py-1 rounded-md bg-slate-900 dark:bg-slate-950 text-cyan-200 border border-slate-800 whitespace-nowrap overflow-x-auto shrink-0">
+        <code
+          data-code-surface="dark"
+          className="text-[11px] font-mono tabular-nums px-2.5 py-1 rounded-md bg-[#0f1015] text-[#b6edba] border border-[#23262d] whitespace-nowrap overflow-x-auto shrink-0"
+        >
           {meta.sqlHint}
         </code>
       </div>

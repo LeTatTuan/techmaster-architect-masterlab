@@ -11,7 +11,15 @@ import React, { useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ChevronLeft, ChevronRight, ListChecks, RotateCcw } from 'lucide-react';
 import { TalkSequenceDiagram, TalkSequenceMessage } from '../../types/architecture';
 import { DiagramViewport } from '../diagrams/DiagramViewport';
-import { MONO_FONT, SANS_FONT, TalkDiagramPalette, getTalkDiagramPalette, monoTextWidth } from './talk-diagram-palette';
+import {
+  DiagramToneKey,
+  MONO_FONT,
+  SANS_FONT,
+  TalkDiagramPalette,
+  getTalkDiagramPalette,
+  monoTextWidth,
+} from './talk-diagram-palette';
+import { TactileSvgStageBackdrop } from './tactile-svg-stage-backdrop';
 
 const CANVAS_WIDTH = 840;
 const PADDING_X = 88;
@@ -28,9 +36,20 @@ const GUARD_FONT_SIZE = 9;
 const HALF_ACTIVATION = 4;
 
 const CONTROL_BUTTON =
-  'px-3 py-1.5 rounded-lg text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500';
-const CONTROL_SECONDARY = `${CONTROL_BUTTON} bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800`;
-const CONTROL_PRIMARY = `${CONTROL_BUTTON} bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 border-cyan-600 dark:border-cyan-500 hover:bg-cyan-700 dark:hover:bg-cyan-400`;
+  'px-3 py-1.5 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--green-3)]';
+const CONTROL_SECONDARY = `${CONTROL_BUTTON} tactile-ghost`;
+const CONTROL_PRIMARY = `${CONTROL_BUTTON} tactile-pop`;
+
+function resolveLifelineToneKey(lifelineId: string): DiagramToneKey {
+  const id = lifelineId.toLowerCase();
+  if (id.includes('client') || id.includes('user')) return 'slab';
+  if (id.includes('order') || id.includes('api') || id.includes('svc')) return 'blue';
+  if (id.includes('db') || id.includes('postgres') || id.includes('outbox')) return 'purple';
+  if (id.includes('relay') || id.includes('worker')) return 'yellow';
+  if (id.includes('broker') || id.includes('nats') || id.includes('kafka')) return 'orange';
+  if (id.includes('inventory') || id.includes('consumer') || id.includes('inbox')) return 'green';
+  return 'slab';
+}
 
 interface MessageStyle {
   color: string;
@@ -134,6 +153,9 @@ export const FailureSequenceDiagram: React.FC<{
     const isActive = currentStep >= fragment.fromIndex && currentStep <= fragment.toIndex;
     const dimmed = focusLens && !isActive;
 
+    const guardW = monoTextWidth(fragment.guard, GUARD_FONT_SIZE) + 12;
+    const elseGuardW = fragment.elseGuard ? monoTextWidth(fragment.elseGuard, GUARD_FONT_SIZE) + 12 : 0;
+
     return (
       <g opacity={dimmed ? 0.25 : 1} data-focus-dim={dimmed ? 'true' : undefined}>
         <rect
@@ -141,17 +163,27 @@ export const FailureSequenceDiagram: React.FC<{
           y={top}
           width={right - left}
           height={bottom - top}
-          rx="4"
+          rx="6"
           fill={palette.frameFill}
+          fillOpacity="0.72"
           stroke={palette.frameStroke}
-          strokeWidth="1"
+          strokeWidth="1.2"
         />
-        <rect x={left} y={top} width="40" height="16" rx="2" fill={palette.paper} stroke={palette.frameStroke} />
+        <rect
+          x={left}
+          y={top}
+          width="42"
+          height="17"
+          rx="3"
+          fill={palette.tones.yellow.badgeBg}
+          stroke={palette.tones.yellow.stroke}
+          strokeWidth="1.1"
+        />
         <text
-          x={left + 20}
-          y={top + 11.5}
+          x={left + 21}
+          y={top + 12}
           textAnchor="middle"
-          fill={palette.muted}
+          fill={palette.tones.yellow.ink}
           fontSize="8.5"
           fontWeight="700"
           fontFamily={MONO_FONT}
@@ -159,7 +191,15 @@ export const FailureSequenceDiagram: React.FC<{
         >
           {fragment.operator}
         </text>
-        <text x={left + 48} y={top + 12} fill={palette.muted} fontSize={GUARD_FONT_SIZE} fontFamily={MONO_FONT}>
+        <rect x={left + 46} y={top + 2} width={guardW} height="14" rx="2" fill={palette.paper} />
+        <text
+          x={left + 50}
+          y={top + 12}
+          fill={palette.ink}
+          fontSize={GUARD_FONT_SIZE}
+          fontWeight="600"
+          fontFamily={SANS_FONT}
+        >
           {fragment.guard}
         </text>
         {dividerY !== null && (
@@ -170,7 +210,7 @@ export const FailureSequenceDiagram: React.FC<{
               x2={right - 8}
               y2={dividerY}
               stroke={palette.frameStroke}
-              strokeWidth="1"
+              strokeWidth="1.1"
               strokeDasharray="4 3"
             />
             {fragment.elseGuard && (
@@ -178,18 +218,21 @@ export const FailureSequenceDiagram: React.FC<{
                 <rect
                   x={left + 10}
                   y={dividerY + 4}
-                  width={monoTextWidth(fragment.elseGuard, GUARD_FONT_SIZE) + 8}
-                  height="14"
-                  rx="2"
-                  fill={palette.paper}
+                  width={elseGuardW}
+                  height="15"
+                  rx="3"
+                  fill={palette.tones.red.fill}
+                  stroke={palette.tones.red.stroke}
+                  strokeOpacity="0.45"
+                  strokeWidth="0.9"
                 />
                 <text
-                  x={left + 14}
-                  y={dividerY + 14}
-                  fill={palette.danger}
+                  x={left + 15}
+                  y={dividerY + 14.5}
+                  fill={palette.tones.red.ink}
                   fontSize={GUARD_FONT_SIZE}
-                  fontWeight="600"
-                  fontFamily={MONO_FONT}
+                  fontWeight="700"
+                  fontFamily={SANS_FONT}
                 >
                   {fragment.elseGuard}
                 </text>
@@ -214,7 +257,8 @@ export const FailureSequenceDiagram: React.FC<{
 
     // Label sits over the first gap from the sender so it never covers another lifeline.
     const labelX = Math.round(fromX + (direction * Math.min(Math.abs(toX - fromX), lifelineGap)) / 2);
-    const labelWidth = monoTextWidth(message.label, LABEL_FONT_SIZE) + 12;
+    const fullLabel = `${idx + 1}. ${message.label}`;
+    const labelWidth = monoTextWidth(fullLabel, LABEL_FONT_SIZE) + 14;
 
     let opacity = 1;
     if (isFuture) opacity = 0.14;
@@ -290,7 +334,16 @@ export const FailureSequenceDiagram: React.FC<{
             <animate attributeName="cx" from={startX} to={endX} dur="1.4s" repeatCount="indefinite" />
           </circle>
         )}
-        <rect x={labelX - labelWidth / 2} y={y - 25} width={labelWidth} height="16" rx="2" fill={palette.paper} />
+        <rect
+          x={labelX - labelWidth / 2}
+          y={y - 25}
+          width={labelWidth}
+          height="17"
+          rx="3"
+          fill={palette.paper}
+          stroke={palette.rule}
+          strokeWidth="0.7"
+        />
         <text
           x={labelX}
           y={y - 13}
@@ -300,7 +353,7 @@ export const FailureSequenceDiagram: React.FC<{
           fontWeight={isCurrent || message.kind === 'failure' ? 700 : 600}
           fontFamily={MONO_FONT}
         >
-          {`${idx + 1}. ${message.label}`}
+          {fullLabel}
         </text>
       </g>
     );
@@ -310,20 +363,30 @@ export const FailureSequenceDiagram: React.FC<{
     const centerX = lifelineX[lifelineId];
     const boxX = Math.round(centerX - ACTOR_WIDTH / 2);
     const isActive = activeLifelines.has(lifelineId);
-    const accent = isFailureStep ? palette.danger : palette.link;
+    const tone =
+      isActive && isFailureStep ? palette.tones.red : palette.tones[resolveLifelineToneKey(lifelineId)];
     const dimmed = focusLens && !isActive;
     return (
       <g key={`actor-${lifelineId}`} opacity={dimmed ? 0.25 : 1} data-focus-dim={dimmed ? 'true' : undefined}>
-        <rect x={boxX} y={ACTOR_Y} width={ACTOR_WIDTH} height={ACTOR_HEIGHT} rx="6" fill={palette.paper} />
         <rect
           x={boxX}
           y={ACTOR_Y}
           width={ACTOR_WIDTH}
           height={ACTOR_HEIGHT}
           rx="6"
-          fill="transparent"
-          stroke={isActive ? accent : palette.rule}
-          strokeWidth={isActive ? 1.6 : 1}
+          transform="translate(2 3)"
+          fill={palette.dropShadow}
+          opacity={palette.dropShadowOpacity}
+        />
+        <rect
+          x={boxX}
+          y={ACTOR_Y}
+          width={ACTOR_WIDTH}
+          height={ACTOR_HEIGHT}
+          rx="6"
+          fill={tone.fill}
+          stroke={isActive ? (isFailureStep ? palette.tones.red.stroke : palette.inkStrokeOn) : tone.stroke}
+          strokeWidth={isActive ? 2.1 : 1.8}
         />
         <text
           x={centerX}
@@ -340,9 +403,10 @@ export const FailureSequenceDiagram: React.FC<{
           x={centerX}
           y={ACTOR_Y + 32}
           textAnchor="middle"
-          fill={palette.muted}
+          fill={tone.ink}
           fontSize="9.5"
-          fontFamily={MONO_FONT}
+          fontWeight="600"
+          fontFamily={SANS_FONT}
         >
           {sublabel}
         </text>
@@ -433,19 +497,19 @@ export const FailureSequenceDiagram: React.FC<{
       </div>
       <p
         aria-live="polite"
-        className={`rounded-xl px-3.5 py-2.5 text-sm leading-snug border ${
+        className={`rounded-xl px-3.5 py-2.5 text-sm leading-relaxed border ${
           isFailureStep
-            ? 'bg-rose-50/80 dark:bg-rose-950/25 border-rose-200 dark:border-rose-900/60 text-rose-950 dark:text-rose-100'
-            : 'bg-slate-50 dark:bg-[#0F1627] border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200'
+            ? 'bg-[var(--red-tint)] border-[var(--red-border)] text-[var(--ink)]'
+            : 'bg-[var(--paper-2)] border-[var(--line)] text-[var(--ink)]'
         }`}
       >
-        <span className="font-mono font-bold mr-1.5">
+        <span className="font-mono font-bold mr-1.5 text-[var(--ink)]">
           {currentStep + 1}/{messages.length}
         </span>
         {currentMessage?.narration}
         {currentStep === lastStep && (
-          <span className="mt-1.5 flex items-start gap-1.5 font-semibold text-rose-900 dark:text-rose-200">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span className="mt-1.5 flex items-start gap-1.5 font-semibold text-[var(--red-ink)]">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[var(--red-danger)]" />
             <span>{sequence.outcome}</span>
           </span>
         )}
@@ -483,7 +547,9 @@ export const FailureSequenceDiagram: React.FC<{
             {openMarker('open-success', palette.success)}
           </defs>
 
-          <rect x="0" y="0" width={CANVAS_WIDTH} height={canvasHeight} fill={palette.paper} data-export-bg="true" />
+          <g data-export-bg="true">
+            <TactileSvgStageBackdrop idPrefix="fseq" width={CANVAS_WIDTH} height={canvasHeight} palette={palette} />
+          </g>
 
           {lifelines.map((lifeline) => (
             <line
@@ -503,8 +569,9 @@ export const FailureSequenceDiagram: React.FC<{
           {lifelines.map((lifeline) => renderActor(lifeline.id, lifeline.label, lifeline.sublabel))}
 
           <g transform={`translate(0, ${contentBottom})`}>
-            <line x1="24" y1="0" x2={CANVAS_WIDTH - 24} y2="0" stroke={palette.rule} strokeWidth="0.8" />
-            <text x="28" y="24" fill={palette.muted} fontSize="8.5" fontFamily={MONO_FONT} letterSpacing="0.14em">
+            <rect x="0" y="0" width={CANVAS_WIDTH} height={LEGEND_HEIGHT} fill={palette.paper} fillOpacity="0.86" />
+            <line x1="24" y1="0" x2={CANVAS_WIDTH - 24} y2="0" stroke={palette.rule} strokeWidth="0.9" />
+            <text x="28" y="24" fill={palette.muted} fontSize="8.5" fontWeight="700" fontFamily={MONO_FONT} letterSpacing="0.14em">
               CHÚ GIẢI
             </text>
             {legendItems.map((item, idx) => {
@@ -517,11 +584,11 @@ export const FailureSequenceDiagram: React.FC<{
                     x2={x + 32}
                     y2="21"
                     stroke={item.color}
-                    strokeWidth="1.6"
+                    strokeWidth="1.8"
                     strokeDasharray={item.dash}
                     markerEnd={item.marker}
                   />
-                  <text x={x + 42} y="24.5" fill={palette.muted} fontSize="10" fontFamily={MONO_FONT}>
+                  <text x={x + 42} y="24.5" fill={palette.muted} fontSize="10.5" fontFamily={SANS_FONT}>
                     {item.label}
                   </text>
                 </g>

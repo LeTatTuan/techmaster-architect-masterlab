@@ -25,25 +25,67 @@ import {
   Quote,
 } from 'lucide-react';
 
-const CARD = 'rounded-xl bg-slate-50 dark:bg-[#0F1627] border border-slate-200 dark:border-slate-800';
-const EYEBROW = 'text-[10.5px] font-mono uppercase tracking-wider font-semibold';
+const EYEBROW = 'text-[10.5px] font-mono uppercase tracking-wider font-bold';
 const CODE_HINT =
-  'block text-[11px] font-mono leading-relaxed px-2.5 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-950 text-slate-100 border border-slate-800 overflow-x-auto whitespace-pre-wrap break-words';
+  'block text-[11px] font-mono leading-relaxed px-3 py-2 rounded-lg bg-[#0f1015] text-[#e5e7eb] border border-[#23262d] overflow-x-auto whitespace-pre-wrap break-words';
 
 export const TalkSlideHeader: React.FC<{
   eyebrow: string;
   heading: string;
   toneClass?: string;
-}> = ({ eyebrow, heading, toneClass = 'text-cyan-700 dark:text-cyan-400' }) => (
-  <div className="shrink-0">
-    <span className={`text-[11px] font-mono uppercase tracking-wider font-semibold block mb-1 ${toneClass}`}>
-      {eyebrow}
-    </span>
-    <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold font-display tracking-tight text-slate-900 dark:text-white text-balance">
-      {heading}
-    </h2>
-  </div>
-);
+  slideTag?: string;
+  timeLabel?: string;
+  isTactile?: boolean;
+}> = ({
+  eyebrow,
+  heading,
+  toneClass = 'text-cyan-700 dark:text-cyan-400',
+  slideTag,
+  timeLabel,
+  isTactile = true,
+}) => {
+  if (!isTactile) {
+    return (
+      <div className="shrink-0">
+        <span className={`text-[11px] font-mono uppercase tracking-wider font-semibold block mb-1 ${toneClass}`}>
+          {eyebrow}
+        </span>
+        <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold font-display tracking-tight text-slate-900 dark:text-white text-balance">
+          {heading}
+        </h2>
+      </div>
+    );
+  }
+
+  return (
+    <div className="shrink-0">
+      <div className="flex flex-wrap items-center gap-2 mb-1.5">
+        {slideTag ? (
+          <>
+            <span className="tactile-tag tactile-tag--mint font-mono text-[10.5px] uppercase tracking-wider">
+              {slideTag}
+            </span>
+            <span className="text-[11px] font-mono uppercase tracking-wider font-semibold text-[var(--muted)]">
+              {eyebrow}
+            </span>
+            {timeLabel && (
+              <span className="tactile-tag tactile-tag--sand font-mono text-[10.5px] tabular-nums">
+                {timeLabel}
+              </span>
+            )}
+          </>
+        ) : (
+          <span className="tactile-tag tactile-tag--sand font-mono text-[10.5px] uppercase tracking-wider">
+            {eyebrow}
+          </span>
+        )}
+      </div>
+      <h2 className="text-xl sm:text-2xl lg:text-[26px] font-extrabold tracking-[-0.015em] leading-[1.2] text-[var(--ink)] text-balance">
+        {heading}
+      </h2>
+    </div>
+  );
+};
 
 export const ProblemPatternVisual: React.FC<{ isDark: boolean }> = ({ isDark }) => (
   <ProblemPatternDeltaDiagram isDark={isDark} />
@@ -53,11 +95,8 @@ export const DualWriteVisual: React.FC<{
   isDark: boolean;
 }> = ({ isDark }) => <DualWriteTrapDiagram isDark={isDark} />;
 
-const TAB_BUTTON =
-  'px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500';
-const TAB_SELECTED = 'bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 border-cyan-600 dark:border-cyan-500';
-const TAB_IDLE =
-  'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800';
+const TAB_BUTTON_BASE =
+  'px-3 py-1.5 text-xs whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)]';
 
 const TabBar: React.FC<{
   label: string;
@@ -66,18 +105,21 @@ const TabBar: React.FC<{
   onSelect: (id: string) => void;
 }> = ({ label, tabs, selectedId, onSelect }) => (
   <div role="tablist" aria-label={label} className="flex flex-wrap items-center gap-1.5 shrink-0 max-w-full">
-    {tabs.map((tab) => (
-      <button
-        key={tab.id}
-        type="button"
-        role="tab"
-        aria-selected={selectedId === tab.id}
-        onClick={() => onSelect(tab.id)}
-        className={`${TAB_BUTTON} ${selectedId === tab.id ? TAB_SELECTED : TAB_IDLE}`}
-      >
-        {tab.label}
-      </button>
-    ))}
+    {tabs.map((tab) => {
+      const isSelected = selectedId === tab.id;
+      return (
+        <button
+          key={tab.id}
+          type="button"
+          role="tab"
+          aria-selected={isSelected}
+          onClick={() => onSelect(tab.id)}
+          className={`${TAB_BUTTON_BASE} ${isSelected ? 'tactile-pop' : 'tactile-ghost'}`}
+        >
+          {tab.label}
+        </button>
+      );
+    })}
   </div>
 );
 
@@ -138,26 +180,27 @@ export const OutboxFlowVisual: React.FC<{
         {view === 'flow' && (
           <div className="flex flex-wrap items-center gap-1.5">
             <div role="group" aria-label="Chọn bước" className="flex flex-wrap items-center gap-1.5">
-              {stepTabs.map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-pressed={activeStep === tab.id}
-                  onClick={() => setActiveStep(tab.id)}
-                  className={`${TAB_BUTTON} ${activeStep === tab.id ? TAB_SELECTED : TAB_IDLE}`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+              {stepTabs.map((tab) => {
+                const isSelected = activeStep === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => setActiveStep(tab.id)}
+                    className={`${TAB_BUTTON_BASE} ${isSelected ? 'tactile-pop' : 'tactile-ghost'}`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
             </div>
             <button
               type="button"
               onClick={() => setShowCue((v) => !v)}
               aria-pressed={showCue}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
-                showCue
-                  ? 'bg-amber-500/15 border-amber-500/45 text-amber-800 dark:text-amber-200'
-                  : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
+              className={`px-2.5 py-1.5 text-xs inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] ${
+                showCue ? 'tactile-pop' : 'tactile-ghost'
               }`}
             >
               {showCue ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -173,26 +216,28 @@ export const OutboxFlowVisual: React.FC<{
             (activeFlowStep ? (
               <div
                 aria-live="polite"
-                className={`${CARD} shrink-0 px-4 py-3 flex flex-col lg:flex-row lg:items-center gap-2.5 lg:gap-4`}
+                className="tactile-card shrink-0 px-4 py-3 flex flex-col lg:flex-row lg:items-center gap-2.5 lg:gap-4"
               >
                 <div className="flex items-start gap-2.5 lg:flex-1">
-                  <span className="w-7 h-7 rounded-full bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 text-sm font-bold flex items-center justify-center shrink-0">
+                  <span className="w-7 h-7 rounded-full bg-[var(--green)] border-[1.5px] border-[var(--stroke-on)] text-[var(--ink)] dark:text-[var(--green-3)] text-xs font-mono font-bold tabular-nums shadow-[1px_1.5px_0_var(--drop)] dark:shadow-none flex items-center justify-center shrink-0">
                     {activeFlowStep.number}
                   </span>
-                  <p className="text-sm text-slate-700 dark:text-slate-300 leading-snug">
-                    <span className="font-bold text-slate-900 dark:text-white">{activeFlowStep.title}. </span>
+                  <p className="text-[13.5px] text-[var(--ink-2)] leading-[1.65]">
+                    <span className="font-bold text-[var(--ink)]">{activeFlowStep.title}. </span>
                     {activeFlowStep.detail}
                   </p>
                 </div>
-                <code className={`${CODE_HINT} lg:max-w-[46%]`}>{activeFlowStep.codeHint}</code>
+                <code data-code-surface="dark" className={`${CODE_HINT} lg:max-w-[46%]`}>
+                  {activeFlowStep.codeHint}
+                </code>
               </div>
             ) : (
               <div
                 aria-live="polite"
-                className="shrink-0 rounded-xl px-4 py-3 bg-amber-50/80 dark:bg-amber-950/20 border border-amber-300/70 dark:border-amber-800/60 flex items-start gap-2"
+                className="shrink-0 rounded-xl px-4 py-3 bg-[var(--green-tile)] border border-[var(--green-tile-line)] flex items-start gap-2.5"
               >
-                <CheckCircle2 className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
-                <p className="text-sm text-amber-950 dark:text-amber-100 leading-snug">{flow.guarantee}</p>
+                <CheckCircle2 className="w-4 h-4 text-[var(--green-ink)] dark:text-[var(--green-3)] shrink-0 mt-0.5" />
+                <p className="text-[13.5px] text-[var(--ink)] leading-[1.65]">{flow.guarantee}</p>
               </div>
             ))}
           <div className="flex-1 min-h-0 flex flex-col justify-center">
@@ -230,12 +275,12 @@ export const EdgeCasesVisual: React.FC<{
           <button
             type="button"
             onClick={() => setDemoTarget(null)}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800 inline-flex items-center gap-1.5"
+            className="tactile-ghost px-3 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Quay lại sơ đồ Reliability &amp; Concurrency</span>
           </button>
-          <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+          <span className="tactile-tag tactile-tag--sand text-xs">
             Mô phỏng: {demoTarget.title}
           </span>
         </div>
@@ -271,12 +316,12 @@ export const FailureRecoveryVisual: React.FC<{
           <button
             type="button"
             onClick={() => setDemoTarget(null)}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800 inline-flex items-center gap-1.5"
+            className="tactile-ghost px-3 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Quay lại sơ đồ Sự cố &amp; Phục hồi</span>
           </button>
-          <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+          <span className="tactile-tag tactile-tag--sand text-xs">
             Mô phỏng: {demoTarget.title}
           </span>
         </div>
@@ -303,40 +348,75 @@ export const OperationsVisual: React.FC<{ isDark: boolean }> = ({ isDark }) => (
 );
 
 export const TalkTradeoffVisual: React.FC<{ tradeoff: TalkDeckContent['tradeoff'] }> = ({ tradeoff }) => (
-  <div className="flex-1 min-h-0 flex flex-col justify-center gap-4">
+  <div className="flex-1 min-h-0 flex flex-col justify-center gap-3.5">
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-3.5">
-      <div className="rounded-xl p-4 bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50 space-y-2">
-        <span className={`${EYEBROW} block text-amber-800 dark:text-amber-300`}>Cái giá của Outbox</span>
-        <ul className="space-y-2">
+      {/* Costs Card */}
+      <div className="rounded-xl p-4 bg-[var(--paper-2)] border border-[var(--line-strong)] shadow-[var(--card-shadow)] space-y-2.5">
+        <span className="tactile-tag tactile-tag--sand font-mono text-[10.5px] uppercase tracking-wider">
+          Cái giá của Outbox
+        </span>
+        <ul className="space-y-2.5">
           {tradeoff.costs.map((cost) => (
-            <li key={cost} className="flex items-start gap-2 text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-snug">
-              <span className="text-amber-600 dark:text-amber-400 font-mono shrink-0">−</span>
+            <li
+              key={cost}
+              className="flex items-start gap-2.5 text-[13px] sm:text-[13.5px] text-[var(--ink-2)] leading-[1.58]"
+            >
+              <span
+                aria-hidden="true"
+                className="w-[18px] h-[18px] rounded-[4px] bg-[var(--amber)] border border-[var(--line-strong)] dark:border-[var(--tone-amber)] text-[var(--amber-ink)] font-mono text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5"
+              >
+                −
+              </span>
               <span>{cost}</span>
             </li>
           ))}
         </ul>
       </div>
 
-      <div className={`${CARD} overflow-x-auto`}>
-        <table className="w-full text-xs sm:text-[13px] text-left">
+      {/* Polling vs CDC Comparison Table (matching .compare in COMPONENTS.md) */}
+      <div className="tactile-card overflow-x-auto">
+        <table className="w-full text-xs sm:text-[13px] text-left border-collapse">
           <caption className="sr-only">So sánh Polling Publisher với CDC đọc WAL</caption>
           <thead>
-            <tr className="border-b border-slate-200 dark:border-slate-800">
-              <th scope="col" className="px-3 py-2 font-mono text-[10.5px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">
+            <tr>
+              <th
+                scope="col"
+                className="px-3.5 py-2.5 font-mono text-[10.5px] uppercase tracking-wider text-[var(--muted)] font-bold bg-[var(--paper-2)] border-b border-[var(--line-strong)]"
+              >
                 Tiêu chí
               </th>
-              <th scope="col" className="px-3 py-2 font-bold text-cyan-800 dark:text-cyan-300">Polling Publisher</th>
-              <th scope="col" className="px-3 py-2 font-bold text-violet-800 dark:text-violet-300">CDC (đọc WAL)</th>
+              <th
+                scope="col"
+                className="px-3.5 py-2.5 font-extrabold text-[var(--ink)] bg-[var(--violet-tile)] border-b border-l border-[var(--violet-tile-line)]"
+              >
+                Polling Publisher
+              </th>
+              <th
+                scope="col"
+                className="px-3.5 py-2.5 font-extrabold text-[var(--ink)] bg-[var(--green-tile)] border-b border-l border-[var(--green-tile-line)]"
+              >
+                CDC (đọc WAL)
+              </th>
             </tr>
           </thead>
           <tbody>
             {tradeoff.comparison.map((row) => (
-              <tr key={row.dimension} className="border-b last:border-b-0 border-slate-200/70 dark:border-slate-800/70 align-top">
-                <th scope="row" className="px-3 py-2 font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
+              <tr
+                key={row.dimension}
+                className="border-b last:border-b-0 border-[var(--line)] align-top hover:bg-[var(--surface-hover)]/50 transition-colors"
+              >
+                <th
+                  scope="row"
+                  className="px-3.5 py-2.5 font-bold text-[var(--ink)] bg-[var(--paper-2)]/50 whitespace-nowrap"
+                >
                   {row.dimension}
                 </th>
-                <td className="px-3 py-2 text-slate-800 dark:text-slate-200">{row.polling}</td>
-                <td className="px-3 py-2 text-slate-800 dark:text-slate-200">{row.cdc}</td>
+                <td className="px-3.5 py-2.5 text-[var(--ink-2)] border-l border-[var(--line-soft)] leading-[1.55]">
+                  {row.polling}
+                </td>
+                <td className="px-3.5 py-2.5 text-[var(--ink-2)] border-l border-[var(--line-soft)] leading-[1.55]">
+                  {row.cdc}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -344,15 +424,21 @@ export const TalkTradeoffVisual: React.FC<{ tradeoff: TalkDeckContent['tradeoff'
       </div>
     </div>
 
-    <div className="rounded-xl p-4 bg-rose-50/60 dark:bg-rose-950/15 border border-rose-200 dark:border-rose-900/50">
-      <span className={`${EYEBROW} flex items-center gap-1.5 text-rose-700 dark:text-rose-400 mb-2`}>
-        <CircleSlash className="w-3.5 h-3.5" /> Khi nào KHÔNG cần Outbox
-      </span>
+    {/* "Khi nào KHÔNG cần Outbox" Warn Callout */}
+    <div className="rounded-xl p-4 bg-[var(--red-tint)] border-[1.3px] border-[var(--red-border)] space-y-2.5">
+      <div className="flex items-center gap-2">
+        <span className="w-6 h-6 rounded-[7px] bg-[var(--red-icon-bg)] border border-[var(--red-border)] flex items-center justify-center text-[var(--red-ink)] shrink-0">
+          <CircleSlash className="w-3.5 h-3.5" />
+        </span>
+        <span className={`${EYEBROW} text-[var(--red-ink)]`}>
+          Khi nào KHÔNG cần Outbox
+        </span>
+      </div>
       <ul className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
         {tradeoff.whenNotToUse.map((item) => (
           <li
             key={item}
-            className="rounded-lg px-3 py-2 bg-white dark:bg-[#0B101D] border border-rose-200/70 dark:border-rose-900/40 text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-snug"
+            className="rounded-lg px-3.5 py-2.5 bg-[var(--surface-elevated)] border border-[var(--red-border)] text-[13px] text-[var(--ink)] leading-[1.55]"
           >
             {item}
           </li>
@@ -362,26 +448,54 @@ export const TalkTradeoffVisual: React.FC<{ tradeoff: TalkDeckContent['tradeoff'
   </div>
 );
 
-export const TalkSummaryVisual: React.FC<{ summary: TalkDeckContent['summary'] }> = ({ summary }) => (
-  <div className="flex-1 min-h-0 flex flex-col justify-center gap-4">
-    <dl className="space-y-2.5">
-      {summary.lines.map((line) => (
-        <div key={line.label} className={`${CARD} px-4 py-3 grid grid-cols-[88px_1fr] sm:grid-cols-[110px_1fr] gap-3 items-baseline`}>
-          <dt className="text-xs sm:text-sm font-mono font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-400">
-            {line.label}
-          </dt>
-          <dd className="text-sm sm:text-base text-slate-800 dark:text-slate-100 leading-relaxed">{line.text}</dd>
-        </div>
-      ))}
-    </dl>
-    <blockquote className="rounded-2xl px-5 py-5 bg-emerald-50/80 dark:bg-emerald-950/25 border border-emerald-300/70 dark:border-emerald-800/60 flex items-start gap-3">
-      <Quote className="w-6 h-6 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
-      <p className="text-lg sm:text-xl lg:text-2xl font-bold font-display text-emerald-950 dark:text-emerald-50 leading-snug text-balance">
-        {summary.closingLine}
-      </p>
-    </blockquote>
-  </div>
-);
+const SUMMARY_TAG_VARIANTS = [
+  'tactile-tag--blue',
+  'tactile-tag--mint',
+  'tactile-tag--sand',
+];
+
+export const TalkSummaryVisual: React.FC<{ summary: TalkDeckContent['summary'] }> = ({ summary }) => {
+  const splitIdx = summary.closingLine.indexOf('. ');
+  const hasTwoParts = splitIdx > 0 && splitIdx < summary.closingLine.length - 3;
+  const leadSentence = hasTwoParts ? summary.closingLine.slice(0, splitIdx + 1) : '';
+  const highlightSentence = hasTwoParts ? summary.closingLine.slice(splitIdx + 2) : summary.closingLine;
+
+  return (
+    <div className="flex-1 min-h-0 flex flex-col justify-center gap-4">
+      <dl className="space-y-3">
+        {summary.lines.map((line, idx) => {
+          const tagVariant = SUMMARY_TAG_VARIANTS[idx % SUMMARY_TAG_VARIANTS.length];
+          return (
+            <div
+              key={line.label}
+              className="tactile-card px-4 py-3.5 grid grid-cols-1 sm:grid-cols-[120px_1fr] gap-2 sm:gap-4 items-baseline"
+            >
+              <dt className={`tactile-tag ${tagVariant} font-mono text-[11px] uppercase tracking-wider font-bold justify-self-start`}>
+                {line.label}
+              </dt>
+              <dd className="text-sm sm:text-[15px] text-[var(--ink)] leading-[1.68]">
+                {line.text}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+
+      <blockquote className="rounded-2xl px-5 py-5 bg-[var(--green-tile)] border-[1.5px] border-[var(--stroke-on)] shadow-[2px_3px_0_var(--drop)] dark:shadow-none flex items-start gap-3.5">
+        <span
+          aria-hidden="true"
+          className="w-9 h-9 rounded-[10px] bg-[var(--green)] border-[1.3px] border-[var(--stroke-on)] text-[var(--ink)] dark:text-[var(--green-3)] flex items-center justify-center shrink-0 mt-0.5"
+        >
+          <Quote className="w-4 h-4" />
+        </span>
+        <p className="text-lg sm:text-xl lg:text-[22px] font-extrabold tracking-[-0.015em] text-[var(--ink)] leading-[1.35] text-balance">
+          {leadSentence && <span>{leadSentence} </span>}
+          <span className="tactile-term">{highlightSentence}</span>
+        </p>
+      </blockquote>
+    </div>
+  );
+};
 
 export const QaBankVisual: React.FC<{ items: TalkDeckContent['qaBank'] }> = ({ items }) => {
   const [openIdx, setOpenIdx] = useState<number | null>(null);
@@ -391,28 +505,46 @@ export const QaBankVisual: React.FC<{ items: TalkDeckContent['qaBank'] }> = ({ i
       {items.map((item, idx) => {
         const isOpen = openIdx === idx;
         const answerId = `qa-answer-${idx}`;
+        const codeLabel = `Q${String(idx + 1).padStart(2, '0')}`;
         return (
-          <li key={item.question} className={`${CARD} overflow-hidden`}>
+          <li
+            key={item.question}
+            className={`rounded-xl overflow-hidden transition-all ${
+              isOpen
+                ? 'bg-[var(--surface-selected)] border-[1.5px] border-[var(--stroke-on)] shadow-[1.5px_2.5px_0_var(--drop)] dark:shadow-none'
+                : 'bg-[var(--card)] border border-[var(--line)] shadow-[var(--card-shadow)] hover:border-[var(--line-strong)]'
+            }`}
+          >
             <button
               type="button"
               onClick={() => setOpenIdx(isOpen ? null : idx)}
               aria-expanded={isOpen}
               aria-controls={answerId}
-              className="w-full text-left px-3.5 py-2.5 flex items-start justify-between gap-2 hover:bg-slate-100 dark:hover:bg-slate-800/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-500"
+              className="w-full text-left px-3.5 py-2.5 flex items-start justify-between gap-2.5 cursor-pointer hover:bg-[var(--surface-hover)]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--stroke-on)]"
             >
-              <span className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 leading-snug">
-                <span className="font-mono text-cyan-700 dark:text-cyan-400 mr-1.5">Q{idx + 1}</span>
-                {item.question}
+              <span className="flex items-start gap-2.5 text-xs sm:text-[13.5px] font-bold text-[var(--ink)] leading-[1.45]">
+                <span
+                  className={`font-mono text-[10.5px] font-bold tabular-nums px-1.5 py-0.5 rounded-[5px] border shrink-0 mt-0.5 ${
+                    isOpen
+                      ? 'bg-[var(--green)] border-[var(--stroke-on)] text-[var(--ink)] dark:text-[var(--green-3)]'
+                      : 'bg-[var(--paper-2)] border-[var(--line-strong)] text-[var(--muted)]'
+                  }`}
+                >
+                  {codeLabel}
+                </span>
+                <span>{item.question}</span>
               </span>
               <ChevronDown
-                className={`w-4 h-4 text-slate-400 shrink-0 mt-0.5 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                className={`w-4 h-4 text-[var(--muted)] shrink-0 mt-1 transition-transform duration-200 ${
+                  isOpen ? 'rotate-180 text-[var(--ink)] dark:text-[var(--green-3)]' : ''
+                }`}
                 aria-hidden="true"
               />
             </button>
             {isOpen && (
               <p
                 id={answerId}
-                className="px-3.5 pb-3 pt-0.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed"
+                className="px-3.5 pb-3.5 pt-2.5 border-t border-[var(--line)] text-xs sm:text-[13px] text-[var(--ink-2)] leading-[1.68]"
               >
                 {item.answer}
               </p>

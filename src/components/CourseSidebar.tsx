@@ -170,6 +170,7 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
     0
   );
   const progressPct = Math.round((totalVisited / totalSlots) * 100);
+  const isTactile = currentTopic === 'outbox-v2';
 
   const handleNavigate = (topic: TopicId, section?: SectionId) => {
     onSelectTopicAndSection(topic, section);
@@ -177,28 +178,54 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
   };
 
   const renderSidebarContent = (compact: boolean, isMobileDrawer: boolean) => (
-    <div className="flex flex-col h-full bg-white dark:bg-[#080C16] border-r border-slate-200 dark:border-slate-800/80 select-none">
+    <div
+      className={
+        isTactile
+          ? 'flex flex-col h-full bg-[var(--paper)] border-r border-[var(--line-strong)] text-[var(--ink)] select-none transition-colors'
+          : 'flex flex-col h-full bg-white dark:bg-[#080C16] border-r border-slate-200 dark:border-slate-800/80 select-none'
+      }
+    >
       {/* Sidebar Header: Brand + Collapse / Close */}
       <div
-        className={`h-14 shrink-0 flex items-center border-b border-slate-200 dark:border-slate-800/80 ${
-          compact ? 'justify-center px-2' : 'justify-between px-4'
-        }`}
+        className={`${
+          isTactile
+            ? 'h-[54px] shrink-0 flex items-center border-b border-[var(--line-strong)]'
+            : 'h-14 shrink-0 flex items-center border-b border-slate-200 dark:border-slate-800/80'
+        } ${compact ? 'justify-center px-2' : 'justify-between px-4'}`}
       >
         {!compact && (
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shrink-0">
-              <span className="font-bold text-slate-950 text-xs font-mono tracking-tighter">
-                TM
-              </span>
-            </div>
-            <div className="min-w-0">
-              <span className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100 font-display block leading-tight truncate">
-                TechMaster Architect
-              </span>
-              <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono tracking-wider block truncate">
-                SYSTEM DESIGN LAB
-              </span>
-            </div>
+            {isTactile ? (
+              <>
+                <div className="w-8 h-8 rounded-[8px] bg-[var(--ink)] text-[var(--paper)] border-[1.5px] border-[var(--stroke)] shadow-[1.5px_2px_0_var(--drop-2)] flex items-center justify-center shrink-0">
+                  <span className="font-bold text-xs font-mono tracking-tighter">TM</span>
+                </div>
+                <div className="min-w-0">
+                  <span className="text-[13.5px] font-extrabold tracking-tight text-[var(--ink)] block leading-tight truncate">
+                    TechMaster <span className="tactile-term">Architect</span>
+                  </span>
+                  <span className="text-[10px] text-[var(--muted)] font-mono tracking-wider block truncate mt-0.5">
+                    SYSTEM DESIGN LAB
+                  </span>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shrink-0">
+                  <span className="font-bold text-slate-950 text-xs font-mono tracking-tighter">
+                    TM
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <span className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100 font-display block leading-tight truncate">
+                    TechMaster Architect
+                  </span>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono tracking-wider block truncate">
+                    SYSTEM DESIGN LAB
+                  </span>
+                </div>
+              </>
+            )}
           </div>
         )}
 
@@ -207,7 +234,11 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
             type="button"
             onClick={onCloseMobile}
             aria-label="Đóng mục lục"
-            className="p-2 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+            className={
+              isTactile
+                ? 'tactile-ghost w-8 h-8 rounded-[8px] flex items-center justify-center shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)]'
+                : 'p-2 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500'
+            }
           >
             <X className="w-4 h-4" />
           </button>
@@ -217,7 +248,11 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
             onClick={onToggleCollapse}
             title={compact ? 'Mở rộng thanh mục lục' : 'Thu gọn thanh mục lục'}
             aria-label={compact ? 'Mở rộng thanh mục lục' : 'Thu gọn thanh mục lục'}
-            className="p-2 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+            className={
+              isTactile
+                ? 'tactile-ghost w-8 h-8 rounded-[8px] flex items-center justify-center shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)]'
+                : 'p-2 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500'
+            }
           >
             {compact ? (
               <PanelLeftOpen className="w-4 h-4" />
@@ -235,10 +270,22 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
       >
         {!compact && (
           <div className="px-2 pb-1 flex items-center justify-between">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">
+            <span
+              className={
+                isTactile
+                  ? 'text-[10.5px] font-mono uppercase tracking-wider text-[var(--muted)] font-bold'
+                  : 'text-[11px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold'
+              }
+            >
               Giáo Trình · {COURSE_TOPICS.length} Chủ Đề
             </span>
-            <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+            <span
+              className={
+                isTactile
+                  ? 'text-[11px] font-mono tabular-nums font-semibold text-[var(--muted)]'
+                  : 'text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400'
+              }
+            >
               {totalVisited}/{totalSlots}
             </span>
           </div>
@@ -247,7 +294,13 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
         {compact ? (
           /* Collapsed Icon Rail Mode */
           <>
-            <div className="space-y-1.5 pb-3 border-b border-slate-200 dark:border-slate-800/80">
+            <div
+              className={`space-y-1.5 pb-3 border-b ${
+                isTactile
+                  ? 'border-[var(--line-strong)]'
+                  : 'border-slate-200 dark:border-slate-800/80'
+              }`}
+            >
               {COURSE_TOPICS.map((topic) => {
                 const isActiveTopic = currentTopic === topic.id;
                 return (
@@ -258,11 +311,17 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
                     title={`${topic.code} ${topic.label}`}
                     aria-label={`${topic.code} ${topic.label}`}
                     aria-current={isActiveTopic ? 'page' : undefined}
-                    className={`w-full h-10 rounded-lg flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
-                      isActiveTopic
-                        ? `${topic.accentBg} ${topic.accentText} border border-cyan-500/30`
-                        : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-slate-100 border border-transparent'
-                    }`}
+                    className={
+                      isTactile
+                        ? isActiveTopic
+                          ? 'tactile-pop w-full h-10 flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)]'
+                          : 'w-full h-10 rounded-[8px] flex items-center justify-center text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink)] border border-transparent transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)]'
+                        : `w-full h-10 rounded-lg flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+                            isActiveTopic
+                              ? `${topic.accentBg} ${topic.accentText} border border-cyan-500/30`
+                              : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-slate-100 border border-transparent'
+                          }`
+                    }
                   >
                     {renderTopicIcon(topic.id, 'w-4 h-4')}
                   </button>
@@ -282,17 +341,25 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
                     title={sec.label}
                     aria-label={sec.label}
                     aria-current={isActiveSec ? 'step' : undefined}
-                    className={`relative w-full h-9 rounded-lg flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
-                      isActiveSec
-                        ? 'bg-cyan-500/15 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 border border-cyan-500/35'
-                        : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-slate-200 border border-transparent'
-                    }`}
+                    className={
+                      isTactile
+                        ? isActiveSec
+                          ? 'tactile-pop relative w-full h-9 flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)]'
+                          : 'relative w-full h-9 rounded-[8px] flex items-center justify-center text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink)] border border-transparent transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)]'
+                        : `relative w-full h-9 rounded-lg flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+                            isActiveSec
+                              ? 'bg-cyan-500/15 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 border border-cyan-500/35'
+                              : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-slate-200 border border-transparent'
+                          }`
+                    }
                   >
                     {renderSectionIcon(sec.id, 'w-4 h-4')}
                     {isVisited && !isActiveSec && (
                       <span
                         aria-hidden="true"
-                        className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-emerald-500"
+                        className={`absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full ${
+                          isTactile ? 'bg-[var(--green-ink)]' : 'bg-emerald-500'
+                        }`}
                       />
                     )}
                   </button>
@@ -310,58 +377,114 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
               return (
                 <div
                   key={topic.id}
-                  className={`rounded-xl border transition-colors ${
-                    isExpanded
-                      ? 'bg-slate-50/90 dark:bg-[#0D1322] border-slate-200 dark:border-slate-800'
-                      : 'bg-transparent border-transparent'
-                  }`}
+                  className={
+                    isTactile
+                      ? `rounded-[12px] border transition-colors ${
+                          isExpanded
+                            ? 'bg-[var(--paper-2)] border-[var(--line)] p-1'
+                            : 'bg-transparent border-transparent'
+                        }`
+                      : `rounded-xl border transition-colors ${
+                          isExpanded
+                            ? 'bg-slate-50/90 dark:bg-[#0D1322] border-slate-200 dark:border-slate-800'
+                            : 'bg-transparent border-transparent'
+                        }`
+                  }
                 >
                   {/* Topic Branch Header */}
                   <button
                     type="button"
                     onClick={() => handleNavigate(topic.id)}
                     aria-expanded={isExpanded}
-                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-2.5 rounded-xl text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
-                      isExpanded
-                        ? 'text-slate-900 dark:text-slate-100'
-                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/50 hover:text-slate-900 dark:hover:text-slate-100'
-                    }`}
+                    className={
+                      isTactile
+                        ? isExpanded
+                          ? 'tactile-pop w-full flex items-center justify-between gap-2 px-2.5 py-2 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)]'
+                          : 'w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[10px] text-left text-[var(--ink-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)]'
+                        : `w-full flex items-center justify-between gap-2 px-2.5 py-2.5 rounded-xl text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+                            isExpanded
+                              ? 'text-slate-900 dark:text-slate-100'
+                              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/50 hover:text-slate-900 dark:hover:text-slate-100'
+                          }`
+                    }
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span
-                        className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                          isExpanded
-                            ? `${topic.accentBg} ${topic.accentText}`
-                            : 'bg-slate-100 dark:bg-slate-900 text-slate-500 dark:text-slate-400'
-                        }`}
+                        className={
+                          isTactile
+                            ? `w-7 h-7 rounded-[7px] flex items-center justify-center shrink-0 ${
+                                isExpanded
+                                  ? 'bg-[var(--surface-elevated)]/80 border border-[var(--stroke-2)]/30'
+                                  : 'bg-[var(--surface-elevated)] border border-[var(--line-strong)] text-[var(--muted)]'
+                              }`
+                            : `w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                                isExpanded
+                                  ? `${topic.accentBg} ${topic.accentText}`
+                                  : 'bg-slate-100 dark:bg-slate-900 text-slate-500 dark:text-slate-400'
+                              }`
+                        }
                       >
                         {renderTopicIcon(topic.id, 'w-4 h-4')}
                       </span>
                       <div className="min-w-0">
-                        <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 block leading-none mb-0.5">
+                        <span
+                          className={
+                            isTactile
+                              ? `text-[10px] font-mono uppercase tracking-wider block leading-none mb-0.5 ${
+                                  isExpanded ? 'opacity-80' : 'text-[var(--muted)]'
+                                }`
+                              : 'text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 block leading-none mb-0.5'
+                          }
+                        >
                           Chủ đề {topic.code}
                         </span>
-                        <span className="text-xs font-semibold block truncate">
+                        <span
+                          className={`text-xs block truncate ${
+                            isTactile && isExpanded ? 'font-bold' : 'font-semibold'
+                          }`}
+                        >
                           {topic.label}
                         </span>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                      <span
+                        className={
+                          isTactile
+                            ? `text-[11px] font-mono tabular-nums ${
+                                isExpanded ? 'opacity-85 font-bold' : 'text-[var(--muted-2)]'
+                              }`
+                            : 'text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400'
+                        }
+                      >
                         {visitedCount}/{COURSE_SECTIONS.length}
                       </span>
                       {isExpanded ? (
-                        <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 ${
+                            isTactile ? 'opacity-80' : 'text-slate-400'
+                          }`}
+                        />
                       ) : (
-                        <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                        <ChevronRight
+                          className={`w-3.5 h-3.5 ${
+                            isTactile ? 'text-[var(--muted-2)]' : 'text-slate-400'
+                          }`}
+                        />
                       )}
                     </div>
                   </button>
 
                   {/* Nested 7 Sub-Sections */}
                   {isExpanded && (
-                    <div className="px-2 pb-2 pt-0.5 space-y-0.5">
+                    <div
+                      className={
+                        isTactile
+                          ? 'ml-4 pl-2.5 pr-1 pb-1.5 pt-2 mt-1 border-l border-[var(--line-tree)] space-y-1'
+                          : 'px-2 pb-2 pt-0.5 space-y-0.5'
+                      }
+                    >
                       {COURSE_SECTIONS.map((sec) => {
                         const isActiveSec = activeSection === sec.id;
                         const isVisited = visitedSections[topic.id]?.includes(sec.id);
@@ -372,18 +495,28 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
                             type="button"
                             onClick={() => handleNavigate(topic.id, sec.id)}
                             aria-current={isActiveSec ? 'page' : undefined}
-                            className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
-                              isActiveSec
-                                ? 'bg-cyan-500/12 dark:bg-cyan-500/18 text-cyan-800 dark:text-cyan-200 font-semibold border border-cyan-500/30'
-                                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200/50 dark:hover:bg-slate-800/50 border border-transparent'
-                            }`}
+                            className={
+                              isTactile
+                                ? isActiveSec
+                                  ? "relative before:content-[''] before:absolute before:-left-2.5 before:top-1/2 before:w-2.5 before:h-px before:bg-[var(--line-tree)] tactile-pop w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)]"
+                                  : "relative before:content-[''] before:absolute before:-left-2.5 before:top-1/2 before:w-2.5 before:h-px before:bg-[var(--line-tree)] w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[8px] text-xs font-medium text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface-hover)] hover:underline underline-offset-[3px] border border-transparent transition-colors text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)]"
+                                : `w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+                                    isActiveSec
+                                      ? 'bg-cyan-500/12 dark:bg-cyan-500/18 text-cyan-800 dark:text-cyan-200 font-semibold border border-cyan-500/30'
+                                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200/50 dark:hover:bg-slate-800/50 border border-transparent'
+                                  }`
+                            }
                           >
                             <div className="flex items-center gap-2 min-w-0">
                               <span
                                 className={
-                                  isActiveSec
-                                    ? 'text-cyan-600 dark:text-cyan-400 shrink-0'
-                                    : 'text-slate-400 dark:text-slate-500 shrink-0'
+                                  isTactile
+                                    ? isActiveSec
+                                      ? 'shrink-0 opacity-90'
+                                      : 'text-[var(--muted)] shrink-0'
+                                    : isActiveSec
+                                      ? 'text-cyan-600 dark:text-cyan-400 shrink-0'
+                                      : 'text-slate-400 dark:text-slate-500 shrink-0'
                                 }
                               >
                                 {renderSectionIcon(sec.id, 'w-3.5 h-3.5')}
@@ -395,9 +528,11 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
                               <CheckCircle2
                                 aria-label="Đã xem"
                                 className={`w-3.5 h-3.5 shrink-0 ${
-                                  isActiveSec
-                                    ? 'text-cyan-600 dark:text-cyan-400'
-                                    : 'text-emerald-600 dark:text-emerald-400'
+                                  isTactile
+                                    ? 'text-[var(--green-ink)]'
+                                    : isActiveSec
+                                      ? 'text-cyan-600 dark:text-cyan-400'
+                                      : 'text-emerald-600 dark:text-emerald-400'
                                 }`}
                               />
                             )}
@@ -415,9 +550,11 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
 
       {/* Sidebar Footer: Progress + Slide Shortcut */}
       <div
-        className={`shrink-0 border-t border-slate-200 dark:border-slate-800/80 ${
-          compact ? 'p-2 flex flex-col items-center gap-2' : 'p-3.5 space-y-3'
-        }`}
+        className={`shrink-0 border-t ${
+          isTactile
+            ? 'border-[var(--line-strong)]'
+            : 'border-slate-200 dark:border-slate-800/80'
+        } ${compact ? 'p-2 flex flex-col items-center gap-2' : 'p-3.5 space-y-3'}`}
       >
         {compact ? (
           <button
@@ -428,45 +565,77 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
             }}
             title="Mở Chế độ Slide trình chiếu"
             aria-label="Mở Chế độ Slide trình chiếu"
-            className="w-10 h-10 rounded-lg bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 hover:bg-cyan-500 dark:hover:bg-cyan-400 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+            className={
+              isTactile
+                ? 'tactile-pop w-10 h-10 flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)]'
+                : 'w-10 h-10 rounded-lg bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 hover:bg-cyan-500 dark:hover:bg-cyan-400 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500'
+            }
           >
             <Presentation className="w-4 h-4" />
           </button>
         ) : (
           <>
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="text-slate-500 dark:text-slate-400">Tiến độ toàn khóa</span>
-                <span className="font-mono tabular-nums font-semibold text-slate-700 dark:text-slate-200">
-                  {progressPct}%
-                </span>
+            {isTactile ? (
+              <div className="tactile-card bg-[var(--paper-2)] p-3 space-y-2">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-mono uppercase tracking-wider font-bold text-[var(--muted)]">
+                    Tiến độ toàn khóa
+                  </span>
+                  <span className="font-mono tabular-nums font-bold text-[var(--ink)]">
+                    {progressPct}%
+                  </span>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-valuenow={progressPct}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label="Tiến độ hoàn thành khóa học"
+                  className="w-full h-[11px] rounded-[6px] border-[1.3px] border-[var(--stroke-2)] bg-[var(--surface-subtle)] overflow-hidden"
+                >
+                  <div
+                    style={{ width: `${progressPct}%` }}
+                    className={`h-full bg-[var(--green-2)] transition-[width] duration-500 ease-out ${
+                      progressPct > 0 ? 'border-r border-[var(--stroke-2)]/60' : ''
+                    }`}
+                  />
+                </div>
               </div>
-              <svg
-                viewBox="0 0 100 6"
-                preserveAspectRatio="none"
-                role="progressbar"
-                aria-valuenow={progressPct}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-label="Tiến độ hoàn thành khóa học"
-                className="w-full h-1.5 rounded-full overflow-hidden block"
-              >
-                <rect
-                  x="0"
-                  y="0"
-                  width="100"
-                  height="6"
-                  className="fill-slate-200 dark:fill-slate-800"
-                />
-                <rect
-                  x="0"
-                  y="0"
-                  width={progressPct}
-                  height="6"
-                  className="fill-emerald-500 dark:fill-emerald-400 transition-all duration-300"
-                />
-              </svg>
-            </div>
+            ) : (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-slate-500 dark:text-slate-400">Tiến độ toàn khóa</span>
+                  <span className="font-mono tabular-nums font-semibold text-slate-700 dark:text-slate-200">
+                    {progressPct}%
+                  </span>
+                </div>
+                <svg
+                  viewBox="0 0 100 6"
+                  preserveAspectRatio="none"
+                  role="progressbar"
+                  aria-valuenow={progressPct}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label="Tiến độ hoàn thành khóa học"
+                  className="w-full h-1.5 rounded-full overflow-hidden block"
+                >
+                  <rect
+                    x="0"
+                    y="0"
+                    width="100"
+                    height="6"
+                    className="fill-slate-200 dark:fill-slate-800"
+                  />
+                  <rect
+                    x="0"
+                    y="0"
+                    width={progressPct}
+                    height="6"
+                    className="fill-emerald-500 dark:fill-emerald-400 transition-all duration-300"
+                  />
+                </svg>
+              </div>
+            )}
 
             <button
               type="button"
@@ -474,7 +643,11 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
                 onOpenSlideMode();
                 onCloseMobile();
               }}
-              className="w-full py-2 px-3 rounded-lg bg-slate-900 dark:bg-cyan-500 text-white dark:text-slate-950 hover:bg-slate-800 dark:hover:bg-cyan-400 text-xs font-semibold flex items-center justify-center gap-2 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+              className={
+                isTactile
+                  ? 'tactile-ghost w-full py-2 px-3 text-xs flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)]'
+                  : 'w-full py-2 px-3 rounded-lg bg-slate-900 dark:bg-cyan-500 text-white dark:text-slate-950 hover:bg-slate-800 dark:hover:bg-cyan-400 text-xs font-semibold flex items-center justify-center gap-2 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500'
+              }
             >
               <Presentation className="w-3.5 h-3.5 shrink-0" />
               <span>Trình chiếu Slide · Feynman</span>
@@ -506,9 +679,19 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
         >
           <div
             onClick={onCloseMobile}
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px] transition-opacity"
+            className={
+              isTactile
+                ? 'fixed inset-0 bg-[var(--a-backdrop)] backdrop-blur-[2px] transition-opacity'
+                : 'fixed inset-0 bg-slate-950/60 backdrop-blur-[2px] transition-opacity'
+            }
           />
-          <div className="relative w-[284px] max-w-[85vw] h-full shadow-2xl">
+          <div
+            className={
+              isTactile
+                ? 'relative w-[284px] max-w-[85vw] h-full border-r-[1.5px] border-[var(--stroke)] shadow-[3px_0_24px_var(--a-dialog-shadow)]'
+                : 'relative w-[284px] max-w-[85vw] h-full shadow-2xl'
+            }
+          >
             {renderSidebarContent(false, true)}
           </div>
         </div>

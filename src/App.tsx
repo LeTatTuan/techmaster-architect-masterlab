@@ -25,6 +25,11 @@ import { outboxModule } from './modules/outbox';
 import { outboxV2Module, outboxV2TalkGuide } from './modules/outbox-v2';
 import { getFeynmanGuideByTopic } from './data/feynmanSlideData';
 import { resolveContentTopicId } from './utils/topic-id';
+import {
+  InitialUrlState,
+  parseInitialUrlState,
+  syncUrlState,
+} from './utils/url-state';
 
 import {
   DatabaseZap,
@@ -59,8 +64,21 @@ function loadVisitedSections(): Record<TopicId, SectionId[]> {
   }
 }
 
+function readThemeExplicit(): boolean {
+  try {
+    return localStorage.getItem('techmaster_theme_explicit') === 'true';
+  } catch {
+    return false;
+  }
+}
+
 export default function App() {
-  const [currentTopic, setCurrentTopic] = useState<TopicId>('caching');
+  const [initialUrl] = useState<InitialUrlState>(() =>
+    parseInitialUrlState(typeof window !== 'undefined' ? window.location.search : '')
+  );
+  const initialTopic: TopicId = initialUrl.topic ?? 'caching';
+
+  const [currentTopic, setCurrentTopic] = useState<TopicId>(initialTopic);
   const [activeSection, setActiveSection] = useState<SectionId>('evolution');
   const [selectedScenarioIndex, setSelectedScenarioIndex] = useState(0);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
@@ -80,23 +98,43 @@ export default function App() {
   const [visitedSections, setVisitedSections] = useState<Record<TopicId, SectionId[]>>(
     loadVisitedSections
   );
-  const [slideModeOpen, setSlideModeOpen] = useState(false);
-  const [slideInitialIndex, setSlideInitialIndex] = useState(0);
+  const [slideModeOpen, setSlideModeOpen] = useState<boolean>(initialUrl.openSlides);
+  const [slideInitialIndex, setSlideInitialIndex] = useState<number>(initialUrl.slideIndex);
 
-  // Light / Dark mode state
+  // Light / Dark mode state (Warm Paper light default for outbox-v2 unless user explicitly toggled)
+  const [themeExplicit, setThemeExplicit] = useState<boolean>(readThemeExplicit);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    const saved = localStorage.getItem('techmaster_theme');
-    if (saved === 'light' || saved === 'dark') return saved;
-    return 'dark';
+    if (readThemeExplicit()) {
+      try {
+        const saved = localStorage.getItem('techmaster_theme');
+        if (saved === 'light' || saved === 'dark') return saved;
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    return initialTopic === 'outbox-v2' ? 'light' : 'dark';
   });
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Sync theme with HTML root tag and storage
+  // Switch between topic default themes when user has not saved an explicit preference
+  useEffect(() => {
+    if (themeExplicit) return;
+    setTheme(currentTopic === 'outbox-v2' ? 'light' : 'dark');
+  }, [currentTopic, themeExplicit]);
+
+  // Sync theme and scoped tactile themeVariant attributes on HTML root
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
-    localStorage.setItem('techmaster_theme', theme);
-  }, [theme]);
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.themeVariant =
+      currentTopic === 'outbox-v2' ? 'tactile' : '';
+  }, [theme, currentTopic]);
+
+  // Keep URL query params aligned with outbox-v2 and Slide Deck Mode
+  useEffect(() => {
+    syncUrlState(currentTopic, slideModeOpen);
+  }, [currentTopic, slideModeOpen]);
 
   // Persist sidebar collapse preference
   useEffect(() => {
@@ -129,7 +167,15 @@ export default function App() {
   }, [currentTopic, activeSection]);
 
   const toggleTheme = () => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setThemeExplicit(true);
+    setTheme(next);
+    try {
+      localStorage.setItem('techmaster_theme_explicit', 'true');
+      localStorage.setItem('techmaster_theme', next);
+    } catch {
+      // Ignore storage errors
+    }
   };
 
   // Retrieve current active topic data
@@ -153,7 +199,9 @@ export default function App() {
       case 'outbox-v2':
         return {
           ...outboxV2Module,
-          icon: <Presentation className="w-5 h-5 text-amber-500 dark:text-amber-400" />,
+          icon: (
+            <Presentation className="w-5 h-5 text-[var(--amber-ink)] dark:text-[var(--green-3)]" />
+          ),
         };
       case 'outbox':
       default:
@@ -280,6 +328,8 @@ export default function App() {
     };
   }, [isPlaying, totalSteps, speed]);
 
+  const isTactile = currentTopic === 'outbox-v2';
+
   // Full-Focus Slide Presentation Mode
   if (slideModeOpen) {
     return (
@@ -310,11 +360,21 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#070A12] text-slate-900 dark:text-slate-100 flex font-sans selection:bg-cyan-500/30 selection:text-cyan-700 dark:selection:text-cyan-200 transition-colors">
+    <div
+      className={
+        isTactile
+          ? 'tactile-shell min-h-screen bg-[var(--paper)] text-[var(--ink)] flex font-sans selection:bg-[var(--green)] selection:text-[var(--ink)] transition-colors'
+          : 'min-h-screen bg-[#F8FAFC] dark:bg-[#070A12] text-slate-900 dark:text-slate-100 flex font-sans selection:bg-cyan-500/30 selection:text-cyan-700 dark:selection:text-cyan-200 transition-colors'
+      }
+    >
       {/* Skip to main content link (Accessibility — ui-ux-pro-max) */}
       <a
         href="#main-workspace"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-cyan-600 focus:text-white focus:text-xs focus:font-semibold"
+        className={
+          isTactile
+            ? 'sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-[var(--green)] focus:text-[var(--ink)] focus:border focus:border-[var(--stroke-on)] focus:text-xs focus:font-semibold'
+            : 'sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-cyan-600 focus:text-white focus:text-xs focus:font-semibold'
+        }
       >
         Bỏ qua mục lục, tới nội dung chính
       </a>
@@ -350,28 +410,66 @@ export default function App() {
           className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6"
         >
           {/* Topic Banner Header */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800/80">
-            <div>
-              <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                <span className="p-1.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
-                  {topicData.icon}
-                </span>
-                <span className="text-xs font-mono uppercase tracking-wider text-cyan-600 dark:text-cyan-400 font-semibold">
-                  Trụ Cột Kiến Trúc
-                </span>
-                <span className="text-slate-400 dark:text-slate-600">·</span>
-                <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-                  7 Phân Khu &amp; Feynman Slide Lab
-                </span>
+          {isTactile ? (
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-[var(--line-strong)]">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2 mb-2">
+                  <span className="p-1.5 rounded-[var(--radius-sm)] bg-[var(--sand)] border border-[var(--line-strong)] dark:border-[var(--tone-amber)]">
+                    {topicData.icon}
+                  </span>
+                  <span className="tactile-tag tactile-tag--sand font-mono">
+                    10 phút
+                  </span>
+                  <span className="tactile-tag tactile-tag--mint font-mono">
+                    10 slides
+                  </span>
+                  <span className="tactile-tag tactile-tag--violet">
+                    7 phân khu
+                  </span>
+                </div>
+                <h1 className="text-xl sm:text-2xl font-extrabold font-display tracking-tight text-[var(--ink)] text-balance leading-[1.22]">
+                  {topicData.name}
+                </h1>
+                <p className="text-xs sm:text-sm text-[var(--muted)] mt-1.5 max-w-3xl leading-[1.65]">
+                  {topicData.tagline}
+                </p>
               </div>
-              <h1 className="text-xl sm:text-2xl font-bold font-display tracking-tight text-slate-900 dark:text-white text-balance">
-                {topicData.name}
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-3xl leading-relaxed">
-                {topicData.tagline}
-              </p>
+
+              <div className="shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleOpenSlideAt(0)}
+                  className="tactile-pop inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm cursor-pointer"
+                >
+                  <Presentation className="w-4 h-4 shrink-0" />
+                  <span>Mở Slide Keynote (10 phút)</span>
+                </button>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800/80">
+              <div>
+                <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                  <span className="p-1.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
+                    {topicData.icon}
+                  </span>
+                  <span className="text-xs font-mono uppercase tracking-wider text-cyan-600 dark:text-cyan-400 font-semibold">
+                    Trụ Cột Kiến Trúc
+                  </span>
+                  <span className="text-slate-400 dark:text-slate-600">·</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+                    7 Phân Khu &amp; Feynman Slide Lab
+                  </span>
+                </div>
+                <h1 className="text-xl sm:text-2xl font-bold font-display tracking-tight text-slate-900 dark:text-white text-balance">
+                  {topicData.name}
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-3xl leading-relaxed">
+                  {topicData.tagline}
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* 4-Step Feynman Concept Brief Card */}
           <FeynmanBriefCard guide={feynmanGuide} onOpenSlideAt={handleOpenSlideAt} />
@@ -437,7 +535,13 @@ export default function App() {
         </main>
 
         {/* Footer */}
-        <footer className="border-t border-slate-200 dark:border-slate-900 bg-slate-100/70 dark:bg-[#06080E] py-4 px-6 text-center text-xs text-slate-500 transition-colors">
+        <footer
+          className={
+            isTactile
+              ? 'border-t border-[var(--line)] bg-[var(--paper-2)] py-4 px-6 text-center text-xs text-[var(--muted)] transition-colors'
+              : 'border-t border-slate-200 dark:border-slate-900 bg-slate-100/70 dark:bg-[#06080E] py-4 px-6 text-center text-xs text-slate-500 transition-colors'
+          }
+        >
           <p>
             TechMaster Architect · Production Systems Engineering &amp; Feynman Mental Models
           </p>

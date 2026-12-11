@@ -10,7 +10,14 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { XCircle } from 'lucide-react';
 import { DiagramViewport } from '../diagrams/DiagramViewport';
-import { MONO_FONT, SANS_FONT, getTalkDiagramPalette, monoTextWidth } from './talk-diagram-palette';
+import {
+  DiagramToneKey,
+  MONO_FONT,
+  SANS_FONT,
+  getTalkDiagramPalette,
+  monoTextWidth,
+} from './talk-diagram-palette';
+import { TactileSvgStageBackdrop } from './tactile-svg-stage-backdrop';
 
 export type DualWriteTrapMode = 'ghost' | 'phantom';
 
@@ -23,12 +30,18 @@ const HEADER_BOTTOM = ACTOR_Y + ACTOR_H;
 const LIFELINE_BOTTOM = 264;
 const SLUG = 'talk-dual-write-trap';
 
-const LIFELINES = [
-  { id: 'order', label: 'Order Service', sublabel: 'nhận đơn', x: 120 },
-  { id: 'db', label: 'Order DB', sublabel: 'bảng orders', x: 336 },
-  { id: 'broker', label: 'Message Broker', sublabel: 'topic orders', x: 552 },
-  { id: 'inventory', label: 'Inventory', sublabel: 'giữ hàng', x: 760 },
-] as const;
+const LIFELINES: readonly {
+  id: 'order' | 'db' | 'broker' | 'inventory';
+  label: string;
+  sublabel: string;
+  x: number;
+  toneKey: DiagramToneKey;
+}[] = [
+  { id: 'order', label: 'Order Service', sublabel: 'nhận đơn', x: 120, toneKey: 'blue' },
+  { id: 'db', label: 'Order DB', sublabel: 'bảng orders', x: 336, toneKey: 'purple' },
+  { id: 'broker', label: 'Message Broker', sublabel: 'topic orders', x: 552, toneKey: 'orange' },
+  { id: 'inventory', label: 'Inventory', sublabel: 'giữ hàng', x: 760, toneKey: 'green' },
+];
 
 const FAILED_FIXES = [
   {
@@ -74,11 +87,20 @@ export const DualWriteTrapDiagram: React.FC<{
     </marker>
   );
 
-  const renderLabel = (text: string, x: number, y: number, color: string) => {
-    const w = monoTextWidth(text, 10) + 14;
+  const renderLabel = (text: string, x: number, y: number, color: string, isProse = false) => {
+    const w = monoTextWidth(text, 10) + 16;
     return (
       <g>
-        <rect x={x - w / 2} y={y - 12} width={w} height="16" rx="2" fill={palette.paper} />
+        <rect
+          x={x - w / 2}
+          y={y - 12}
+          width={w}
+          height="17"
+          rx="3"
+          fill={palette.paper}
+          stroke={palette.rule}
+          strokeWidth="0.7"
+        />
         <text
           x={x}
           y={y}
@@ -86,7 +108,7 @@ export const DualWriteTrapDiagram: React.FC<{
           fill={color}
           fontSize="10"
           fontWeight="700"
-          fontFamily={MONO_FONT}
+          fontFamily={isProse ? SANS_FONT : MONO_FONT}
         >
           {text}
         </text>
@@ -96,7 +118,8 @@ export const DualWriteTrapDiagram: React.FC<{
 
   const renderStepBadge = (num: string, cx: number, cy: number, color: string) => (
     <g>
-      <circle cx={cx} cy={cy} r="10" fill={color} />
+      <circle cx={cx + 1.5} cy={cy + 2} r="10" fill={palette.dropShadow} opacity={palette.dropShadowOpacity} />
+      <circle cx={cx} cy={cy} r="10" fill={color} stroke={palette.inkStroke} strokeWidth="1.2" />
       <text
         x={cx}
         y={cy + 3.5}
@@ -111,96 +134,116 @@ export const DualWriteTrapDiagram: React.FC<{
     </g>
   );
 
-  const renderCrashMark = (cx: number, cy: number, label: string) => (
-    <g>
-      <circle cx={cx} cy={cy} r="12" fill={palette.paper} stroke={palette.danger} strokeWidth="2" />
-      <path
-        d={`M${cx - 5},${cy - 5} L${cx + 5},${cy + 5} M${cx + 5},${cy - 5} L${cx - 5},${cy + 5}`}
-        stroke={palette.danger}
-        strokeWidth="2.2"
-        strokeLinecap="round"
-      />
-      <rect
-        x={cx + 18}
-        y={cy - 10}
-        width={monoTextWidth(label, 10) + 12}
-        height="20"
-        rx="4"
-        fill={palette.dangerWash}
-        stroke={palette.danger}
-        strokeOpacity="0.45"
-        strokeWidth="1"
-      />
-      <text
-        x={cx + 24}
-        y={cy + 3.5}
-        fill={palette.danger}
-        fontSize="10"
-        fontWeight="700"
-        fontFamily={MONO_FONT}
-      >
-        {label}
-      </text>
-    </g>
-  );
+  const renderCrashMark = (cx: number, cy: number, label: string) => {
+    const redTone = palette.tones.red;
+    const pillW = monoTextWidth(label, 10) + 14;
+    return (
+      <g>
+        <circle cx={cx + 1.5} cy={cy + 2} r="12" fill={palette.dropShadow} opacity={palette.dropShadowOpacity} />
+        <circle cx={cx} cy={cy} r="12" fill={redTone.badgeBg} stroke={palette.danger} strokeWidth="2" />
+        <path
+          d={`M${cx - 5},${cy - 5} L${cx + 5},${cy + 5} M${cx + 5},${cy - 5} L${cx - 5},${cy + 5}`}
+          stroke={palette.danger}
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        />
+        <rect
+          x={cx + 18}
+          y={cy - 10}
+          width={pillW}
+          height="20"
+          rx="4"
+          transform="translate(1.5 2)"
+          fill={palette.dropShadow}
+          opacity={palette.dropShadowOpacity}
+        />
+        <rect
+          x={cx + 18}
+          y={cy - 10}
+          width={pillW}
+          height="20"
+          rx="4"
+          fill={redTone.fill}
+          stroke={redTone.stroke}
+          strokeWidth="1.5"
+        />
+        <text
+          x={cx + 25}
+          y={cy + 3.5}
+          fill={redTone.ink}
+          fontSize="10"
+          fontWeight="700"
+          fontFamily={MONO_FONT}
+        >
+          {label}
+        </text>
+      </g>
+    );
+  };
 
-  const renderOutcomeCard = (x: number, y: number, title: string, sub: string) => (
-    <g>
-      <rect x={x - 76} y={y - 22} width="152" height="44" rx="6" fill={palette.paper} />
-      <rect
-        x={x - 76}
-        y={y - 22}
-        width="152"
-        height="44"
-        rx="6"
-        fill={palette.dangerWash}
-        stroke={palette.danger}
-        strokeWidth="1.5"
-      />
-      <text
-        x={x}
-        y={y - 3}
-        textAnchor="middle"
-        fill={palette.danger}
-        fontSize="11"
-        fontWeight="700"
-        fontFamily={MONO_FONT}
-        letterSpacing="0.06em"
-      >
-        {title}
-      </text>
-      <text
-        x={x}
-        y={y + 13}
-        textAnchor="middle"
-        fill={palette.ink}
-        fontSize="10"
-        fontWeight="600"
-        fontFamily={SANS_FONT}
-      >
-        {sub}
-      </text>
-    </g>
-  );
+  const renderOutcomeCard = (x: number, y: number, title: string, sub: string) => {
+    const redTone = palette.tones.red;
+    return (
+      <g>
+        <rect
+          x={x - 76}
+          y={y - 22}
+          width="152"
+          height="44"
+          rx="6"
+          transform="translate(2 3)"
+          fill={palette.dropShadow}
+          opacity={palette.dropShadowOpacity}
+        />
+        <rect
+          x={x - 76}
+          y={y - 22}
+          width="152"
+          height="44"
+          rx="6"
+          fill={redTone.fill}
+          stroke={redTone.stroke}
+          strokeWidth="1.8"
+        />
+        <text
+          x={x}
+          y={y - 3}
+          textAnchor="middle"
+          fill={redTone.ink}
+          fontSize="11"
+          fontWeight="700"
+          fontFamily={MONO_FONT}
+          letterSpacing="0.06em"
+        >
+          {title}
+        </text>
+        <text
+          x={x}
+          y={y + 13}
+          textAnchor="middle"
+          fill={palette.ink}
+          fontSize="10"
+          fontWeight="600"
+          fontFamily={SANS_FONT}
+        >
+          {sub}
+        </text>
+      </g>
+    );
+  };
 
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-3">
       {/* Top 2-Way Toggle Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div
-          role="tablist"
-          aria-label="Chọn chiều Dual-Write"
-          className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
-        >
+        <div role="tablist" aria-label="Chọn chiều Dual-Write" className="inline-flex items-center gap-1.5">
           <button
             type="button"
             role="tab"
             aria-selected={trapMode === 'ghost'}
             onClick={() => setTrapMode('ghost')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 ${
-              trapMode === 'ghost'
-                ? 'bg-rose-600 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            className={`px-3 py-1.5 text-xs whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--green-3)] ${
+              trapMode === 'ghost' ? 'tactile-pop' : 'tactile-ghost'
             }`}
           >
             1 · DB trước → Ghost
@@ -210,17 +253,15 @@ export const DualWriteTrapDiagram: React.FC<{
             role="tab"
             aria-selected={trapMode === 'phantom'}
             onClick={() => setTrapMode('phantom')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 ${
-              trapMode === 'phantom'
-                ? 'bg-rose-600 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            className={`px-3 py-1.5 text-xs whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--green-3)] ${
+              trapMode === 'phantom' ? 'tactile-pop' : 'tactile-ghost'
             }`}
           >
             2 · Broker trước → Phantom
           </button>
         </div>
 
-        <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 hidden sm:inline whitespace-nowrap">
+        <span className="text-[11px] font-mono text-[var(--muted)] hidden sm:inline whitespace-nowrap">
           Đảo thứ tự vẫn còn khe hở giữa 2 hệ thống
         </span>
       </div>
@@ -265,7 +306,9 @@ export const DualWriteTrapDiagram: React.FC<{
               {openMarker('open-link', palette.link)}
             </defs>
 
-            <rect x="0" y="0" width={CANVAS_WIDTH} height={CANVAS_HEIGHT} fill={palette.paper} data-export-bg="true" />
+            <g data-export-bg="true">
+              <TactileSvgStageBackdrop idPrefix="dwt" width={CANVAS_WIDTH} height={CANVAS_HEIGHT} palette={palette} />
+            </g>
 
             {/* Lifelines */}
             {LIFELINES.map((ll) => (
@@ -317,7 +360,7 @@ export const DualWriteTrapDiagram: React.FC<{
                 {/* Cross on broken publish */}
                 <circle cx="336" cy="208" r="9" fill={palette.paper} stroke={palette.danger} strokeWidth="1.4" />
                 <path d="M332,204 L340,212 M340,204 L332,212" stroke={palette.danger} strokeWidth="1.8" strokeLinecap="round" />
-                {renderLabel('publish bị mất', 444, 196, palette.danger)}
+                {renderLabel('publish bị mất', 444, 196, palette.danger, true)}
 
                 {/* Outcome on Inventory */}
                 {renderOutcomeCard(760, 208, 'GHOST ORDER', 'DB có · Kho không biết')}
@@ -351,7 +394,7 @@ export const DualWriteTrapDiagram: React.FC<{
                   strokeDasharray="5 4"
                   markerEnd={`url(#${SLUG}-open-link)`}
                 />
-                {renderLabel('ĐÃ TRỪ KHO', 656, 108, palette.link)}
+                {renderLabel('ĐÃ TRỪ KHO', 656, 108, palette.link, true)}
 
                 {/* Step 2: Order Service -> Order DB ROLLBACK */}
                 <rect x="116" y="184" width="8" height="28" rx="1.5" fill={palette.activationFill} stroke={palette.danger} strokeWidth="0.9" />
@@ -380,18 +423,28 @@ export const DualWriteTrapDiagram: React.FC<{
               const isDangerActor =
                 (trapMode === 'ghost' && ll.id === 'inventory') ||
                 (trapMode === 'phantom' && (ll.id === 'db' || ll.id === 'inventory'));
+              const tone = isDangerActor ? palette.tones.red : palette.tones[ll.toneKey];
               return (
                 <g key={`actor-${ll.id}`}>
-                  <rect x={boxX} y={ACTOR_Y} width={ACTOR_W} height={ACTOR_H} rx="6" fill={palette.paper} />
                   <rect
                     x={boxX}
                     y={ACTOR_Y}
                     width={ACTOR_W}
                     height={ACTOR_H}
                     rx="6"
-                    fill="transparent"
-                    stroke={isDangerActor ? palette.danger : palette.rule}
-                    strokeWidth={isDangerActor ? 1.5 : 1}
+                    transform="translate(2 3)"
+                    fill={palette.dropShadow}
+                    opacity={palette.dropShadowOpacity}
+                  />
+                  <rect
+                    x={boxX}
+                    y={ACTOR_Y}
+                    width={ACTOR_W}
+                    height={ACTOR_H}
+                    rx="6"
+                    fill={tone.fill}
+                    stroke={tone.stroke}
+                    strokeWidth="1.8"
                   />
                   <text
                     x={ll.x}
@@ -408,9 +461,10 @@ export const DualWriteTrapDiagram: React.FC<{
                     x={ll.x}
                     y={ACTOR_Y + 32}
                     textAnchor="middle"
-                    fill={palette.muted}
-                    fontSize="9"
-                    fontFamily={MONO_FONT}
+                    fill={tone.ink}
+                    fontSize="9.5"
+                    fontWeight="600"
+                    fontFamily={SANS_FONT}
                   >
                     {ll.sublabel}
                   </text>
@@ -432,17 +486,15 @@ export const DualWriteTrapDiagram: React.FC<{
                 type="button"
                 onClick={() => setSelectedFixId((prev) => (prev === fix.id ? null : fix.id))}
                 aria-pressed={isSelected}
-                className={`px-3.5 py-2.5 rounded-xl border text-left transition-colors flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 ${
-                  isSelected
-                    ? 'bg-rose-50/90 dark:bg-rose-950/30 border-rose-400 dark:border-rose-700'
-                    : 'bg-slate-50 dark:bg-[#0F1627] border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                className={`px-3.5 py-2.5 text-left flex items-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--green-3)] ${
+                  isSelected ? 'tactile-pop' : 'tactile-ghost'
                 }`}
               >
-                <XCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                <XCircle className="w-4 h-4 text-[var(--red-danger)] shrink-0" />
                 <div className="min-w-0 text-xs sm:text-[13px] leading-snug truncate">
-                  <span className="font-bold text-slate-900 dark:text-white">{fix.label}</span>
-                  <span className="mx-1.5 text-slate-400">→</span>
-                  <span className="text-slate-600 dark:text-slate-300 font-medium">{fix.shortWhy}</span>
+                  <span className="font-bold text-[var(--ink)]">{fix.label}</span>
+                  <span className="mx-1.5 text-[var(--muted)]">→</span>
+                  <span className="text-[var(--ink-2)] font-medium">{fix.shortWhy}</span>
                 </div>
               </button>
             );
@@ -451,14 +503,14 @@ export const DualWriteTrapDiagram: React.FC<{
 
         {/* Optional 1-line reveal ONLY when presenter clicks a failed-fix chip */}
         {selectedFix && (
-          <div className="rounded-lg px-3.5 py-2 bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/50 text-xs text-rose-900 dark:text-rose-200 flex items-center justify-between gap-2">
+          <div className="rounded-xl px-3.5 py-2.5 bg-[var(--paper-2)] border border-[var(--line)] text-xs text-[var(--ink)] flex items-center justify-between gap-2">
             <span>
-              <strong className="font-semibold">{selectedFix.label}:</strong> {selectedFix.detail}
+              <strong className="font-semibold text-[var(--red-ink)]">{selectedFix.label}:</strong> {selectedFix.detail}
             </span>
             <button
               type="button"
               onClick={() => setSelectedFixId(null)}
-              className="text-[11px] font-mono text-rose-700 dark:text-rose-300 hover:underline shrink-0"
+              className="tactile-ghost px-2 py-0.5 text-[11px] font-mono shrink-0 cursor-pointer"
             >
               Ẩn
             </button>

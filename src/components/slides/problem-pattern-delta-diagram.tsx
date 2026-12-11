@@ -10,7 +10,14 @@
 
 import React, { useMemo, useRef, useState } from 'react';
 import { DiagramViewport } from '../diagrams/DiagramViewport';
-import { MONO_FONT, SANS_FONT, getTalkDiagramPalette, monoTextWidth } from './talk-diagram-palette';
+import {
+  DiagramToneKey,
+  MONO_FONT,
+  SANS_FONT,
+  getTalkDiagramPalette,
+  monoTextWidth,
+} from './talk-diagram-palette';
+import { TactileSvgStageBackdrop } from './tactile-svg-stage-backdrop';
 
 export type DeltaFocusMode = 'compare' | 'problem' | 'pattern';
 
@@ -19,11 +26,9 @@ const CANVAS_HEIGHT = 408;
 const SLUG = 'talk-outbox-delta';
 
 const TAB_BUTTON =
-  'px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500';
-const TAB_SELECTED =
-  'bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 border-cyan-600 dark:border-cyan-500';
-const TAB_IDLE =
-  'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800';
+  'px-3 py-1.5 text-xs whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--green-3)]';
+const TAB_SELECTED = 'tactile-pop';
+const TAB_IDLE = 'tactile-ghost';
 
 interface DeltaNodeProps {
   x: number;
@@ -33,12 +38,12 @@ interface DeltaNodeProps {
   tag: string;
   title: string;
   subtitle: string;
-  stroke: string;
-  fill?: string;
+  toneKey: DiagramToneKey;
   dashed?: boolean;
   strokeWidth?: number;
   dimmed?: boolean;
   subtitleColor?: string;
+  subtitleIsProse?: boolean;
 }
 
 export const ProblemPatternDeltaDiagram: React.FC<{
@@ -57,19 +62,30 @@ export const ProblemPatternDeltaDiagram: React.FC<{
   const renderNode = (node: DeltaNodeProps) => {
     const cx = node.x + node.w / 2;
     const tagW = monoTextWidth(node.tag, 7) + 10;
+    const tone = palette.tones[node.toneKey];
     return (
-      <g key={`${node.x}-${node.y}-${node.title}`} opacity={node.dimmed ? 0.55 : 1}>
-        {/* Opaque paper mask */}
-        <rect x={node.x} y={node.y} width={node.w} height={node.h} rx="6" fill={palette.paper} />
+      <g key={`${node.x}-${node.y}-${node.title}`} opacity={node.dimmed ? 0.62 : 1}>
+        {/* Tactile hard-offset shadow */}
         <rect
           x={node.x}
           y={node.y}
           width={node.w}
           height={node.h}
           rx="6"
-          fill={node.fill ?? 'transparent'}
-          stroke={node.stroke}
-          strokeWidth={node.strokeWidth ?? 1.1}
+          transform="translate(2 3)"
+          fill={palette.dropShadow}
+          opacity={palette.dropShadowOpacity}
+        />
+        {/* Primary tactile node surface */}
+        <rect
+          x={node.x}
+          y={node.y}
+          width={node.w}
+          height={node.h}
+          rx="6"
+          fill={tone.fill}
+          stroke={tone.stroke}
+          strokeWidth={node.strokeWidth ?? 1.8}
           strokeDasharray={node.dashed ? '5 3' : undefined}
         />
         {/* Type tag */}
@@ -77,19 +93,20 @@ export const ProblemPatternDeltaDiagram: React.FC<{
           x={node.x + 8}
           y={node.y + 6}
           width={tagW}
-          height="12"
-          rx="2"
-          fill={palette.paper}
-          stroke={palette.muted}
-          strokeOpacity="0.45"
-          strokeWidth="0.8"
+          height="13"
+          rx="3"
+          fill={tone.badgeBg}
+          stroke={tone.stroke}
+          strokeOpacity="0.35"
+          strokeWidth="0.9"
         />
         <text
           x={node.x + 8 + tagW / 2}
-          y={node.y + 14.5}
+          y={node.y + 15}
           textAnchor="middle"
-          fill={palette.muted}
+          fill={tone.ink}
           fontSize="7"
+          fontWeight="700"
           fontFamily={MONO_FONT}
           letterSpacing="0.08em"
         >
@@ -112,10 +129,10 @@ export const ProblemPatternDeltaDiagram: React.FC<{
           x={cx}
           y={node.y + node.h - 7}
           textAnchor="middle"
-          fill={node.subtitleColor ?? palette.muted}
+          fill={node.subtitleColor ?? tone.ink}
           fontSize="9"
-          fontWeight={node.subtitleColor ? '700' : '500'}
-          fontFamily={MONO_FONT}
+          fontWeight={node.subtitleColor ? '700' : '600'}
+          fontFamily={node.subtitleIsProse ? SANS_FONT : MONO_FONT}
         >
           {node.subtitle}
         </text>
@@ -124,13 +141,22 @@ export const ProblemPatternDeltaDiagram: React.FC<{
   };
 
   const renderEdgeLabel = (text: string, x: number, y: number, color: string) => {
-    const w = monoTextWidth(text, 8.5) + 10;
+    const w = monoTextWidth(text, 8.5) + 12;
     return (
       <g>
-        <rect x={x - w / 2} y={y - 9.5} width={w} height="13" rx="2" fill={palette.paper} />
+        <rect
+          x={x - w / 2}
+          y={y - 9.5}
+          width={w}
+          height="14"
+          rx="3"
+          fill={palette.paper}
+          stroke={palette.rule}
+          strokeWidth="0.7"
+        />
         <text
           x={x}
-          y={y}
+          y={y + 0.5}
           textAnchor="middle"
           fill={color}
           fontSize="8.5"
@@ -150,10 +176,10 @@ export const ProblemPatternDeltaDiagram: React.FC<{
     </marker>
   );
 
-  const deltaItems = [
-    { badge: '+', title: 'outbox', sub: 'cùng DB', color: palette.link },
-    { badge: '+', title: 'Relay', sub: 'gửi ngoài TX', color: palette.link },
-    { badge: '1', title: 'ACID TX', sub: 'cùng commit', color: palette.success },
+  const deltaItems: { badge: string; title: string; sub: string; toneKey: DiagramToneKey }[] = [
+    { badge: '+', title: 'outbox', sub: 'cùng DB', toneKey: 'purple' },
+    { badge: '+', title: 'Relay', sub: 'gửi ngoài TX', toneKey: 'yellow' },
+    { badge: '1', title: 'ACID TX', sub: 'cùng commit', toneKey: 'green' },
   ];
 
   return (
@@ -181,8 +207,10 @@ export const ProblemPatternDeltaDiagram: React.FC<{
           ))}
         </div>
 
-        <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 hidden sm:inline whitespace-nowrap">
-          Nhấn <strong className="text-slate-700 dark:text-slate-200">N</strong> để mở kịch bản nói (#8842)
+        <span className="text-[11px] font-mono text-[var(--muted)] hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap">
+          <span>Nhấn</span>
+          <kbd className="tactile-kbd">N</kbd>
+          <span>để mở kịch bản nói (#8842)</span>
         </span>
       </div>
 
@@ -228,7 +256,9 @@ export const ProblemPatternDeltaDiagram: React.FC<{
               {marker('arrow-danger', palette.danger)}
             </defs>
 
-            <rect x="0" y="0" width={CANVAS_WIDTH} height={CANVAS_HEIGHT} fill={palette.paper} data-export-bg="true" />
+            <g data-export-bg="true">
+              <TactileSvgStageBackdrop idPrefix="ppd" width={CANVAS_WIDTH} height={CANVAS_HEIGHT} palette={palette} />
+            </g>
 
             {/* ================= LEFT PANEL: BEFORE (DUAL-WRITE) ================= */}
             <g
@@ -244,19 +274,21 @@ export const ProblemPatternDeltaDiagram: React.FC<{
                 y="16"
                 width="388"
                 height="340"
-                rx="8"
-                fill="transparent"
+                rx="10"
+                fill={palette.paper}
+                fillOpacity="0.45"
                 stroke={focusMode === 'problem' ? palette.danger : palette.rule}
-                strokeWidth={focusMode === 'problem' ? 1.5 : 1}
+                strokeWidth={focusMode === 'problem' ? 1.8 : 1.2}
               />
+              <rect x="26" y="25" width="228" height="17" rx="3" fill={palette.tones.red.fill} stroke={palette.tones.red.stroke} strokeOpacity="0.4" strokeWidth="0.9" />
               <text
-                x="32"
-                y="38"
-                fill={palette.danger}
+                x="34"
+                y="37"
+                fill={palette.tones.red.ink}
                 fontSize="9.5"
                 fontWeight="700"
                 fontFamily={MONO_FONT}
-                letterSpacing="0.12em"
+                letterSpacing="0.1em"
               >
                 TRƯỚC · DUAL-WRITE (2 LỆNH RỜI)
               </text>
@@ -319,7 +351,7 @@ export const ProblemPatternDeltaDiagram: React.FC<{
                 tag: 'SVC',
                 title: 'Order Service',
                 subtitle: 'POST #8842',
-                stroke: palette.ink,
+                toneKey: 'blue',
               })}
               {renderNode({
                 x: 244,
@@ -329,8 +361,7 @@ export const ProblemPatternDeltaDiagram: React.FC<{
                 tag: 'DB',
                 title: 'Order DB',
                 subtitle: '✓ ĐÃ LƯU ĐƠN',
-                stroke: palette.success,
-                fill: palette.successWash,
+                toneKey: 'purple',
                 subtitleColor: palette.success,
               })}
               {renderNode({
@@ -341,8 +372,7 @@ export const ProblemPatternDeltaDiagram: React.FC<{
                 tag: 'BROKER',
                 title: 'Message Broker',
                 subtitle: '✕ KHÔNG NHẬN TIN',
-                stroke: palette.danger,
-                fill: palette.dangerWash,
+                toneKey: 'red',
                 dashed: true,
                 subtitleColor: palette.danger,
               })}
@@ -354,7 +384,7 @@ export const ProblemPatternDeltaDiagram: React.FC<{
                 tag: 'CONSUMER',
                 title: 'Inventory',
                 subtitle: 'GHOST ORDER',
-                stroke: palette.danger,
+                toneKey: 'red',
                 dashed: true,
                 dimmed: true,
                 subtitleColor: palette.danger,
@@ -373,10 +403,20 @@ export const ProblemPatternDeltaDiagram: React.FC<{
                 y="16"
                 width="120"
                 height="340"
-                rx="8"
-                fill={palette.tagFill}
-                stroke={palette.rule}
-                strokeWidth="1"
+                rx="10"
+                transform="translate(2 3)"
+                fill={palette.dropShadow}
+                opacity={palette.dropShadowOpacity * 0.75}
+              />
+              <rect
+                x="420"
+                y="16"
+                width="120"
+                height="340"
+                rx="10"
+                fill={palette.frameFill}
+                stroke={palette.inkStroke}
+                strokeWidth="1.4"
               />
               <text
                 x="480"
@@ -393,6 +433,7 @@ export const ProblemPatternDeltaDiagram: React.FC<{
 
               {deltaItems.map((item, idx) => {
                 const topY = 68 + idx * 96;
+                const itemTone = palette.tones[item.toneKey];
                 return (
                   <g key={item.title}>
                     {idx > 0 && (
@@ -411,15 +452,25 @@ export const ProblemPatternDeltaDiagram: React.FC<{
                       width="24"
                       height="24"
                       rx="6"
-                      fill={palette.paper}
-                      stroke={item.color}
-                      strokeWidth="1.4"
+                      transform="translate(1.5 2)"
+                      fill={palette.dropShadow}
+                      opacity={palette.dropShadowOpacity}
+                    />
+                    <rect
+                      x="468"
+                      y={topY}
+                      width="24"
+                      height="24"
+                      rx="6"
+                      fill={itemTone.fill}
+                      stroke={itemTone.stroke}
+                      strokeWidth="1.5"
                     />
                     <text
                       x="480"
-                      y={topY + 16}
+                      y={topY + 16.5}
                       textAnchor="middle"
-                      fill={item.color}
+                      fill={itemTone.ink}
                       fontSize="13"
                       fontWeight="700"
                       fontFamily={MONO_FONT}
@@ -442,8 +493,9 @@ export const ProblemPatternDeltaDiagram: React.FC<{
                       y={topY + 60}
                       textAnchor="middle"
                       fill={palette.muted}
-                      fontSize="9.5"
-                      fontFamily={MONO_FONT}
+                      fontSize="10"
+                      fontWeight="500"
+                      fontFamily={SANS_FONT}
                     >
                       {item.sub}
                     </text>
@@ -466,19 +518,21 @@ export const ProblemPatternDeltaDiagram: React.FC<{
                 y="16"
                 width="388"
                 height="340"
-                rx="8"
-                fill="transparent"
-                stroke={focusMode === 'pattern' ? palette.link : palette.rule}
-                strokeWidth={focusMode === 'pattern' ? 1.5 : 1}
+                rx="10"
+                fill={palette.paper}
+                fillOpacity="0.45"
+                stroke={focusMode === 'pattern' ? palette.inkStrokeOn : palette.rule}
+                strokeWidth={focusMode === 'pattern' ? 1.8 : 1.2}
               />
+              <rect x="566" y="25" width="204" height="17" rx="3" fill={palette.tones.green.fill} stroke={palette.tones.green.stroke} strokeOpacity="0.4" strokeWidth="0.9" />
               <text
-                x="572"
-                y="38"
-                fill={palette.success}
+                x="574"
+                y="37"
+                fill={palette.tones.green.ink}
                 fontSize="9.5"
                 fontWeight="700"
                 fontFamily={MONO_FONT}
-                letterSpacing="0.12em"
+                letterSpacing="0.1em"
               >
                 SAU · TRANSACTIONAL OUTBOX
               </text>
@@ -491,8 +545,9 @@ export const ProblemPatternDeltaDiagram: React.FC<{
                 height="104"
                 rx="8"
                 fill={palette.successWash}
+                fillOpacity="0.82"
                 stroke={palette.success}
-                strokeWidth="1.4"
+                strokeWidth="1.5"
                 strokeDasharray="6 4"
               />
               <text
@@ -572,7 +627,8 @@ export const ProblemPatternDeltaDiagram: React.FC<{
                 tag: 'SVC',
                 title: 'Order Service',
                 subtitle: '1 TX duy nhất',
-                stroke: palette.ink,
+                toneKey: 'blue',
+                subtitleIsProse: true,
               })}
               {renderNode({
                 x: 724,
@@ -582,7 +638,7 @@ export const ProblemPatternDeltaDiagram: React.FC<{
                 tag: 'TABLE',
                 title: 'orders',
                 subtitle: '#8842',
-                stroke: palette.success,
+                toneKey: 'purple',
               })}
               {renderNode({
                 x: 828,
@@ -592,9 +648,7 @@ export const ProblemPatternDeltaDiagram: React.FC<{
                 tag: 'TABLE',
                 title: 'outbox',
                 subtitle: 'PENDING',
-                stroke: palette.link,
-                strokeWidth: 1.5,
-                subtitleColor: palette.link,
+                toneKey: 'purple',
               })}
               {renderNode({
                 x: 724,
@@ -604,8 +658,8 @@ export const ProblemPatternDeltaDiagram: React.FC<{
                 tag: 'WORKER',
                 title: 'Relay',
                 subtitle: 'retry bền',
-                stroke: palette.link,
-                strokeWidth: 1.5,
+                toneKey: 'yellow',
+                subtitleIsProse: true,
               })}
               {renderNode({
                 x: 828,
@@ -615,7 +669,7 @@ export const ProblemPatternDeltaDiagram: React.FC<{
                 tag: 'BROKER',
                 title: 'Broker',
                 subtitle: 'JetStream',
-                stroke: palette.ink,
+                toneKey: 'orange',
               })}
               {renderNode({
                 x: 724,
@@ -625,16 +679,15 @@ export const ProblemPatternDeltaDiagram: React.FC<{
                 tag: 'CONSUMER',
                 title: 'Inventory',
                 subtitle: 'Idempotent · 1x',
-                stroke: palette.success,
-                fill: palette.successWash,
-                subtitleColor: palette.success,
+                toneKey: 'green',
               })}
             </g>
 
             {/* ================= BOTTOM LEGEND STRIP ================= */}
             <g transform="translate(0, 368)">
-              <line x1="20" y1="0" x2={CANVAS_WIDTH - 20} y2="0" stroke={palette.rule} strokeWidth="0.8" />
-              <text x="24" y="24" fill={palette.muted} fontSize="8.5" fontFamily={MONO_FONT} letterSpacing="0.14em">
+              <rect x="0" y="0" width={CANVAS_WIDTH} height="40" fill={palette.paper} fillOpacity="0.86" />
+              <line x1="20" y1="0" x2={CANVAS_WIDTH - 20} y2="0" stroke={palette.rule} strokeWidth="0.9" />
+              <text x="24" y="24" fill={palette.muted} fontSize="8.5" fontWeight="700" fontFamily={MONO_FONT} letterSpacing="0.14em">
                 CHÚ GIẢI
               </text>
 
@@ -644,10 +697,10 @@ export const ProblemPatternDeltaDiagram: React.FC<{
                 x2="140"
                 y2="21"
                 stroke={palette.link}
-                strokeWidth="1.6"
+                strokeWidth="1.8"
                 markerEnd={`url(#${SLUG}-arrow-link)`}
               />
-              <text x="150" y="24.5" fill={palette.muted} fontSize="10" fontFamily={MONO_FONT}>
+              <text x="150" y="24.5" fill={palette.muted} fontSize="10.5" fontFamily={SANS_FONT}>
                 Luồng Outbox / Relay
               </text>
 
@@ -657,11 +710,11 @@ export const ProblemPatternDeltaDiagram: React.FC<{
                 x2="344"
                 y2="21"
                 stroke={palette.danger}
-                strokeWidth="1.6"
+                strokeWidth="1.8"
                 strokeDasharray="5 4"
                 markerEnd={`url(#${SLUG}-arrow-danger)`}
               />
-              <text x="354" y="24.5" fill={palette.muted} fontSize="10" fontFamily={MONO_FONT}>
+              <text x="354" y="24.5" fill={palette.muted} fontSize="10.5" fontFamily={SANS_FONT}>
                 Đứt gãy khi crash
               </text>
 
@@ -673,9 +726,10 @@ export const ProblemPatternDeltaDiagram: React.FC<{
                 rx="4"
                 fill={palette.successWash}
                 stroke={palette.success}
+                strokeWidth="1.3"
                 strokeDasharray="5 3"
               />
-              <text x="542" y="24.5" fill={palette.muted} fontSize="10" fontFamily={MONO_FONT}>
+              <text x="542" y="24.5" fill={palette.muted} fontSize="10.5" fontFamily={SANS_FONT}>
                 Cùng commit hoặc cùng rollback
               </text>
             </g>

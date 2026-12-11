@@ -4,12 +4,19 @@
  *
  * Transactional Outbox data-flow diagram for the talk deck, drawn to diagram-design rules
  * (.skills/diagram-design/references/primitives-core.md): orthogonal r=8 connectors drawn before
- * nodes, fanned ports, masked caps labels, dashed transaction zones, one italic-serif callout.
+ * nodes, fanned ports, masked caps labels, dashed transaction zones, one italic editorial callout.
  */
 
 import React, { useMemo, useRef, useState } from 'react';
 import { DiagramViewport } from '../diagrams/DiagramViewport';
-import { MONO_FONT, SANS_FONT, getTalkDiagramPalette, monoTextWidth } from './talk-diagram-palette';
+import {
+  DiagramToneKey,
+  MONO_FONT,
+  SANS_FONT,
+  getTalkDiagramPalette,
+  monoTextWidth,
+} from './talk-diagram-palette';
+import { TactileSvgStageBackdrop } from './tactile-svg-stage-backdrop';
 
 export type OutboxFlowStep = 0 | 1 | 2 | 3;
 
@@ -17,7 +24,6 @@ const CANVAS_WIDTH = 960;
 const CANVAS_HEIGHT = 440;
 const LEGEND_Y = 408;
 const ARROW_LABEL_SIZE = 9;
-const SERIF_FONT = "Georgia, 'Times New Roman', serif";
 const SLUG = 'talk-outbox-flow';
 
 interface FlowNode {
@@ -30,6 +36,8 @@ interface FlowNode {
   tag: string;
   title: string;
   subtitle: string;
+  toneKey: DiagramToneKey;
+  subtitleIsProse?: boolean;
 }
 
 interface FlowEdge {
@@ -74,6 +82,7 @@ const NODES: FlowNode[] = [
     tag: 'SVC',
     title: 'Order Service',
     subtitle: 'POST /orders #8842',
+    toneKey: 'blue',
   },
   {
     id: 'orders',
@@ -85,6 +94,7 @@ const NODES: FlowNode[] = [
     tag: 'TABLE',
     title: 'orders',
     subtitle: 'INSERT đơn #8842',
+    toneKey: 'purple',
   },
   {
     id: 'outbox',
@@ -96,6 +106,7 @@ const NODES: FlowNode[] = [
     tag: 'TABLE',
     title: 'outbox',
     subtitle: 'OrderCreated · PENDING',
+    toneKey: 'purple',
   },
   {
     id: 'relay',
@@ -107,6 +118,8 @@ const NODES: FlowNode[] = [
     tag: 'WORKER',
     title: 'Relay',
     subtitle: 'tiến trình riêng',
+    toneKey: 'yellow',
+    subtitleIsProse: true,
   },
   {
     id: 'broker',
@@ -118,6 +131,8 @@ const NODES: FlowNode[] = [
     tag: 'BROKER',
     title: 'Message Broker',
     subtitle: 'lưu bền · gửi lại',
+    toneKey: 'orange',
+    subtitleIsProse: true,
   },
   {
     id: 'inventory',
@@ -129,6 +144,8 @@ const NODES: FlowNode[] = [
     tag: 'SVC',
     title: 'Inventory Service',
     subtitle: 'ghi xong mới ACK',
+    toneKey: 'green',
+    subtitleIsProse: true,
   },
   {
     id: 'processed',
@@ -140,6 +157,7 @@ const NODES: FlowNode[] = [
     tag: 'TABLE',
     title: 'processed_events',
     subtitle: 'ON CONFLICT DO NOTHING',
+    toneKey: 'green',
   },
   {
     id: 'stock',
@@ -151,6 +169,8 @@ const NODES: FlowNode[] = [
     tag: 'TABLE',
     title: 'inventory',
     subtitle: 'giữ hàng #8842',
+    toneKey: 'green',
+    subtitleIsProse: true,
   },
 ];
 
@@ -277,11 +297,13 @@ export const OutboxFlowDiagram: React.FC<{
           rồi đánh dấu đã gửi; Inventory Service ghi processed_events và trừ tồn kho trong một transaction rồi mới ACK.
         </desc>
         <defs>
-          {marker('arrow-muted', palette.muted)}
+          {marker('arrow-ink', palette.inkStroke)}
           {marker('arrow-link', palette.link)}
         </defs>
 
-        <rect x="0" y="0" width={CANVAS_WIDTH} height={CANVAS_HEIGHT} fill={palette.paper} data-export-bg="true" />
+        <g data-export-bg="true">
+          <TactileSvgStageBackdrop idPrefix="obflow" width={CANVAS_WIDTH} height={CANVAS_HEIGHT} palette={palette} />
+        </g>
 
         {ZONES.map((zone) => {
           const active = isActive(zone.step);
@@ -293,10 +315,11 @@ export const OutboxFlowDiagram: React.FC<{
                 width={zone.w}
                 height={zone.h}
                 rx="10"
-                fill={active ? palette.successWash : 'transparent'}
+                fill={active ? palette.successWash : palette.frameFill}
+                fillOpacity={active ? 0.86 : 0.52}
                 stroke={palette.success}
-                strokeOpacity={active ? 0.9 : 0.6}
-                strokeWidth={active ? 1.6 : 1.2}
+                strokeOpacity={active ? 1 : 0.72}
+                strokeWidth={active ? 1.8 : 1.3}
                 strokeDasharray="6 4"
               />
               <text
@@ -316,16 +339,16 @@ export const OutboxFlowDiagram: React.FC<{
 
         {EDGES.map((edge) => {
           const active = isActive(edge.step);
-          const color = active ? palette.link : palette.muted;
+          const color = active ? palette.link : palette.inkStroke;
           return (
             <g key={edge.id} opacity={opacityFor(edge.step)} {...selectableProps(edge.step)}>
               <path
                 d={edge.d}
                 fill="none"
                 stroke={color}
-                strokeWidth={active ? 2 : 1.3}
+                strokeWidth={active ? 2.1 : 1.5}
                 strokeDasharray={edge.dashed ? '5 4' : undefined}
-                markerEnd={`url(#${SLUG}-arrow-${active ? 'link' : 'muted'})`}
+                markerEnd={`url(#${SLUG}-arrow-${active ? 'link' : 'ink'})`}
               />
               {active && edge.token && (
                 <circle
@@ -342,20 +365,22 @@ export const OutboxFlowDiagram: React.FC<{
               {edge.label && (
                 <>
                   <rect
-                    x={edge.label.x - (monoTextWidth(edge.label.text, ARROW_LABEL_SIZE) + 8) / 2}
-                    y={edge.label.y - 10}
-                    width={monoTextWidth(edge.label.text, ARROW_LABEL_SIZE) + 8}
-                    height="13"
-                    rx="2"
+                    x={edge.label.x - (monoTextWidth(edge.label.text, ARROW_LABEL_SIZE) + 12) / 2}
+                    y={edge.label.y - 10.5}
+                    width={monoTextWidth(edge.label.text, ARROW_LABEL_SIZE) + 12}
+                    height="14.5"
+                    rx="3"
                     fill={palette.paper}
+                    stroke={palette.rule}
+                    strokeWidth="0.7"
                   />
                   <text
                     x={edge.label.x}
                     y={edge.label.y}
                     textAnchor="middle"
-                    fill={active ? palette.link : palette.muted}
+                    fill={active ? palette.link : palette.ink}
                     fontSize={ARROW_LABEL_SIZE}
-                    fontWeight="600"
+                    fontWeight="700"
                     fontFamily={MONO_FONT}
                     letterSpacing="0.04em"
                   >
@@ -368,65 +393,98 @@ export const OutboxFlowDiagram: React.FC<{
         })}
 
         <g opacity={activeStep === 0 || activeStep === 2 || activeStep === 3 ? 1 : 0.3} aria-hidden="true">
+          <rect
+            x="194"
+            y="278"
+            width="240"
+            height="74"
+            rx="8"
+            transform="translate(2 3)"
+            fill={palette.dropShadow}
+            opacity={palette.dropShadowOpacity * 0.75}
+          />
+          <rect
+            x="194"
+            y="278"
+            width="240"
+            height="74"
+            rx="8"
+            fill={palette.tones.yellow.fill}
+            stroke={palette.tones.yellow.stroke}
+            strokeWidth="1.4"
+            strokeDasharray="5 3"
+          />
           {CALLOUT_LINES.map((line, idx) => (
             <text
               key={line}
-              x="424"
+              x="422"
               y={300 + idx * 18}
               textAnchor="end"
               fill={palette.ink}
-              fontSize="13"
+              fontSize="11.5"
               fontStyle="italic"
-              fontFamily={SERIF_FONT}
+              fontWeight="500"
+              fontFamily={SANS_FONT}
             >
               {line}
             </text>
           ))}
           <path
-            d="M430,294 Q450,292 452,216"
+            d="M434,296 Q450,292 452,216"
             fill="none"
-            stroke={palette.ink}
-            strokeOpacity="0.4"
-            strokeWidth="1"
+            stroke={palette.inkStroke}
+            strokeOpacity="0.65"
+            strokeWidth="1.2"
             strokeDasharray="4 3"
           />
-          <circle cx="452" cy="214" r="2" fill={palette.ink} />
+          <circle cx="452" cy="214" r="2.5" fill={palette.inkStroke} />
         </g>
 
         {NODES.map((node) => {
           const active = isActive(node.step);
           const centerX = node.x + node.w / 2;
           const tagWidth = monoTextWidth(node.tag, 7) + 10;
+          const tone = palette.tones[node.toneKey];
           return (
             <g key={node.id} opacity={opacityFor(node.step)} {...selectableProps(node.step)}>
-              <rect x={node.x} y={node.y} width={node.w} height={node.h} rx="6" fill={palette.paper} />
               <rect
                 x={node.x}
                 y={node.y}
                 width={node.w}
                 height={node.h}
                 rx="6"
-                fill="transparent"
-                stroke={active ? palette.link : palette.rule}
-                strokeWidth={active ? 1.6 : 1}
+                transform="translate(2 3)"
+                fill={palette.dropShadow}
+                opacity={palette.dropShadowOpacity}
+              />
+              <rect
+                x={node.x}
+                y={node.y}
+                width={node.w}
+                height={node.h}
+                rx="6"
+                fill={tone.fill}
+                stroke={active ? palette.inkStrokeOn : tone.stroke}
+                strokeWidth={active ? 2.1 : 1.8}
               />
               <rect
                 x={node.x + 8}
                 y={node.y + 6}
                 width={tagWidth}
-                height="12"
-                rx="2"
-                fill="transparent"
-                stroke={palette.muted}
-                strokeOpacity="0.5"
-                strokeWidth="0.8"
+                height="13"
+                rx="3"
+                fill={tone.badgeBg}
+                stroke={tone.stroke}
+                strokeOpacity="0.35"
+                strokeWidth="0.9"
               />
               <text
                 x={node.x + 8 + tagWidth / 2}
-                y={node.y + 14.5}
+                y={node.y + 15}
                 textAnchor="middle"
-                fill={palette.muted}
+                fill={tone.ink}
                 fontSize="7"
+                fontWeight="700"
                 fontFamily={MONO_FONT}
                 letterSpacing="0.08em"
               >
@@ -434,22 +492,23 @@ export const OutboxFlowDiagram: React.FC<{
               </text>
               <text
                 x={centerX}
-                y={node.y + node.h - 22}
+                y={node.y + node.h - 21}
                 textAnchor="middle"
                 fill={palette.ink}
                 fontSize="12.5"
-                fontWeight="600"
+                fontWeight="700"
                 fontFamily={SANS_FONT}
               >
                 {node.title}
               </text>
               <text
                 x={centerX}
-                y={node.y + node.h - 8}
+                y={node.y + node.h - 7.5}
                 textAnchor="middle"
-                fill={palette.muted}
+                fill={tone.ink}
                 fontSize="9"
-                fontFamily={MONO_FONT}
+                fontWeight="600"
+                fontFamily={node.subtitleIsProse ? SANS_FONT : MONO_FONT}
               >
                 {node.subtitle}
               </text>
@@ -457,33 +516,44 @@ export const OutboxFlowDiagram: React.FC<{
           );
         })}
 
-        {STEP_BADGES.map((badge) => (
-          <g key={badge.step} opacity={opacityFor(badge.step)} {...selectableProps(badge.step)}>
-            <circle
-              cx={badge.cx}
-              cy={badge.cy}
-              r="9"
-              fill={isActive(badge.step) ? palette.link : palette.paper}
-              stroke={palette.link}
-              strokeWidth="1.2"
-            />
-            <text
-              x={badge.cx}
-              y={badge.cy + 3.5}
-              textAnchor="middle"
-              fill={isActive(badge.step) ? palette.paper : palette.link}
-              fontSize="10"
-              fontWeight="700"
-              fontFamily={MONO_FONT}
-            >
-              {badge.step}
-            </text>
-          </g>
-        ))}
+        {STEP_BADGES.map((badge) => {
+          const active = isActive(badge.step);
+          return (
+            <g key={badge.step} opacity={opacityFor(badge.step)} {...selectableProps(badge.step)}>
+              <circle
+                cx={badge.cx + 1.5}
+                cy={badge.cy + 2}
+                r="9.5"
+                fill={palette.dropShadow}
+                opacity={palette.dropShadowOpacity}
+              />
+              <circle
+                cx={badge.cx}
+                cy={badge.cy}
+                r="9.5"
+                fill={active ? palette.tones.green.badgeBg : palette.paper}
+                stroke={active ? palette.inkStrokeOn : palette.inkStroke}
+                strokeWidth="1.6"
+              />
+              <text
+                x={badge.cx}
+                y={badge.cy + 3.5}
+                textAnchor="middle"
+                fill={active ? palette.tones.green.ink : palette.ink}
+                fontSize="10"
+                fontWeight="700"
+                fontFamily={MONO_FONT}
+              >
+                {badge.step}
+              </text>
+            </g>
+          );
+        })}
 
         <g transform={`translate(0, ${LEGEND_Y})`}>
-          <line x1="24" y1="0" x2={CANVAS_WIDTH - 24} y2="0" stroke={palette.rule} strokeWidth="0.8" />
-          <text x="28" y="22" fill={palette.muted} fontSize="8.5" fontFamily={MONO_FONT} letterSpacing="0.14em">
+          <rect x="0" y="0" width={CANVAS_WIDTH} height="32" fill={palette.paper} fillOpacity="0.86" />
+          <line x1="24" y1="0" x2={CANVAS_WIDTH - 24} y2="0" stroke={palette.rule} strokeWidth="0.9" />
+          <text x="28" y="22" fill={palette.muted} fontSize="8.5" fontWeight="700" fontFamily={MONO_FONT} letterSpacing="0.14em">
             CHÚ GIẢI
           </text>
           <line
@@ -491,11 +561,11 @@ export const OutboxFlowDiagram: React.FC<{
             y1="19"
             x2="144"
             y2="19"
-            stroke={palette.muted}
-            strokeWidth="1.4"
-            markerEnd={`url(#${SLUG}-arrow-muted)`}
+            stroke={palette.inkStroke}
+            strokeWidth="1.6"
+            markerEnd={`url(#${SLUG}-arrow-ink)`}
           />
-          <text x="154" y="22.5" fill={palette.muted} fontSize="10" fontFamily={MONO_FONT}>
+          <text x="154" y="22.5" fill={palette.muted} fontSize="10.5" fontFamily={SANS_FONT}>
             Dữ liệu đi
           </text>
           <line
@@ -503,12 +573,12 @@ export const OutboxFlowDiagram: React.FC<{
             y1="19"
             x2="312"
             y2="19"
-            stroke={palette.muted}
-            strokeWidth="1.4"
+            stroke={palette.inkStroke}
+            strokeWidth="1.6"
             strokeDasharray="5 4"
-            markerEnd={`url(#${SLUG}-arrow-muted)`}
+            markerEnd={`url(#${SLUG}-arrow-ink)`}
           />
-          <text x="322" y="22.5" fill={palette.muted} fontSize="10" fontFamily={MONO_FONT}>
+          <text x="322" y="22.5" fill={palette.muted} fontSize="10.5" fontFamily={SANS_FONT}>
             Cập nhật trạng thái
           </text>
           <rect
@@ -517,11 +587,12 @@ export const OutboxFlowDiagram: React.FC<{
             width="32"
             height="16"
             rx="4"
-            fill="none"
+            fill={palette.successWash}
             stroke={palette.success}
+            strokeWidth="1.3"
             strokeDasharray="6 4"
           />
-          <text x="538" y="22.5" fill={palette.muted} fontSize="10" fontFamily={MONO_FONT}>
+          <text x="538" y="22.5" fill={palette.muted} fontSize="10.5" fontFamily={SANS_FONT}>
             Cùng commit hoặc cùng rollback
           </text>
         </g>

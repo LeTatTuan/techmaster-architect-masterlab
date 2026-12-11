@@ -1,0 +1,684 @@
+/* ==========================================================================
+   Outbox v2 — Warm Tactile Technical Notebook (Light)
+               & Midnight Phosphor Terminal (Dark)
+   Strictly scoped under html[data-theme-variant="tactile"] so the other 4
+   topics (caching, grpc, saga, outbox) remain 100% untouched.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Light Theme Tokens — Warm Tactile Technical Notebook
+   -------------------------------------------------------------------------- */
+html[data-theme-variant="tactile"] {
+  color-scheme: light;
+
+  /* Surfaces & Paper Hierarchy */
+  --paper: #f4ebe0;
+  --paper-2: #f7efe4;
+  --sheet: #f9f2e8;
+  --card: #f8f0e6;
+  --card-2: #f6eee3;
+  --stage-bg: #faf3e9;
+  --surface-elevated: #fbf7f1;
+  --surface-subtle: #fbf6ef;
+  --surface-code: #f1e8db;
+  --surface-hover: #f3eadd;
+  --surface-selected: #eef3e2;
+  --surface-pure: #ffffff;
+
+  /* Borders & Structural Lines */
+  --line-soft: #e6ddd0;
+  --line: #ddd3c5;
+  --line-strong: #c6bbac;
+  --line-input: #b6ac9f;
+  --line-input-hover: #8f8478;
+  --line-tree: #a69d91;
+  --line-rail: #b9b0a3;
+  --edge: #46413b;
+
+  /* Ink & Typography */
+  --ink: #1d1b18;
+  --ink-2: #34302b;
+  --muted: #6f6961;
+  --muted-2: #8b847a;
+  --muted-3: #9a9286;
+
+  /* Brand & Semantic Accents */
+  --green: #cfe3b2;
+  --green-2: #b2d491;
+  --green-3: #7fc278;
+  --green-tile: #e8efd9;
+  --green-tile-line: #c9d6b3;
+  --green-done-bg: #e7efd9;
+  --green-check-bg: #a6d38b;
+  --green-check-border: #1f3b1c;
+  --green-check-ink: #12240f;
+  --green-ink: #2f8a43;
+
+  --violet: #e7ddf5;
+  --violet-tile: #ebe3f1;
+  --violet-tile-line: #d5c8e2;
+
+  --sand: #f6e6c9;
+  --amber: #fbe5bd;
+  --amber-ink: #6d4a0c;
+  --amber-accent: #e8a33a;
+  --amber-mark: #fde3a7;
+  --amber-mark-line: #e3ae3c;
+
+  --orange: #fcdcbd;
+  --rust: #d0683a;
+  --rust-2: #d97a4f;
+
+  --mint: #dff0de;
+  --blue: #d6e5f6;
+
+  --red-bg: #f8d5cf;
+  --red-tint: #fbebe7;
+  --red-border: #ebbcb3;
+  --red-icon-bg: #f6cfc7;
+  --red-accent: #e5534b;
+  --red-ink: #8f2a22;
+  --red-deep: #7d241d;
+  --red-danger: #c0392b;
+
+  /* Module Folder Palette */
+  --folder-sand-fill: #d5b07a;
+  --folder-sand-stroke: #a4824e;
+  --folder-violet-fill: #7c63d0;
+  --folder-violet-stroke: #5a43a6;
+  --folder-green-fill: #3fa456;
+  --folder-green-stroke: #2a7a3d;
+  --folder-orange-fill: #e8834d;
+  --folder-orange-stroke: #b8602f;
+  --folder-blue-fill: #2f86ce;
+  --folder-blue-stroke: #1f63a0;
+  --folder-teal-fill: #2a9d8f;
+  --folder-teal-stroke: #1d7066;
+  --folder-rose-fill: #d9577a;
+  --folder-rose-stroke: #a83a58;
+  --folder-slate-fill: #64728a;
+  --folder-slate-stroke: #434e61;
+  --folder-olive-fill: #8c9a3c;
+  --folder-olive-stroke: #626d26;
+
+  /* Tactile Strokes & Hard Offset Shadows */
+  --drop: var(--ink);
+  --drop-2: var(--ink-2);
+  --stroke: var(--ink);
+  --stroke-2: var(--ink-2);
+  --stroke-on: var(--ink);
+  --stroke-hi: var(--ink);
+  --dot-edge: var(--ink);
+  --wire: var(--ink);
+
+  /* Alpha Layers (Light) */
+  --a-inset-top: #ffffff8c;
+  --a-ambient-glow: #ffffff59;
+  --a-bar-top: #ffffff47;
+  --a-transparent: #ffffff00;
+  --a-highlight: #ffffff99;
+  --a-shadow-warm: #503c2373;
+  --a-logo-drop: #1d1b18e6;
+  --a-brand-underline: #b2d491cc;
+  --a-input-bg: #faf5eeb3;
+  --a-input-inset: #ffffffb3;
+  --a-shadow-subtle: #503c2314;
+  --a-input-hover: #fffcf7f2;
+  --a-sheet-inset: #ffffffcc;
+  --a-sheet-drop: #503c230d;
+  --a-hud-bg: #fbf7f1eb;
+  --a-pulse-zero: #7fc27800;
+  --a-pulse-peak: #7fc2788c;
+  --a-spot-fill: #7fc2781f;
+  --a-term-underline: #b2d491a6;
+  --a-backdrop: #3a2c1c3d;
+  --a-dialog-shadow: #3c281499;
+  --a-bar-fade: #ffffff73;
+  --a-toast-shadow: #3c281473;
+  --a-menu-shadow: #3c28148c;
+  --a-credit-drop: #1d1b1859;
+  --a-brand-underline-hover: #b2d491e6;
+  --a-card-inset: #ffffffa6;
+  --a-card-line: #503c230f;
+  --a-card-drop: #503c2359;
+
+  /* Elevation & Shape */
+  --pop-shadow: 1.5px 2.5px 0 var(--drop);
+  --card-shadow: inset 0 1px 0 var(--a-card-inset), 0 1px 0 var(--a-card-line),
+    0 10px 22px -16px var(--a-card-drop);
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius: 12px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  /* Typography & Motion */
+  --font-sans: "Be Vietnam Pro", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font: var(--font-sans);
+  --font-display: var(--font-sans);
+  --font-body: var(--font-sans);
+  --ease-snappy: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-rail: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* Override Legacy App Semantic Variables (Scoped) */
+  --bg-app: var(--paper);
+  --bg-card: var(--card);
+  --bg-card-subtle: var(--paper-2);
+  --bg-inset: var(--stage-bg);
+  --bg-header: var(--paper-2);
+  --bg-subnav: rgba(247, 239, 228, 0.94);
+  --text-primary: var(--ink);
+  --text-secondary: var(--ink-2);
+  --text-muted: var(--muted);
+  --border-main: var(--line);
+  --border-subtle: var(--line-strong);
+  --grid-line: rgba(168, 145, 111, 0.12);
+  --scrollbar-bg: var(--paper);
+  --scrollbar-thumb: var(--line-strong);
+}
+
+/* --------------------------------------------------------------------------
+   2. Dark Theme Tokens — Midnight Phosphor Terminal
+   -------------------------------------------------------------------------- */
+html[data-theme-variant="tactile"].dark,
+html[data-theme-variant="tactile"][data-theme="dark"] {
+  color-scheme: dark;
+
+  --paper: #0b0c11;
+  --paper-2: #101116;
+  --sheet: #111318;
+  --card: #121419;
+  --card-2: #0f1015;
+  --stage-bg: #0e1015;
+  --surface-elevated: #16181e;
+  --surface-subtle: #15171c;
+  --surface-code: #191b21;
+  --surface-hover: #1c1f26;
+  --surface-selected: #16271b;
+  --surface-pure: #1f222a;
+
+  --line-soft: #1b1d23;
+  --line: #23262d;
+  --line-strong: #343740;
+  --line-input: #3a3d47;
+  --line-input-hover: #666a76;
+  --line-tree: #3f4452;
+  --line-rail: #363a46;
+  --edge: #9a9da6;
+
+  --ink: #f2f3f5;
+  --ink-2: #d3d6dc;
+  --muted: #9699a3;
+  --muted-2: #777a85;
+  --muted-3: #757986;
+
+  --green: #1a3320;
+  --green-2: #3f9a4d;
+  --green-3: #62d26f;
+  --green-tile: #13231a;
+  --green-tile-line: #2c5334;
+  --green-done-bg: #1b3221;
+  --green-check-bg: #2f8f40;
+  --green-check-border: #62d26f;
+  --green-check-ink: #f2fff1;
+  --green-ink: #5cc86b;
+
+  --violet: #2a2543;
+  --violet-tile: #1b192b;
+  --violet-tile-line: #3f3961;
+
+  --sand: #27210f;
+  --amber: #2b2313;
+  --amber-ink: #f3cf86;
+  --amber-mark: #5a4a12;
+
+  --orange: #382a1c;
+  --rust: #e8834d;
+  --rust-2: #f0935f;
+
+  --mint: #15281c;
+  --blue: #17263a;
+
+  --red-bg: #2c1619;
+  --red-tint: #27161a;
+  --red-border: #8a3c3d;
+  --red-icon-bg: #44201f;
+  --red-ink: #ff9c93;
+  --red-deep: #ff9c93;
+  --red-danger: #f0685f;
+
+  /* Dark-specific Tone Pairs (Luminous Border + High-Contrast Text) */
+  --tone-red: #ef6a61;
+  --tone-red-ink: #ffb1aa;
+  --tone-green: #62d26f;
+  --tone-green-ink: #b6edba;
+  --tone-amber: #e3ae3c;
+  --tone-amber-ink: #f6d58f;
+  --tone-violet: #9d88e2;
+  --tone-violet-ink: #d5caff;
+  --tone-blue: #5b9fe0;
+  --tone-blue-ink: #b7d7f8;
+  --tone-orange: #e8834d;
+  --tone-orange-ink: #ffc8a4;
+
+  /* Strokes & Shadows */
+  --drop: #0000008c;
+  --drop-2: #00000066;
+  --stroke: #6a6e7b;
+  --stroke-2: #5a5e6a;
+  --stroke-on: #62d26f;
+  --stroke-hi: #a9adb8;
+  --dot-edge: #0b0c11;
+  --wire: #dfe2e8;
+
+  /* Alpha Layers (Dark) */
+  --a-inset-top: #ffffff06;
+  --a-ambient-glow: #ffffff04;
+  --a-bar-top: #ffffff03;
+  --a-transparent: #ffffff00;
+  --a-highlight: #ffffff07;
+  --a-shadow-warm: #000000cf;
+  --a-logo-drop: #000000e6;
+  --a-brand-underline: #62d26f4d;
+  --a-input-bg: #15161bb3;
+  --a-input-inset: #ffffff08;
+  --a-shadow-subtle: #00000025;
+  --a-input-hover: #1b1d23f2;
+  --a-sheet-inset: #ffffff09;
+  --a-sheet-drop: #00000017;
+  --a-hud-bg: #16181deb;
+  --a-pulse-zero: #62d26f00;
+  --a-pulse-peak: #62d26f8c;
+  --a-spot-fill: #62d26f1f;
+  --a-term-underline: #62d26f33;
+  --a-backdrop: #0000009e;
+  --a-dialog-shadow: #000000e6;
+  --a-bar-fade: #ffffff05;
+  --a-toast-shadow: #000000cf;
+  --a-menu-shadow: #000000e6;
+  --a-credit-drop: #000000a1;
+  --a-brand-underline-hover: #62d26f73;
+  --a-card-inset: #ffffff07;
+  --a-card-line: #0000001c;
+  --a-card-drop: #000000a1;
+
+  /* Override Legacy App Semantic Variables (Scoped Dark) */
+  --bg-app: var(--paper);
+  --bg-card: var(--card);
+  --bg-card-subtle: var(--paper-2);
+  --bg-inset: var(--stage-bg);
+  --bg-header: var(--paper-2);
+  --bg-subnav: rgba(16, 17, 22, 0.94);
+  --text-primary: var(--ink);
+  --text-secondary: var(--ink-2);
+  --text-muted: var(--muted);
+  --border-main: var(--line);
+  --border-subtle: var(--line-strong);
+  --grid-line: rgba(98, 210, 111, 0.05);
+  --scrollbar-bg: var(--paper);
+  --scrollbar-thumb: var(--line-strong);
+}
+
+/* --------------------------------------------------------------------------
+   3. Scoped Typography & Base Overrides (Be Vietnam Pro + JetBrains Mono)
+   -------------------------------------------------------------------------- */
+html[data-theme-variant="tactile"] body {
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+html[data-theme-variant="tactile"] h1,
+html[data-theme-variant="tactile"] h2,
+html[data-theme-variant="tactile"] h3,
+html[data-theme-variant="tactile"] h4,
+html[data-theme-variant="tactile"] h5,
+html[data-theme-variant="tactile"] h6,
+html[data-theme-variant="tactile"] .font-display {
+  font-family: var(--font-sans);
+  line-height: 1.22;
+}
+
+html[data-theme-variant="tactile"] code,
+html[data-theme-variant="tactile"] kbd,
+html[data-theme-variant="tactile"] pre,
+html[data-theme-variant="tactile"] .font-mono {
+  font-family: var(--font-mono);
+  font-feature-settings: "calt" 0, "liga" 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------------------------
+   4. Reusable Tactile Primitives (Layered for clean Tailwind composition)
+   -------------------------------------------------------------------------- */
+@layer components {
+  .tactile-shell {
+    position: relative;
+    background-color: var(--paper);
+    background-image: radial-gradient(120% 80% at 50% 0%, var(--a-ambient-glow), transparent 60%);
+    color: var(--ink);
+  }
+
+  .tactile-shell::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.05;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.25 0 0 0 0 0.18 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* Primary Pop Button */
+  .tactile-pop {
+    background-color: var(--green);
+    border: 1.5px solid var(--stroke-on);
+    border-radius: var(--radius-sm);
+    box-shadow: inset 0 1px 0 var(--a-inset-top), var(--pop-shadow);
+    color: var(--ink);
+    font-weight: 700;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .tactile-pop:not(:disabled):hover {
+    background-color: var(--green-2);
+  }
+
+  .tactile-pop:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  html[data-theme-variant="tactile"].dark .tactile-pop,
+  html[data-theme-variant="tactile"][data-theme="dark"] .tactile-pop {
+    color: var(--green-3);
+  }
+
+  html[data-theme-variant="tactile"].dark .tactile-pop:not(:disabled):hover,
+  html[data-theme-variant="tactile"][data-theme="dark"] .tactile-pop:not(:disabled):hover {
+    background-color: var(--green-done-bg);
+  }
+
+  /* Secondary Ghost Button */
+  .tactile-ghost {
+    background-color: var(--surface-elevated);
+    border: 1.3px solid var(--stroke-2);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 1.5px 0 var(--drop-2);
+    color: var(--ink);
+    font-weight: 600;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .tactile-ghost:not(:disabled):hover {
+    background-color: var(--surface-hover);
+    border-color: var(--stroke);
+  }
+
+  .tactile-ghost:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  /* Mechanical Key Press (:active) */
+  .tactile-pop:not(:disabled):active,
+  .tactile-ghost:not(:disabled):active {
+    box-shadow: none;
+    transform: translate(1px, 1.5px);
+  }
+
+  /* Elevated Paper Card & Lesson Sheet */
+  .tactile-card {
+    background-color: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--card-shadow);
+  }
+
+  .tactile-sheet {
+    background-color: var(--sheet);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    box-shadow: inset 0 1px 0 var(--a-sheet-inset), 0 1px 0 var(--a-sheet-drop);
+  }
+
+  /* Tactile Keyboard Cap */
+  .tactile-kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-feature-settings: "calt" 0, "liga" 0;
+    font-variant-numeric: tabular-nums;
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.2;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background-color: var(--surface-elevated);
+    border: 1px solid var(--line-input);
+    box-shadow: 0 1.5px 0 var(--line-strong);
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+
+  html[data-theme-variant="tactile"].dark .tactile-kbd,
+  html[data-theme-variant="tactile"][data-theme="dark"] .tactile-kbd {
+    background-color: var(--surface-code);
+    border-color: var(--line-strong);
+    box-shadow: 0 1.5px 0 var(--drop-2);
+  }
+
+  /* Marker Highlight Underline */
+  .tactile-term {
+    color: var(--ink);
+    background: linear-gradient(transparent 58%, var(--a-term-underline) 58%);
+    font-weight: 700;
+    padding: 0 2px;
+    border-radius: 2px;
+  }
+
+  /* Tactile Pill Tags (Hard Shadow in Light -> Luminous Tinted Border in Dark) */
+  .tactile-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 10px;
+    border-radius: var(--radius-pill);
+    border: 1.3px solid var(--stroke-2);
+    box-shadow: 0 1.5px 0 var(--drop-2);
+    background-color: var(--surface-elevated);
+    color: var(--ink);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  .tactile-tag--sand {
+    background-color: var(--sand);
+    color: var(--amber-ink);
+  }
+
+  .tactile-tag--mint {
+    background-color: var(--mint);
+    color: var(--ink);
+  }
+
+  .tactile-tag--violet {
+    background-color: var(--violet);
+    color: var(--ink);
+  }
+
+  .tactile-tag--red {
+    background-color: var(--red-bg);
+    color: var(--red-ink);
+  }
+
+  .tactile-tag--blue {
+    background-color: var(--blue);
+    color: var(--ink);
+  }
+
+  html[data-theme-variant="tactile"].dark .tactile-tag,
+  html[data-theme-variant="tactile"][data-theme="dark"] .tactile-tag {
+    box-shadow: none;
+    border-color: var(--line-strong);
+    background-color: var(--surface-elevated);
+    color: var(--ink-2);
+  }
+
+  html[data-theme-variant="tactile"].dark .tactile-tag--sand,
+  html[data-theme-variant="tactile"][data-theme="dark"] .tactile-tag--sand {
+    background-color: var(--sand);
+    border-color: var(--tone-amber);
+    color: var(--tone-amber-ink);
+  }
+
+  html[data-theme-variant="tactile"].dark .tactile-tag--mint,
+  html[data-theme-variant="tactile"][data-theme="dark"] .tactile-tag--mint {
+    background-color: var(--mint);
+    border-color: var(--tone-green);
+    color: var(--tone-green-ink);
+  }
+
+  html[data-theme-variant="tactile"].dark .tactile-tag--violet,
+  html[data-theme-variant="tactile"][data-theme="dark"] .tactile-tag--violet {
+    background-color: var(--violet);
+    border-color: var(--tone-violet);
+    color: var(--tone-violet-ink);
+  }
+
+  html[data-theme-variant="tactile"].dark .tactile-tag--red,
+  html[data-theme-variant="tactile"][data-theme="dark"] .tactile-tag--red {
+    background-color: var(--red-bg);
+    border-color: var(--tone-red);
+    color: var(--tone-red-ink);
+  }
+
+  html[data-theme-variant="tactile"].dark .tactile-tag--blue,
+  html[data-theme-variant="tactile"][data-theme="dark"] .tactile-tag--blue {
+    background-color: var(--blue);
+    border-color: var(--tone-blue);
+    color: var(--tone-blue-ink);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   5. Scoped Warm Surface Harmonization for #main-workspace & .tactile-shell
+      Re-skins neutral slate cards/tables/DiagramViewport inside outbox-v2
+      without modifying shared section TSX files or leaking to other topics.
+      Explicitly excludes <pre> and [data-code-surface="dark"] to preserve
+      high-contrast dark code/terminal/wire surfaces in Light mode.
+   -------------------------------------------------------------------------- */
+html[data-theme-variant="tactile"]:not(.dark):not([data-theme="dark"]) :is(#main-workspace, .tactile-shell) .bg-white:not(pre):not([data-code-surface="dark"]) {
+  background-color: var(--card);
+}
+
+html[data-theme-variant="tactile"]:not(.dark):not([data-theme="dark"]) :is(#main-workspace, .tactile-shell) :is(.bg-slate-50, [class~="bg-slate-50/90"], [class~="bg-slate-50/80"], [class~="bg-slate-50/70"]):not(pre):not([data-code-surface="dark"]) {
+  background-color: var(--paper-2);
+}
+
+html[data-theme-variant="tactile"]:not(.dark):not([data-theme="dark"]) :is(#main-workspace, .tactile-shell) .bg-slate-100:not(pre):not([data-code-surface="dark"]) {
+  background-color: var(--surface-code);
+}
+
+html[data-theme-variant="tactile"]:not(.dark):not([data-theme="dark"]) :is(#main-workspace, .tactile-shell) .tactile-sheet .bg-white:not(pre):not([data-code-surface="dark"]) {
+  background-color: var(--stage-bg);
+}
+
+html[data-theme-variant="tactile"]:not(.dark):not([data-theme="dark"]) :is(#main-workspace, .tactile-shell) :is(.border-slate-200, [class~="border-slate-200/80"], [class~="border-slate-200/90"]):not(pre):not([data-code-surface="dark"]) {
+  border-color: var(--line);
+}
+
+html[data-theme-variant="tactile"]:not(.dark):not([data-theme="dark"]) :is(#main-workspace, .tactile-shell) .border-slate-300:not(pre):not([data-code-surface="dark"]) {
+  border-color: var(--line-strong);
+}
+
+html[data-theme-variant="tactile"]:not(.dark):not([data-theme="dark"]) :is(#main-workspace, .tactile-shell) table {
+  border-color: var(--line);
+}
+
+html[data-theme-variant="tactile"]:not(.dark):not([data-theme="dark"]) :is(#main-workspace, .tactile-shell) thead tr {
+  background-color: var(--paper-2);
+  border-color: var(--line-strong);
+}
+
+html[data-theme-variant="tactile"]:not(.dark):not([data-theme="dark"]) :is(#main-workspace, .tactile-shell) tbody tr {
+  border-color: var(--line-soft);
+}
+
+/* Dark Mode Neutral Card & DiagramViewport Harmonization */
+html[data-theme-variant="tactile"].dark :is(#main-workspace, .tactile-shell) :is([class~="dark:bg-[#0B101D]"], [class~="dark:bg-[#0D1220]"], [class~="dark:bg-[#0D1322]"], [class~="dark:bg-[#0B0F19]"], [class~="dark:bg-[#090D18]"], [class~="dark:bg-[#0F1627]"], [class~="dark:bg-[#0B0F19]/90"]):not(pre):not([data-code-surface="dark"]),
+html[data-theme-variant="tactile"][data-theme="dark"] :is(#main-workspace, .tactile-shell) :is([class~="dark:bg-[#0B101D]"], [class~="dark:bg-[#0D1220]"], [class~="dark:bg-[#0D1322]"], [class~="dark:bg-[#0B0F19]"], [class~="dark:bg-[#090D18]"], [class~="dark:bg-[#0F1627]"], [class~="dark:bg-[#0B0F19]/90"]):not(pre):not([data-code-surface="dark"]) {
+  background-color: var(--card);
+}
+
+html[data-theme-variant="tactile"].dark :is(#main-workspace, .tactile-shell) :is([class~="dark:bg-[#080C15]"], [class~="dark:bg-[#080C15]/80"], [class~="dark:bg-[#080C16]"]):not(pre):not([data-code-surface="dark"]),
+html[data-theme-variant="tactile"][data-theme="dark"] :is(#main-workspace, .tactile-shell) :is([class~="dark:bg-[#080C15]"], [class~="dark:bg-[#080C15]/80"], [class~="dark:bg-[#080C16]"]):not(pre):not([data-code-surface="dark"]) {
+  background-color: var(--stage-bg);
+}
+
+html[data-theme-variant="tactile"].dark :is(#main-workspace, .tactile-shell) :is([class~="dark:border-slate-800"], [class~="dark:border-slate-800/80"], [class~="dark:border-slate-800/90"]):not(pre):not([data-code-surface="dark"]),
+html[data-theme-variant="tactile"][data-theme="dark"] :is(#main-workspace, .tactile-shell) :is([class~="dark:border-slate-800"], [class~="dark:border-slate-800/80"], [class~="dark:border-slate-800/90"]):not(pre):not([data-code-surface="dark"]) {
+  border-color: var(--line);
+}
+
+/* --------------------------------------------------------------------------
+   6. High-Contrast Code / Terminal / Wire Inspector Protection (Both Modes)
+   -------------------------------------------------------------------------- */
+html[data-theme-variant="tactile"] :is(#main-workspace, .tactile-shell) pre,
+html[data-theme-variant="tactile"] :is(#main-workspace, .tactile-shell) [data-code-surface="dark"],
+html[data-theme-variant="tactile"] :is(#main-workspace, .tactile-shell) .bg-slate-950 {
+  background-color: #0f1015;
+  color: #e5e7eb;
+  border-color: #23262d;
+}
+
+html[data-theme-variant="tactile"] :is(#main-workspace, .tactile-shell) pre code,
+html[data-theme-variant="tactile"] :is(#main-workspace, .tactile-shell) [data-code-surface="dark"] code {
+  background-color: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+}
+
+/* --------------------------------------------------------------------------
+   7. Tactile Micro-Motion Keyframes
+   -------------------------------------------------------------------------- */
+@keyframes fresh-in {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes value-in {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes chip-flash {
+  0% {
+    box-shadow: 0 0 0 0 var(--a-pulse-zero);
+    transform: translateY(0);
+  }
+  15% {
+    box-shadow: 0 0 0 4px var(--a-pulse-peak);
+    transform: translateY(-2px);
+  }
+  100% {
+    box-shadow: 0 0 0 10px var(--a-pulse-zero);
+    transform: translateY(0);
+  }
+}

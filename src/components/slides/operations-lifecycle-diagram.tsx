@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * Slide 07 (Outbox v2): Minimal-text interactive SVG board for Production Operations.
- * Covers all 5 operational disciplines in 4 clickable SVG quadrants:
+ * Tactile 2D Editorial SVG covering 4 clickable operational quadrants:
  *   1. Retry & Backoff (+ Jitter -> Quarantine)
  *   2. Monitoring (4 Golden Metrics, led by Oldest PENDING Age)
  *   3. Retention Alignment (Broker Dedup 2m vs Archive Replay 90d = Inbox Retention >= 90d)
@@ -13,6 +13,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Eye, EyeOff } from 'lucide-react';
 import { DiagramViewport } from '../diagrams/DiagramViewport';
+import { TactileSvgStageBackdrop } from './tactile-svg-stage-backdrop';
 import { MONO_FONT, SANS_FONT, getTalkDiagramPalette } from './talk-diagram-palette';
 
 export type OperationsPillar = 'all' | 'retry' | 'monitoring' | 'retention' | 'partitioning';
@@ -65,8 +66,6 @@ export const OperationsLifecycleDiagram: React.FC<{
   const [showCue, setShowCue] = useState(false);
 
   const palette = useMemo(() => getTalkDiagramPalette(isDark), [isDark]);
-  const amberColor = isDark ? '#FBBF24' : '#D97706';
-  const amberWash = isDark ? 'rgba(251, 191, 36, 0.12)' : 'rgba(217, 119, 6, 0.08)';
   const meta = PILLAR_META[pillar];
 
   const opacityOf = (key: Exclude<OperationsPillar, 'all'>) => {
@@ -74,8 +73,11 @@ export const OperationsLifecycleDiagram: React.FC<{
     return focusLens ? 0.14 : 0.28;
   };
 
-  const strokeOf = (key: Exclude<OperationsPillar, 'all'>, accent: string) =>
-    pillar === key ? accent : palette.rule;
+  const cardStrokeOf = (key: Exclude<OperationsPillar, 'all'>, accent: string) => {
+    if (pillar === key) return accent;
+    if (pillar === 'all') return palette.inkStroke;
+    return palette.frameStroke;
+  };
 
   const togglePillar = (key: Exclude<OperationsPillar, 'all'>) => {
     setPillar((curr) => (curr === key ? 'all' : key));
@@ -89,7 +91,7 @@ export const OperationsLifecycleDiagram: React.FC<{
 
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-2.5">
-      {/* Top 4-Pillar Filter Bar */}
+      {/* Top 5-Pillar Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div role="tablist" aria-label="4 trụ vận hành Outbox" className="flex flex-wrap items-center gap-1.5">
           {(['all', 'retry', 'monitoring', 'retention', 'partitioning'] as const).map((key) => {
@@ -101,10 +103,8 @@ export const OperationsLifecycleDiagram: React.FC<{
                 role="tab"
                 aria-selected={isSelected}
                 onClick={() => setPillar(key)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
-                  isSelected
-                    ? 'bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 border-cyan-600 dark:border-cyan-500'
-                    : 'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800'
+                className={`px-3 py-1.5 text-xs whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] ${
+                  isSelected ? 'tactile-pop' : 'tactile-ghost'
                 }`}
               >
                 {PILLAR_META[key].tabLabel}
@@ -117,10 +117,8 @@ export const OperationsLifecycleDiagram: React.FC<{
           type="button"
           onClick={() => setShowCue((v) => !v)}
           aria-pressed={showCue}
-          className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
-            showCue
-              ? 'bg-amber-500/15 border-amber-500/45 text-amber-800 dark:text-amber-200'
-              : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
+          className={`px-2.5 py-1.5 text-xs inline-flex items-center gap-1 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] ${
+            showCue ? 'tactile-pop' : 'tactile-ghost'
           }`}
         >
           {showCue ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -157,10 +155,17 @@ export const OperationsLifecycleDiagram: React.FC<{
               {marker('arrow-link', palette.link)}
               {marker('arrow-success', palette.success)}
               {marker('arrow-danger', palette.danger)}
-              {marker('arrow-amber', amberColor)}
+              {marker('arrow-amber', palette.amber)}
             </defs>
 
-            <rect x="0" y="0" width={CANVAS_WIDTH} height={CANVAS_HEIGHT} fill={palette.paper} data-export-bg="true" />
+            <g data-export-bg="true">
+              <TactileSvgStageBackdrop
+                idPrefix="old"
+                width={CANVAS_WIDTH}
+                height={CANVAS_HEIGHT}
+                palette={palette}
+              />
+            </g>
 
             {/* ================= Q1: RETRY & BACKOFF (TOP-LEFT) ================= */}
             <g
@@ -170,6 +175,17 @@ export const OperationsLifecycleDiagram: React.FC<{
               data-focus-dim={opacityOf('retry') < 1 ? 'true' : undefined}
               style={{ cursor: 'pointer', transition: 'opacity 180ms ease' }}
             >
+              {/* Tactile quadrant shadow & card */}
+              <rect
+                x="16"
+                y="16"
+                width="456"
+                height="168"
+                rx="10"
+                transform="translate(2 3)"
+                fill={palette.dropShadow}
+                opacity={palette.dropShadowOpacity}
+              />
               <rect
                 x="16"
                 y="16"
@@ -177,13 +193,13 @@ export const OperationsLifecycleDiagram: React.FC<{
                 height="168"
                 rx="10"
                 fill={palette.frameFill}
-                stroke={strokeOf('retry', amberColor)}
-                strokeWidth={pillar === 'retry' ? 1.8 : 1}
+                stroke={cardStrokeOf('retry', palette.amber)}
+                strokeWidth={pillar === 'retry' ? 2.2 : 1.6}
               />
               <text
                 x="32"
                 y="38"
-                fill={amberColor}
+                fill={palette.amberInk}
                 fontSize="9.5"
                 fontWeight="700"
                 fontFamily={MONO_FONT}
@@ -206,9 +222,19 @@ export const OperationsLifecycleDiagram: React.FC<{
                     width="44"
                     height={bar.h}
                     rx="4"
-                    fill={amberWash}
-                    stroke={amberColor}
-                    strokeWidth="1.2"
+                    transform="translate(1.5 2)"
+                    fill={palette.dropShadow}
+                    opacity={palette.dropShadowOpacity * 0.85}
+                  />
+                  <rect
+                    x={bar.x}
+                    y={144 - bar.h}
+                    width="44"
+                    height={bar.h}
+                    rx="4"
+                    fill={palette.tones.yellow.fill}
+                    stroke={palette.tones.yellow.stroke}
+                    strokeWidth="1.6"
                   />
                   <text
                     x={bar.x + 22}
@@ -223,7 +249,7 @@ export const OperationsLifecycleDiagram: React.FC<{
                   </text>
                 </g>
               ))}
-              <line x1="34" y1="144" x2="274" y2="144" stroke={palette.rule} strokeWidth="1" />
+              <line x1="34" y1="144" x2="274" y2="144" stroke={palette.inkStroke} strokeOpacity="0.45" strokeWidth="1.2" />
               <text x="154" y="164" textAnchor="middle" fill={palette.muted} fontSize="9.5" fontFamily={MONO_FONT}>
                 + JITTER NGẪU NHIÊN (TRÁNH RETRY STORM)
               </text>
@@ -233,7 +259,7 @@ export const OperationsLifecycleDiagram: React.FC<{
                 d="M276,104 H316"
                 fill="none"
                 stroke={palette.danger}
-                strokeWidth="2"
+                strokeWidth="2.1"
                 markerEnd={`url(#${SLUG}-arrow-danger)`}
               />
               <rect
@@ -242,12 +268,22 @@ export const OperationsLifecycleDiagram: React.FC<{
                 width="136"
                 height="64"
                 rx="7"
-                fill={palette.dangerWash}
+                transform="translate(2 3)"
+                fill={palette.dropShadow}
+                opacity={palette.dropShadowOpacity}
+              />
+              <rect
+                x="320"
+                y="72"
+                width="136"
+                height="64"
+                rx="7"
+                fill={palette.tones.red.fill}
                 stroke={palette.danger}
-                strokeWidth="1.4"
+                strokeWidth="1.8"
                 strokeDasharray="5 3"
               />
-              <text x="388" y="98" textAnchor="middle" fill={palette.danger} fontSize="11.5" fontWeight="700" fontFamily={SANS_FONT}>
+              <text x="388" y="98" textAnchor="middle" fill={palette.tones.red.ink} fontSize="11.5" fontWeight="700" fontFamily={SANS_FONT}>
                 Quarantine
               </text>
               <text x="388" y="118" textAnchor="middle" fill={palette.muted} fontSize="9" fontFamily={MONO_FONT}>
@@ -263,6 +299,17 @@ export const OperationsLifecycleDiagram: React.FC<{
               data-focus-dim={opacityOf('monitoring') < 1 ? 'true' : undefined}
               style={{ cursor: 'pointer', transition: 'opacity 180ms ease' }}
             >
+              {/* Tactile quadrant shadow & card */}
+              <rect
+                x="488"
+                y="16"
+                width="456"
+                height="168"
+                rx="10"
+                transform="translate(2 3)"
+                fill={palette.dropShadow}
+                opacity={palette.dropShadowOpacity}
+              />
               <rect
                 x="488"
                 y="16"
@@ -270,13 +317,13 @@ export const OperationsLifecycleDiagram: React.FC<{
                 height="168"
                 rx="10"
                 fill={palette.frameFill}
-                stroke={strokeOf('monitoring', palette.link)}
-                strokeWidth={pillar === 'monitoring' ? 1.8 : 1}
+                stroke={cardStrokeOf('monitoring', palette.link)}
+                strokeWidth={pillar === 'monitoring' ? 2.2 : 1.6}
               />
               <text
                 x="504"
                 y="38"
-                fill={palette.link}
+                fill={palette.tones.blue.ink}
                 fontSize="9.5"
                 fontWeight="700"
                 fontFamily={MONO_FONT}
@@ -291,52 +338,66 @@ export const OperationsLifecycleDiagram: React.FC<{
                   y: 52,
                   title: 'Oldest PENDING Age',
                   sub: '★ ƯU TIÊN #1 · ALERT',
-                  stroke: palette.danger,
-                  fill: palette.dangerWash,
-                  subColor: palette.danger,
+                  tone: palette.tones.red,
+                  barColor: palette.danger,
                 },
                 {
                   x: 724,
                   y: 52,
                   title: 'Quarantine Count',
                   sub: 'ALERT NGAY KHI > 0',
-                  stroke: amberColor,
-                  fill: amberWash,
-                  subColor: amberColor,
+                  tone: palette.tones.yellow,
+                  barColor: palette.amber,
                 },
                 {
                   x: 504,
                   y: 118,
                   title: 'Outbox Table Size',
                   sub: 'THEO DÕI BLOAT / ĐĨA',
-                  stroke: palette.link,
-                  fill: palette.rowActiveFill,
-                  subColor: palette.link,
+                  tone: palette.tones.blue,
+                  barColor: palette.link,
                 },
                 {
                   x: 724,
                   y: 118,
                   title: 'Consumer Lag',
                   sub: 'TIẾN ĐỘ NGHIỆP VỤ',
-                  stroke: palette.success,
-                  fill: palette.successWash,
-                  subColor: palette.success,
+                  tone: palette.tones.green,
+                  barColor: palette.success,
                 },
               ].map((card) => (
                 <g key={card.title}>
-                  <rect x={card.x} y={card.y} width="204" height="54" rx="6" fill={palette.paper} />
                   <rect
                     x={card.x}
                     y={card.y}
                     width="204"
                     height="54"
                     rx="6"
-                    fill={card.fill}
-                    stroke={card.stroke}
-                    strokeWidth="1.3"
+                    transform="translate(1.5 2)"
+                    fill={palette.dropShadow}
+                    opacity={palette.dropShadowOpacity * 0.85}
+                  />
+                  <rect
+                    x={card.x}
+                    y={card.y}
+                    width="204"
+                    height="54"
+                    rx="6"
+                    fill={card.tone.fill}
+                    stroke={card.tone.stroke}
+                    strokeWidth="1.6"
+                  />
+                  {/* Left 3.5px semantic indicator bar */}
+                  <rect
+                    x={card.x + 1}
+                    y={card.y + 7}
+                    width="3.5"
+                    height="40"
+                    rx="1.75"
+                    fill={card.barColor}
                   />
                   <text
-                    x={card.x + 12}
+                    x={card.x + 14}
                     y={card.y + 23}
                     fill={palette.ink}
                     fontSize="12"
@@ -346,9 +407,9 @@ export const OperationsLifecycleDiagram: React.FC<{
                     {card.title}
                   </text>
                   <text
-                    x={card.x + 12}
+                    x={card.x + 14}
                     y={card.y + 41}
-                    fill={card.subColor}
+                    fill={card.tone.ink}
                     fontSize="8.5"
                     fontWeight="700"
                     fontFamily={MONO_FONT}
@@ -367,6 +428,17 @@ export const OperationsLifecycleDiagram: React.FC<{
               data-focus-dim={opacityOf('retention') < 1 ? 'true' : undefined}
               style={{ cursor: 'pointer', transition: 'opacity 180ms ease' }}
             >
+              {/* Tactile quadrant shadow & card */}
+              <rect
+                x="16"
+                y="200"
+                width="456"
+                height="168"
+                rx="10"
+                transform="translate(2 3)"
+                fill={palette.dropShadow}
+                opacity={palette.dropShadowOpacity}
+              />
               <rect
                 x="16"
                 y="200"
@@ -374,13 +446,13 @@ export const OperationsLifecycleDiagram: React.FC<{
                 height="168"
                 rx="10"
                 fill={palette.frameFill}
-                stroke={strokeOf('retention', palette.success)}
-                strokeWidth={pillar === 'retention' ? 1.8 : 1}
+                stroke={cardStrokeOf('retention', palette.success)}
+                strokeWidth={pillar === 'retention' ? 2.2 : 1.6}
               />
               <text
                 x="32"
                 y="222"
-                fill={palette.success}
+                fill={palette.tones.green.ink}
                 fontSize="9.5"
                 fontWeight="700"
                 fontFamily={MONO_FONT}
@@ -394,12 +466,12 @@ export const OperationsLifecycleDiagram: React.FC<{
                 x1="408"
                 y1="238"
                 x2="408"
-                y2="348"
+                y2="346"
                 stroke={palette.success}
-                strokeWidth="1.2"
+                strokeWidth="1.4"
                 strokeDasharray="4 3"
               />
-              <text x="408" y="360" textAnchor="middle" fill={palette.success} fontSize="8.5" fontWeight="700" fontFamily={MONO_FONT}>
+              <text x="408" y="360" textAnchor="middle" fill={palette.tones.green.ink} fontSize="8.5" fontWeight="700" fontFamily={MONO_FONT}>
                 90 NGÀY
               </text>
 
@@ -407,8 +479,17 @@ export const OperationsLifecycleDiagram: React.FC<{
               <text x="32" y="258" fill={palette.muted} fontSize="10.5" fontWeight="600" fontFamily={SANS_FONT}>
                 Broker Dedup
               </text>
-              <rect x="148" y="244" width="28" height="20" rx="4" fill={amberWash} stroke={amberColor} strokeWidth="1.2" />
-              <text x="184" y="258" fill={amberColor} fontSize="9.5" fontWeight="700" fontFamily={MONO_FONT}>
+              <rect
+                x="148"
+                y="244"
+                width="28"
+                height="20"
+                rx="4"
+                fill={palette.tones.orange.fill}
+                stroke={palette.tones.orange.stroke}
+                strokeWidth="1.5"
+              />
+              <text x="184" y="258" fill={palette.tones.orange.ink} fontSize="9.5" fontWeight="700" fontFamily={MONO_FONT}>
                 2 phút (chỉ khử trùng nóng)
               </text>
 
@@ -416,8 +497,17 @@ export const OperationsLifecycleDiagram: React.FC<{
               <text x="32" y="294" fill={palette.ink} fontSize="10.5" fontWeight="700" fontFamily={SANS_FONT}>
                 Archive Replay
               </text>
-              <rect x="148" y="280" width="260" height="20" rx="4" fill={palette.rowActiveFill} stroke={palette.link} strokeWidth="1.3" />
-              <text x="278" y="294" textAnchor="middle" fill={palette.link} fontSize="9.5" fontWeight="700" fontFamily={MONO_FONT}>
+              <rect
+                x="148"
+                y="280"
+                width="260"
+                height="20"
+                rx="4"
+                fill={palette.tones.purple.fill}
+                stroke={palette.tones.purple.stroke}
+                strokeWidth="1.5"
+              />
+              <text x="278" y="294" textAnchor="middle" fill={palette.tones.purple.ink} fontSize="9.5" fontWeight="700" fontFamily={MONO_FONT}>
                 Cửa sổ Replay · 90 ngày
               </text>
 
@@ -425,8 +515,17 @@ export const OperationsLifecycleDiagram: React.FC<{
               <text x="32" y="330" fill={palette.ink} fontSize="10.5" fontWeight="700" fontFamily={SANS_FONT}>
                 Consumer Inbox
               </text>
-              <rect x="148" y="316" width="284" height="20" rx="4" fill={palette.successWash} stroke={palette.success} strokeWidth="1.4" />
-              <text x="290" y="330" textAnchor="middle" fill={palette.success} fontSize="9.5" fontWeight="700" fontFamily={MONO_FONT}>
+              <rect
+                x="148"
+                y="316"
+                width="284"
+                height="20"
+                rx="4"
+                fill={palette.tones.green.fill}
+                stroke={palette.tones.green.stroke}
+                strokeWidth="1.6"
+              />
+              <text x="290" y="330" textAnchor="middle" fill={palette.tones.green.ink} fontSize="9.5" fontWeight="700" fontFamily={MONO_FONT}>
                 processed_events ≥ 90 ngày ✓
               </text>
             </g>
@@ -439,6 +538,17 @@ export const OperationsLifecycleDiagram: React.FC<{
               data-focus-dim={opacityOf('partitioning') < 1 ? 'true' : undefined}
               style={{ cursor: 'pointer', transition: 'opacity 180ms ease' }}
             >
+              {/* Tactile quadrant shadow & card */}
+              <rect
+                x="488"
+                y="200"
+                width="456"
+                height="168"
+                rx="10"
+                transform="translate(2 3)"
+                fill={palette.dropShadow}
+                opacity={palette.dropShadowOpacity}
+              />
               <rect
                 x="488"
                 y="200"
@@ -446,13 +556,13 @@ export const OperationsLifecycleDiagram: React.FC<{
                 height="168"
                 rx="10"
                 fill={palette.frameFill}
-                stroke={strokeOf('partitioning', palette.link)}
-                strokeWidth={pillar === 'partitioning' ? 1.8 : 1}
+                stroke={cardStrokeOf('partitioning', palette.tones.purple.ink)}
+                strokeWidth={pillar === 'partitioning' ? 2.2 : 1.6}
               />
               <text
                 x="504"
                 y="222"
-                fill={palette.link}
+                fill={palette.tones.purple.ink}
                 fontSize="9.5"
                 fontWeight="700"
                 fontFamily={MONO_FONT}
@@ -461,22 +571,32 @@ export const OperationsLifecycleDiagram: React.FC<{
                 04 · CLEANUP &amp; TIME PARTITIONING
               </text>
 
-              {/* Partition 1: DROP */}
+              {/* Partition 1: DROP (Warm dashed border) */}
               <rect
                 x="508"
                 y="244"
                 width="124"
                 height="68"
                 rx="6"
-                fill={palette.successWash}
-                stroke={palette.success}
-                strokeWidth="1.4"
+                transform="translate(1.5 2)"
+                fill={palette.dropShadow}
+                opacity={palette.dropShadowOpacity * 0.7}
+              />
+              <rect
+                x="508"
+                y="244"
+                width="124"
+                height="68"
+                rx="6"
+                fill={palette.tones.green.fill}
+                stroke={palette.amber}
+                strokeWidth="1.8"
                 strokeDasharray="5 3"
               />
               <text x="570" y="266" textAnchor="middle" fill={palette.ink} fontSize="11.5" fontWeight="700" fontFamily={MONO_FONT}>
                 P_T1 (Cũ)
               </text>
-              <text x="570" y="284" textAnchor="middle" fill={palette.success} fontSize="9" fontWeight="700" fontFamily={MONO_FONT}>
+              <text x="570" y="284" textAnchor="middle" fill={palette.tones.green.ink} fontSize="9" fontWeight="700" fontFamily={MONO_FONT}>
                 ARCHIVE → DROP ✓
               </text>
               <text x="570" y="300" textAnchor="middle" fill={palette.muted} fontSize="8.5" fontFamily={MONO_FONT}>
@@ -490,17 +610,27 @@ export const OperationsLifecycleDiagram: React.FC<{
                 width="124"
                 height="68"
                 rx="6"
-                fill={amberWash}
-                stroke={amberColor}
-                strokeWidth="1.3"
+                transform="translate(1.5 2)"
+                fill={palette.dropShadow}
+                opacity={palette.dropShadowOpacity * 0.85}
+              />
+              <rect
+                x="654"
+                y="244"
+                width="124"
+                height="68"
+                rx="6"
+                fill={palette.tones.yellow.fill}
+                stroke={palette.tones.yellow.stroke}
+                strokeWidth="1.6"
               />
               <text x="716" y="266" textAnchor="middle" fill={palette.ink} fontSize="11.5" fontWeight="700" fontFamily={MONO_FONT}>
                 P_T2 (Chốt)
               </text>
-              <text x="716" y="284" textAnchor="middle" fill={amberColor} fontSize="9" fontWeight="700" fontFamily={MONO_FONT}>
+              <text x="716" y="284" textAnchor="middle" fill={palette.tones.yellow.ink} fontSize="9" fontWeight="700" fontFamily={MONO_FONT}>
                 CHỜ 0 DÒNG LỖI
               </text>
-              <text x="716" y="300" textAnchor="middle" fill={palette.muted} fontSize="8.5" fontFamily={MONO_FONT}>
+              <text x="716" y="300" textAnchor="middle" fill={palette.muted} fontSize="8.5" fontFamily={SANS_FONT}>
                 An toàn mới drop
               </text>
 
@@ -511,17 +641,27 @@ export const OperationsLifecycleDiagram: React.FC<{
                 width="124"
                 height="68"
                 rx="6"
-                fill={palette.rowActiveFill}
-                stroke={palette.link}
-                strokeWidth="1.5"
+                transform="translate(1.5 2)"
+                fill={palette.dropShadow}
+                opacity={palette.dropShadowOpacity * 0.85}
+              />
+              <rect
+                x="800"
+                y="244"
+                width="124"
+                height="68"
+                rx="6"
+                fill={palette.tones.blue.fill}
+                stroke={palette.tones.blue.stroke}
+                strokeWidth="1.8"
               />
               <text x="862" y="266" textAnchor="middle" fill={palette.ink} fontSize="11.5" fontWeight="700" fontFamily={MONO_FONT}>
                 P_T3 (Hiện tại)
               </text>
-              <text x="862" y="284" textAnchor="middle" fill={palette.link} fontSize="9" fontWeight="700" fontFamily={MONO_FONT}>
+              <text x="862" y="284" textAnchor="middle" fill={palette.tones.blue.ink} fontSize="9" fontWeight="700" fontFamily={MONO_FONT}>
                 ACTIVE WRITE
               </text>
-              <text x="862" y="300" textAnchor="middle" fill={palette.muted} fontSize="8.5" fontFamily={MONO_FONT}>
+              <text x="862" y="300" textAnchor="middle" fill={palette.muted} fontSize="8.5" fontFamily={SANS_FONT}>
                 Theo ngày / tuần
               </text>
 
@@ -532,12 +672,11 @@ export const OperationsLifecycleDiagram: React.FC<{
                 width="416"
                 height="28"
                 rx="5"
-                fill={palette.dangerWash}
+                fill={palette.tones.red.fill}
                 stroke={palette.danger}
-                strokeOpacity="0.45"
-                strokeWidth="1"
+                strokeWidth="1.3"
               />
-              <text x="716" y="344" textAnchor="middle" fill={palette.danger} fontSize="9.5" fontWeight="700" fontFamily={MONO_FONT}>
+              <text x="716" y="344" textAnchor="middle" fill={palette.tones.red.ink} fontSize="9.5" fontWeight="700" fontFamily={MONO_FONT}>
                 ✕ Tránh DELETE hàng loạt (Dead Tuples · Table Bloat · Đè Autovacuum)
               </text>
             </g>
@@ -547,15 +686,15 @@ export const OperationsLifecycleDiagram: React.FC<{
 
       {/* Optional Collapsible Presenter Cue (Hidden by default) */}
       {showCue && (
-        <div className="shrink-0 rounded-lg px-3.5 py-2 bg-amber-50/80 dark:bg-amber-950/25 border border-amber-300/60 dark:border-amber-800/60 text-xs text-amber-950 dark:text-amber-100 leading-snug">
+        <div className="shrink-0 rounded-lg px-3.5 py-2 bg-[var(--amber)] border border-[var(--amber-mark-line)] text-xs text-[var(--amber-ink)] leading-snug">
           <strong className="font-mono uppercase text-[10.5px] mr-1.5">Lời dẫn:</strong>
           {meta.cue}
         </div>
       )}
 
       {/* Slim Bottom 1-Line Takeaway */}
-      <div className="shrink-0 rounded-xl px-3.5 py-2 bg-emerald-500/10 border border-emerald-500/35 text-xs sm:text-[13px] text-emerald-900 dark:text-emerald-200 flex items-center gap-2">
-        <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+      <div className="shrink-0 rounded-xl px-3.5 py-2 bg-[var(--green-tile)] border border-[var(--green-tile-line)] text-xs sm:text-[13px] text-[var(--ink)] flex items-center gap-2">
+        <CheckCircle2 className="w-4 h-4 text-[var(--green-ink)] shrink-0" />
         <span className="font-semibold truncate">{meta.verdict}</span>
       </div>
     </div>

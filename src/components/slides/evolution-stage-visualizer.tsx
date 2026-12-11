@@ -3,8 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * Slide 03 (Outbox v2): Interactive 6-stage architecture evolution screen (GĐ 0 → GĐ 5).
- * Inspired by the clean whiteboard bottleneck flow (EraBottleneckVisual) and enhanced with
- * live 4-beat fault simulation (t1 → t4) directly on a pure inline SVG canvas.
+ * Tactile 2D Editorial SVG canvas with live 4-beat fault simulation (t1 → t4) and telemetry chips.
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -24,10 +23,17 @@ import {
   EvolutionStageItem,
 } from '../../types/architecture';
 import { DiagramViewport } from '../diagrams/DiagramViewport';
-import { MONO_FONT, SANS_FONT, getTalkDiagramPalette, monoTextWidth } from './talk-diagram-palette';
+import { TactileSvgStageBackdrop } from './tactile-svg-stage-backdrop';
+import {
+  DiagramToneKey,
+  MONO_FONT,
+  SANS_FONT,
+  getTalkDiagramPalette,
+  monoTextWidth,
+} from './talk-diagram-palette';
 
 const CANVAS_WIDTH = 920;
-const CANVAS_HEIGHT = 212;
+const CANVAS_HEIGHT = 216;
 const SLUG = 'talk-outbox-evolution';
 
 function compactScenarioLabel(scenario: EvolutionSimulationScenario): string {
@@ -65,6 +71,52 @@ function pickDefaultScenarioIndex(stage: EvolutionStageItem, preferredScenarioId
   return faultIdx >= 0 ? faultIdx : 0;
 }
 
+function resolveNodeTone(node: EvolutionSimulationNode, isTargetHealthy: boolean): DiagramToneKey {
+  if (!isTargetHealthy && node.status === 'error') {
+    return 'red';
+  }
+  if (!isTargetHealthy && node.status === 'warning') {
+    if (node.icon === 'nats_stream' || node.icon === 'replay_tape') return 'orange';
+    return 'yellow';
+  }
+
+  const lowerId = node.id.toLowerCase();
+  const lowerTitle = node.title.toLowerCase();
+  if (lowerId === 'api' || lowerTitle.includes('api') || lowerTitle.includes('monolith') || lowerTitle.includes('client')) {
+    return 'blue';
+  }
+
+  switch (node.icon) {
+    case 'database_wal':
+    case 'outbox_tray':
+    case 'partition_scissors':
+      return 'purple';
+    case 'relay_worker':
+    case 'lease_clock':
+    case 'fencing_shield':
+    case 'parallel_lanes':
+      return 'yellow';
+    case 'nats_stream':
+    case 'replay_tape':
+    case 'quarantine_vault':
+      return 'orange';
+    case 'consumer_inbox':
+    case 'warehouse_box':
+    case 'credit_card':
+    case 'check_stamp':
+      return 'green';
+    case 'ghost_order':
+    case 'poison_flask':
+    case 'broken_wire':
+    case 'traffic_jam':
+    case 'cross_stamp':
+    case 'bell_alert':
+      return 'red';
+    default:
+      return node.status === 'success' ? 'green' : 'slab';
+  }
+}
+
 export const EvolutionStageVisualizer: React.FC<{
   stages: EvolutionStageItem[];
   isDark: boolean;
@@ -91,11 +143,10 @@ export const EvolutionStageVisualizer: React.FC<{
 
   const activeScenario = activeStage?.scenarios[scenarioIdx] ?? activeStage?.scenarios[0];
   const timeline = activeScenario?.timeline ?? [];
+  const metrics = activeScenario?.metrics ?? [];
   const activeBeat = activeBeatIdx !== null ? timeline[activeBeatIdx] ?? null : null;
 
   const palette = useMemo(() => getTalkDiagramPalette(isDark), [isDark]);
-  const amberColor = isDark ? '#FBBF24' : '#D97706';
-  const amberWash = isDark ? 'rgba(251, 191, 36, 0.12)' : 'rgba(217, 119, 6, 0.08)';
 
   const handleSelectStage = (nextIdx: number) => {
     const targetStage = stages[nextIdx];
@@ -157,35 +208,6 @@ export const EvolutionStageVisualizer: React.FC<{
 
   const nextStage = stages[stageIdx + 1] ?? null;
 
-  const getNodeStyle = (node: EvolutionSimulationNode) => {
-    if (isTargetHealthy || node.status === 'success') {
-      return {
-        stroke: palette.success,
-        fill: palette.successWash,
-        badgeColor: palette.success,
-      };
-    }
-    if (node.status === 'error') {
-      return {
-        stroke: palette.danger,
-        fill: palette.dangerWash,
-        badgeColor: palette.danger,
-      };
-    }
-    if (node.status === 'warning') {
-      return {
-        stroke: amberColor,
-        fill: amberWash,
-        badgeColor: amberColor,
-      };
-    }
-    return {
-      stroke: palette.link,
-      fill: palette.rowActiveFill,
-      badgeColor: palette.link,
-    };
-  };
-
   const marker = (id: string, color: string) => (
     <marker id={`${SLUG}-${id}`} markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
       <polygon points="0 0, 8 3, 0 6" fill={color} />
@@ -193,7 +215,7 @@ export const EvolutionStageVisualizer: React.FC<{
   );
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2.5">
+    <div className="flex-1 min-h-0 flex flex-col gap-2">
       {/* Top 6-Stage Evolution Stepper (GĐ 0 → GĐ 5) */}
       <div
         role="tablist"
@@ -210,33 +232,29 @@ export const EvolutionStageVisualizer: React.FC<{
               role="tab"
               aria-selected={isActive}
               onClick={() => handleSelectStage(idx)}
-              className={`px-2.5 py-2 rounded-xl border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
-                isActive
-                  ? isTarget
-                    ? 'bg-emerald-500/12 dark:bg-emerald-500/18 border-emerald-500/60'
-                    : 'bg-cyan-500/10 dark:bg-cyan-500/15 border-cyan-500/55'
-                  : 'bg-slate-50 dark:bg-[#0F1627] border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+              className={`px-2.5 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] ${
+                isActive ? 'tactile-pop' : 'tactile-ghost'
               }`}
             >
-              <div className="flex items-center justify-between gap-1 text-[10.5px] font-mono mb-0.5">
+              <div className="flex items-center justify-between gap-1 text-[10px] font-mono tabular-nums mb-0.5">
                 <span
                   className={`font-bold uppercase ${
-                    isTarget
-                      ? 'text-emerald-700 dark:text-emerald-400'
-                      : isActive
-                      ? 'text-cyan-700 dark:text-cyan-400'
-                      : 'text-slate-500 dark:text-slate-400'
+                    isActive
+                      ? 'text-[var(--ink)] dark:text-[var(--green-3)]'
+                      : isTarget
+                      ? 'text-[var(--green-ink)]'
+                      : 'text-[var(--muted)]'
                   }`}
                 >
                   {stage.stageCode}
                 </span>
                 {isTarget && (
-                  <span className="text-emerald-600 dark:text-emerald-400 font-bold" aria-hidden="true">
+                  <span className="text-[var(--green-ink)] font-bold" aria-hidden="true">
                     ✓
                   </span>
                 )}
               </div>
-              <p className="text-[11.5px] font-bold text-slate-900 dark:text-white leading-tight truncate">
+              <p className="text-[11px] font-bold text-[var(--ink)] leading-tight truncate">
                 {stage.shortTitle}
               </p>
             </button>
@@ -256,17 +274,21 @@ export const EvolutionStageVisualizer: React.FC<{
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => handleSelectScenario(idx)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
-                  isSelected
-                    ? isTargetHealthy
-                      ? 'bg-emerald-600 text-white border-emerald-600'
-                      : isFault
-                      ? 'bg-rose-600 text-white border-rose-600'
-                      : 'bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 border-cyan-600 dark:border-cyan-500'
-                    : 'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800'
+                className={`px-2.5 py-1 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] ${
+                  isSelected ? 'tactile-pop' : 'tactile-ghost'
                 }`}
               >
-                {compactScenarioLabel(sc)}
+                <span
+                  aria-hidden="true"
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                    isTargetHealthy
+                      ? 'bg-[var(--green-ink)]'
+                      : isFault
+                      ? 'bg-[var(--red-danger)]'
+                      : 'bg-[var(--folder-blue-fill)]'
+                  }`}
+                />
+                <span>{compactScenarioLabel(sc)}</span>
               </button>
             );
           })}
@@ -276,7 +298,7 @@ export const EvolutionStageVisualizer: React.FC<{
           <button
             type="button"
             onClick={handleTogglePlay}
-            className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 hover:bg-cyan-700 dark:hover:bg-cyan-400 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+            className="tactile-pop px-2.5 py-1 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)]"
           >
             {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
             <span>{isPlaying ? 'Tạm dừng' : 'Mô phỏng'}</span>
@@ -287,7 +309,7 @@ export const EvolutionStageVisualizer: React.FC<{
               type="button"
               onClick={handleReset}
               aria-label="Đặt lại mô phỏng"
-              className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors"
+              className="tactile-ghost p-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)]"
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
@@ -297,10 +319,8 @@ export const EvolutionStageVisualizer: React.FC<{
             type="button"
             onClick={() => setShowPresenterCue((v) => !v)}
             aria-pressed={showPresenterCue}
-            className={`px-2 py-1 rounded-lg text-[11px] font-medium border transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
-              showPresenterCue
-                ? 'bg-amber-500/15 border-amber-500/45 text-amber-800 dark:text-amber-200'
-                : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
+            className={`px-2.5 py-1 text-[11px] inline-flex items-center gap-1 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] ${
+              showPresenterCue ? 'tactile-pop' : 'tactile-ghost'
             }`}
           >
             {showPresenterCue ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
@@ -309,7 +329,7 @@ export const EvolutionStageVisualizer: React.FC<{
         </div>
       </div>
 
-      {/* Main Whiteboard SVG Canvas */}
+      {/* Main Tactile Editorial SVG Canvas */}
       <div className="flex-1 min-h-0 flex flex-col">
         <DiagramViewport
           title={`${activeStage.stageCode} · ${activeStage.shortTitle}`}
@@ -319,7 +339,7 @@ export const EvolutionStageVisualizer: React.FC<{
           focusLens={focusLens}
           onToggleFocusLens={() => setFocusLens((on) => !on)}
           svgRef={svgRef}
-          minHeightClass="min-h-[190px]"
+          minHeightClass="min-h-[180px]"
           footerLeft="Bấm GĐ 0 → GĐ 5 hoặc từng nhịp t1–t4 để bước qua điểm nghẽn"
           footerRight={activeBeat ? `${activeBeat.timeTag} · ${activeBeat.label}` : activeStage.evolutionTriggerLabel}
         >
@@ -329,7 +349,7 @@ export const EvolutionStageVisualizer: React.FC<{
             role="img"
             aria-labelledby={`${SLUG}-title ${SLUG}-desc`}
             className="w-full max-w-[940px] h-auto block"
-            style={{ maxHeight: 'max(200px, calc(100vh - 430px))' }}
+            style={{ maxHeight: 'max(185px, calc(100vh - 470px))' }}
           >
             <title id={`${SLUG}-title`}>
               {activeStage.stageCode}: {activeStage.shortTitle}
@@ -342,10 +362,18 @@ export const EvolutionStageVisualizer: React.FC<{
               {marker('arrow-link', palette.link)}
               {marker('arrow-success', palette.success)}
               {marker('arrow-danger', palette.danger)}
+              {marker('arrow-amber', palette.amber)}
               {marker('arrow-muted', palette.muted)}
             </defs>
 
-            <rect x="0" y="0" width={CANVAS_WIDTH} height={CANVAS_HEIGHT} fill={palette.paper} data-export-bg="true" />
+            <g data-export-bg="true">
+              <TactileSvgStageBackdrop
+                idPrefix="esv"
+                width={CANVAS_WIDTH}
+                height={CANVAS_HEIGHT}
+                palette={palette}
+              />
+            </g>
 
             {/* Top stage banner label inside SVG */}
             <text
@@ -371,15 +399,21 @@ export const EvolutionStageVisualizer: React.FC<{
 
               const isEdgeDanger =
                 !isTargetHealthy && (node.status === 'error' || nextNode.status === 'error');
+              const isEdgeWarn =
+                !isTargetHealthy && !isEdgeDanger && (node.status === 'warning' || nextNode.status === 'warning');
               const edgeColor = isTargetHealthy
                 ? palette.success
                 : isEdgeDanger
                 ? palette.danger
+                : isEdgeWarn
+                ? palette.amber
                 : palette.link;
               const markerId = isTargetHealthy
                 ? 'arrow-success'
                 : isEdgeDanger
                 ? 'arrow-danger'
+                : isEdgeWarn
+                ? 'arrow-amber'
                 : 'arrow-link';
 
               const isEdgeActive =
@@ -397,16 +431,16 @@ export const EvolutionStageVisualizer: React.FC<{
                     x2={x2}
                     y2={cy}
                     stroke={edgeColor}
-                    strokeWidth={isEdgeActive ? 2.4 : 1.8}
+                    strokeWidth={isEdgeActive ? 2.4 : 1.9}
                     strokeDasharray={isEdgeDanger ? '5 4' : undefined}
                     markerEnd={`url(#${SLUG}-${markerId})`}
                   />
                   {(isPlaying || isEdgeActive) && (
                     <circle
-                      r="3.5"
+                      r="3.8"
                       fill={edgeColor}
                       stroke={palette.paper}
-                      strokeWidth="1"
+                      strokeWidth="1.2"
                       aria-hidden="true"
                       data-viewer-only="true"
                       className="motion-reduce:hidden"
@@ -418,16 +452,22 @@ export const EvolutionStageVisualizer: React.FC<{
               );
             })}
 
-            {/* Pipeline Nodes */}
+            {/* Pipeline Nodes (Tactile 2D Editorial) */}
             {nodes.map((node, idx) => {
               const x = startX + idx * (boxW + gap);
               const cx = x + boxW / 2;
-              const style = getNodeStyle(node);
+              const toneKey = resolveNodeTone(node, isTargetHealthy);
+              const tone = palette.tones[toneKey];
               const isBeatFocused = activeBeat ? activeBeat.activeNodeIds.includes(node.id) : false;
               const dimmed = activeBeat !== null && !isBeatFocused;
               const nodeOpacity = dimmed ? (focusLens ? 0.18 : 0.42) : 1;
               const isBottleneck = !isTargetHealthy && node.status === 'error';
 
+              const borderStroke = isBottleneck
+                ? palette.danger
+                : isBeatFocused
+                ? palette.inkStrokeOn
+                : tone.stroke;
               const badgeText = truncateSvgText(node.badgeText, nodeCount >= 4 ? 18 : 24);
               const badgeW = Math.min(boxW - 20, monoTextWidth(badgeText, 8) + 14);
               const titleText = truncateSvgText(node.title, nodeCount >= 4 ? 22 : 28);
@@ -441,53 +481,72 @@ export const EvolutionStageVisualizer: React.FC<{
                   style={{ transition: 'opacity 160ms ease' }}
                 >
                   {isBottleneck && (
-                    <text
-                      x={cx}
-                      y={boxY - 12}
-                      textAnchor="middle"
-                      fill={palette.danger}
-                      fontSize="9"
-                      fontWeight="700"
-                      fontFamily={MONO_FONT}
-                      letterSpacing="0.08em"
-                    >
-                      ▲ ĐIỂM NGHẼN
-                    </text>
+                    <g>
+                      <rect
+                        x={cx - 46}
+                        y={boxY - 22}
+                        width="92"
+                        height="14"
+                        rx="3"
+                        fill={palette.paper}
+                      />
+                      <text
+                        x={cx}
+                        y={boxY - 12}
+                        textAnchor="middle"
+                        fill={palette.danger}
+                        fontSize="8.5"
+                        fontWeight="700"
+                        fontFamily={MONO_FONT}
+                        letterSpacing="0.08em"
+                      >
+                        ▲ ĐIỂM NGHẼN
+                      </text>
+                    </g>
                   )}
 
-                  {/* Opaque paper base */}
-                  <rect x={x} y={boxY} width={boxW} height={boxH} rx="8" fill={palette.paper} />
-
-                  {/* Node body */}
+                  {/* Hard-offset tactile shadow */}
                   <rect
                     x={x}
                     y={boxY}
                     width={boxW}
                     height={boxH}
                     rx="8"
-                    fill={style.fill}
-                    stroke={style.stroke}
-                    strokeWidth={isBeatFocused ? 2.4 : isBottleneck ? 1.8 : 1.2}
+                    transform="translate(2 3)"
+                    fill={palette.dropShadow}
+                    opacity={palette.dropShadowOpacity}
+                  />
+
+                  {/* Pastel Tactile Node Body */}
+                  <rect
+                    x={x}
+                    y={boxY}
+                    width={boxW}
+                    height={boxH}
+                    rx="8"
+                    fill={tone.fill}
+                    stroke={borderStroke}
+                    strokeWidth={isBeatFocused ? 2.4 : 1.8}
                     strokeDasharray={isBottleneck ? '5 3' : undefined}
                   />
 
                   {/* Top status badge */}
                   <rect
                     x={cx - badgeW / 2}
-                    y={boxY + 12}
+                    y={boxY + 11}
                     width={badgeW}
                     height="16"
-                    rx="3"
-                    fill={palette.paper}
-                    stroke={style.badgeColor}
+                    rx="3.5"
+                    fill={tone.badgeBg}
+                    stroke={tone.stroke}
                     strokeOpacity="0.45"
                     strokeWidth="0.9"
                   />
                   <text
                     x={cx}
-                    y={boxY + 23}
+                    y={boxY + 22}
                     textAnchor="middle"
-                    fill={style.badgeColor}
+                    fill={tone.ink}
                     fontSize="8"
                     fontWeight="700"
                     fontFamily={MONO_FONT}
@@ -499,7 +558,7 @@ export const EvolutionStageVisualizer: React.FC<{
                   {/* Node Title */}
                   <text
                     x={cx}
-                    y={boxY + 52}
+                    y={boxY + 51}
                     textAnchor="middle"
                     fill={palette.ink}
                     fontSize="13"
@@ -525,8 +584,8 @@ export const EvolutionStageVisualizer: React.FC<{
             })}
 
             {/* Bottom concise progress bar of active beat inside SVG */}
-            <g transform={`translate(${startX}, ${boxY + boxH + 20})`}>
-              <line x1="0" y1="8" x2={totalW} y2="8" stroke={palette.rule} strokeWidth="1" />
+            <g transform={`translate(${startX}, ${boxY + boxH + 22})`}>
+              <line x1="0" y1="8" x2={totalW} y2="8" stroke={palette.rule} strokeWidth="1.2" />
               {timeline.map((beat, idx) => {
                 const segX =
                   timeline.length > 1
@@ -538,7 +597,7 @@ export const EvolutionStageVisualizer: React.FC<{
                   beat.severity === 'error'
                     ? palette.danger
                     : beat.severity === 'warning'
-                    ? amberColor
+                    ? palette.amber
                     : beat.severity === 'success'
                     ? palette.success
                     : palette.link;
@@ -550,7 +609,7 @@ export const EvolutionStageVisualizer: React.FC<{
                       r={isCurrent ? 6 : 4}
                       fill={isCurrent || isPast ? dotColor : palette.paper}
                       stroke={dotColor}
-                      strokeWidth="1.6"
+                      strokeWidth="1.8"
                     />
                   </g>
                 );
@@ -560,26 +619,60 @@ export const EvolutionStageVisualizer: React.FC<{
         </DiagramViewport>
       </div>
 
+      {/* Live Telemetry Metric Chips (Tactile Border + Left 3px Semantic Indicator Bar) */}
+      {metrics.length > 0 && (
+        <div
+          aria-label="Chỉ số vận hành trực tiếp"
+          className="grid grid-cols-2 lg:grid-cols-4 gap-1.5 shrink-0"
+        >
+          {metrics.map((metric) => {
+            const barClass =
+              metric.tone === 'good'
+                ? 'border-l-[var(--green-ink)] dark:border-l-[var(--tone-green)]'
+                : metric.tone === 'warn'
+                ? 'border-l-[var(--amber-accent)] dark:border-l-[var(--tone-amber)]'
+                : metric.tone === 'bad'
+                ? 'border-l-[var(--red-danger)] dark:border-l-[var(--tone-red)]'
+                : 'border-l-[var(--line-strong)]';
+
+            const valueClass =
+              metric.tone === 'good'
+                ? 'text-[var(--green-ink)] dark:text-[var(--tone-green-ink)]'
+                : metric.tone === 'warn'
+                ? 'text-[var(--amber-ink)] dark:text-[var(--tone-amber-ink)]'
+                : metric.tone === 'bad'
+                ? 'text-[var(--red-ink)] dark:text-[var(--tone-red-ink)]'
+                : 'text-[var(--ink)]';
+
+            return (
+              <div
+                key={metric.label}
+                className={`px-2.5 py-1.5 rounded-lg border border-[var(--line-strong)] border-l-[3px] bg-[var(--surface-elevated)] flex items-center justify-between gap-2 min-w-0 ${barClass}`}
+              >
+                <span className="text-[10.5px] font-medium text-[var(--muted)] truncate">
+                  {metric.label}
+                </span>
+                <span className={`font-mono tabular-nums text-[11px] font-bold whitespace-nowrap shrink-0 ${valueClass}`}>
+                  {metric.value}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       {/* 4-Beat Clickable Timeline Strip (Zero Long Prose) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5 shrink-0">
         {timeline.map((beat, idx) => {
           const isCurrent = activeBeatIdx === idx;
-          const toneClass =
+          const severityDot =
             beat.severity === 'error'
-              ? isCurrent
-                ? 'bg-rose-500/12 border-rose-500/60 text-rose-800 dark:text-rose-200'
-                : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+              ? 'bg-[var(--red-danger)]'
               : beat.severity === 'warning'
-              ? isCurrent
-                ? 'bg-amber-500/12 border-amber-500/60 text-amber-800 dark:text-amber-200'
-                : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+              ? 'bg-[var(--amber-accent)]'
               : beat.severity === 'success'
-              ? isCurrent
-                ? 'bg-emerald-500/12 border-emerald-500/60 text-emerald-800 dark:text-emerald-200'
-                : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
-              : isCurrent
-              ? 'bg-cyan-500/12 border-cyan-500/60 text-cyan-800 dark:text-cyan-200'
-              : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300';
+              ? 'bg-[var(--green-ink)]'
+              : 'bg-[var(--folder-blue-fill)]';
 
           return (
             <button
@@ -590,10 +683,13 @@ export const EvolutionStageVisualizer: React.FC<{
                 setIsPlaying(false);
                 setActiveBeatIdx((prev) => (prev === idx ? null : idx));
               }}
-              className={`px-2.5 py-1.5 rounded-lg border text-left transition-colors bg-slate-50 dark:bg-[#0F1627] hover:border-slate-300 dark:hover:border-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${toneClass}`}
+              className={`px-2.5 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] ${
+                isCurrent ? 'tactile-pop' : 'tactile-ghost'
+              }`}
             >
               <div className="flex items-center gap-1.5 text-xs truncate">
-                <span className="font-mono font-bold text-[10.5px] uppercase opacity-75 shrink-0">
+                <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full shrink-0 ${severityDot}`} />
+                <span className="font-mono tabular-nums font-bold text-[10.5px] uppercase opacity-80 shrink-0">
                   {beat.timeTag}
                 </span>
                 <span className="font-semibold truncate">{beat.label}</span>
@@ -605,7 +701,7 @@ export const EvolutionStageVisualizer: React.FC<{
 
       {/* Optional Collapsible Presenter Cue (Hidden by default) */}
       {showPresenterCue && (
-        <div className="shrink-0 rounded-lg px-3.5 py-2 bg-amber-50/80 dark:bg-amber-950/25 border border-amber-300/60 dark:border-amber-800/60 text-xs text-amber-950 dark:text-amber-100 leading-snug">
+        <div className="shrink-0 rounded-lg px-3.5 py-2 bg-[var(--amber)] border border-[var(--amber-mark-line)] text-xs text-[var(--amber-ink)] leading-snug">
           <strong className="font-mono uppercase text-[10.5px] mr-1.5">
             {activeBeat ? `Lời dẫn ${activeBeat.timeTag}:` : `Động lực ${activeStage.stageCode}:`}
           </strong>
@@ -617,15 +713,15 @@ export const EvolutionStageVisualizer: React.FC<{
       <div
         className={`shrink-0 rounded-xl px-3.5 py-2 border flex flex-wrap items-center justify-between gap-2 text-xs sm:text-[13px] ${
           isTargetHealthy
-            ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-900 dark:text-emerald-200'
-            : 'bg-rose-500/8 border-rose-500/30 text-rose-900 dark:text-rose-200'
+            ? 'bg-[var(--green-tile)] border-[var(--green-tile-line)] text-[var(--ink)]'
+            : 'bg-[var(--red-tint)] border-[var(--red-border)] text-[var(--red-ink)]'
         }`}
       >
         <div className="flex items-center gap-2 min-w-0">
           {isTargetHealthy ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-[var(--green-ink)] shrink-0" />
           ) : (
-            <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+            <AlertTriangle className="w-4 h-4 text-[var(--red-danger)] shrink-0" />
           )}
           <span className="font-semibold truncate">
             {activeBeat
@@ -638,7 +734,7 @@ export const EvolutionStageVisualizer: React.FC<{
           <button
             type="button"
             onClick={() => handleSelectStage(stageIdx + 1)}
-            className="px-3 py-1 rounded-lg text-xs font-semibold bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 hover:bg-slate-800 dark:hover:bg-white transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+            className="tactile-pop px-3 py-1 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)]"
           >
             <span>
               Tiếp → {nextStage.stageCode}: {nextStage.shortTitle}
@@ -649,7 +745,7 @@ export const EvolutionStageVisualizer: React.FC<{
           <button
             type="button"
             onClick={() => handleSelectStage(0)}
-            className="px-3 py-1 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            className="tactile-pop px-3 py-1 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)]"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Xem lại từ GĐ 0</span>
