@@ -1,0 +1,477 @@
+/* ==========================================================================
+   Designed-to-Scale Clone — Design Tokens & Tactile Primitives
+   Source reference: https://designed-to-scale.vercel.app
+   Aesthetic: Warm Tactile Editorial (Light) / Midnight Phosphor Terminal (Dark)
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* 1. Surfaces & Paper Hierarchy */
+  --paper: #f4ebe0;
+  --paper-2: #f7efe4;
+  --sheet: #f9f2e8;
+  --card: #f8f0e6;
+  --card-2: #f6eee3;
+  --stage-bg: #faf3e9;
+  --surface-elevated: #fbf7f1;
+  --surface-subtle: #fbf6ef;
+  --surface-code: #f1e8db;
+  --surface-hover: #f3eadd;
+  --surface-selected: #eef3e2;
+  --surface-pure: #ffffff;
+
+  /* 2. Borders & Structural Lines */
+  --line-soft: #e6ddd0;
+  --line: #ddd3c5;
+  --line-strong: #c6bbac;
+  --line-input: #b6ac9f;
+  --line-input-hover: #8f8478;
+  --line-tree: #a69d91;
+  --line-rail: #b9b0a3;
+  --edge: #46413b;
+
+  /* 3. Ink & Typography */
+  --ink: #1d1b18;
+  --ink-2: #34302b;
+  --muted: #6f6961;
+  --muted-2: #8b847a;
+  --muted-3: #9a9286;
+
+  /* 4. Brand & Semantic Accents */
+  --green: #cfe3b2;
+  --green-2: #b2d491;
+  --green-3: #7fc278;
+  --green-tile: #e8efd9;
+  --green-tile-line: #c9d6b3;
+  --green-done-bg: #e7efd9;
+  --green-check-bg: #a6d38b;
+  --green-check-border: #1f3b1c;
+  --green-check-ink: #12240f;
+  --green-ink: #2f8a43;
+
+  --violet: #e7ddf5;
+  --violet-tile: #ebe3f1;
+  --violet-tile-line: #d5c8e2;
+
+  --sand: #f6e6c9;
+  --amber: #fbe5bd;
+  --amber-ink: #6d4a0c;
+  --amber-accent: #e8a33a;
+  --amber-mark: #fde3a7;
+  --amber-mark-line: #e3ae3c;
+
+  --orange: #fcdcbd;
+  --rust: #d0683a;
+  --rust-2: #d97a4f;
+
+  --mint: #dff0de;
+  --blue: #d6e5f6;
+
+  --red-bg: #f8d5cf;
+  --red-tint: #fbebe7;
+  --red-border: #ebbcb3;
+  --red-icon-bg: #f6cfc7;
+  --red-accent: #e5534b;
+  --red-ink: #8f2a22;
+  --red-deep: #7d241d;
+  --red-danger: #c0392b;
+
+  /* 5. Module Folder Palette (9 Categories) */
+  --folder-sand-fill: #d5b07a;
+  --folder-sand-stroke: #a4824e;
+  --folder-violet-fill: #7c63d0;
+  --folder-violet-stroke: #5a43a6;
+  --folder-green-fill: #3fa456;
+  --folder-green-stroke: #2a7a3d;
+  --folder-orange-fill: #e8834d;
+  --folder-orange-stroke: #b8602f;
+  --folder-blue-fill: #2f86ce;
+  --folder-blue-stroke: #1f63a0;
+  --folder-teal-fill: #2a9d8f;
+  --folder-teal-stroke: #1d7066;
+  --folder-rose-fill: #d9577a;
+  --folder-rose-stroke: #a83a58;
+  --folder-slate-fill: #64728a;
+  --folder-slate-stroke: #434e61;
+  --folder-olive-fill: #8c9a3c;
+  --folder-olive-stroke: #626d26;
+
+  /* 6. Tactile Strokes & Hard Offset Shadows */
+  --drop: var(--ink);
+  --drop-2: var(--ink-2);
+  --stroke: var(--ink);
+  --stroke-2: var(--ink-2);
+  --stroke-on: var(--ink);
+  --stroke-hi: var(--ink);
+  --dot-edge: var(--ink);
+  --wire: var(--ink);
+
+  /* 7. Alpha Layers (Light) */
+  --a-inset-top: #ffffff8c;
+  --a-ambient-glow: #ffffff59;
+  --a-bar-top: #ffffff47;
+  --a-transparent: #ffffff00;
+  --a-highlight: #ffffff99;
+  --a-shadow-warm: #503c2373;
+  --a-logo-drop: #1d1b18e6;
+  --a-brand-underline: #b2d491cc;
+  --a-input-bg: #faf5eeb3;
+  --a-input-inset: #ffffffb3;
+  --a-shadow-subtle: #503c2314;
+  --a-input-hover: #fffcf7f2;
+  --a-sheet-inset: #ffffffcc;
+  --a-sheet-drop: #503c230d;
+  --a-hud-bg: #fbf7f1eb;
+  --a-pulse-zero: #7fc27800;
+  --a-pulse-peak: #7fc2788c;
+  --a-spot-fill: #7fc2781f;
+  --a-term-underline: #b2d491a6;
+  --a-backdrop: #3a2c1c3d;
+  --a-dialog-shadow: #3c281499;
+  --a-bar-fade: #ffffff73;
+  --a-toast-shadow: #3c281473;
+  --a-menu-shadow: #3c28148c;
+  --a-credit-drop: #1d1b1859;
+  --a-brand-underline-hover: #b2d491e6;
+  --a-card-inset: #ffffffa6;
+  --a-card-line: #503c230f;
+  --a-card-drop: #503c2359;
+
+  /* 8. Elevation & Shape */
+  --pop-shadow: 1.5px 2.5px 0 var(--drop);
+  --card-shadow: inset 0 1px 0 var(--a-card-inset), 0 1px 0 var(--a-card-line),
+    0 10px 22px -16px var(--a-card-drop);
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius: 12px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  /* 9. Typography & Motion */
+  /* Primary UI & Vietnamese prose: Be Vietnam Pro | Technical data & code: JetBrains Mono */
+  --font-sans: "Be Vietnam Pro", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font: var(--font-sans);
+  --ease-snappy: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-rail: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* ==========================================================================
+   Dark Theme — Midnight Terminal + Phosphor Green Accent
+   ========================================================================== */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --paper: #0b0c11;
+  --paper-2: #101116;
+  --sheet: #111318;
+  --card: #121419;
+  --card-2: #0f1015;
+  --stage-bg: #0e1015;
+  --surface-elevated: #16181e;
+  --surface-subtle: #15171c;
+  --surface-code: #191b21;
+  --surface-hover: #1c1f26;
+  --surface-selected: #16271b;
+  --surface-pure: #1f222a;
+
+  --line-soft: #1b1d23;
+  --line: #23262d;
+  --line-strong: #343740;
+  --line-input: #3a3d47;
+  --line-input-hover: #666a76;
+  --line-tree: #3f4452;
+  --line-rail: #363a46;
+  --edge: #9a9da6;
+
+  --ink: #f2f3f5;
+  --ink-2: #d3d6dc;
+  --muted: #9699a3;
+  --muted-2: #777a85;
+  --muted-3: #757986;
+
+  --green: #1a3320;
+  --green-2: #3f9a4d;
+  --green-3: #62d26f;
+  --green-tile: #13231a;
+  --green-tile-line: #2c5334;
+  --green-done-bg: #1b3221;
+  --green-check-bg: #2f8f40;
+  --green-check-border: #62d26f;
+  --green-check-ink: #f2fff1;
+  --green-ink: #5cc86b;
+
+  --violet: #2a2543;
+  --violet-tile: #1b192b;
+  --violet-tile-line: #3f3961;
+
+  --sand: #27210f;
+  --amber: #2b2313;
+  --amber-ink: #f3cf86;
+  --amber-mark: #5a4a12;
+
+  --orange: #382a1c;
+  --rust: #e8834d;
+  --rust-2: #f0935f;
+
+  --mint: #15281c;
+  --blue: #17263a;
+
+  --red-bg: #2c1619;
+  --red-tint: #27161a;
+  --red-border: #8a3c3d;
+  --red-icon-bg: #44201f;
+  --red-ink: #ff9c93;
+  --red-deep: #ff9c93;
+  --red-danger: #f0685f;
+
+  /* Dark-specific Tone Pairs (Border + High-Contrast Text) */
+  --tone-red: #ef6a61;
+  --tone-red-ink: #ffb1aa;
+  --tone-green: #62d26f;
+  --tone-green-ink: #b6edba;
+  --tone-amber: #e3ae3c;
+  --tone-amber-ink: #f6d58f;
+  --tone-violet: #9d88e2;
+  --tone-violet-ink: #d5caff;
+  --tone-blue: #5b9fe0;
+  --tone-blue-ink: #b7d7f8;
+  --tone-orange: #e8834d;
+  --tone-orange-ink: #ffc8a4;
+
+  /* Strokes & Shadows */
+  --drop: #0000008c;
+  --drop-2: #00000066;
+  --stroke: #6a6e7b;
+  --stroke-2: #5a5e6a;
+  --stroke-on: #62d26f;
+  --stroke-hi: #a9adb8;
+  --dot-edge: #0b0c11;
+  --wire: #dfe2e8;
+
+  /* Alpha Layers (Dark) */
+  --a-inset-top: #ffffff06;
+  --a-ambient-glow: #ffffff04;
+  --a-bar-top: #ffffff03;
+  --a-transparent: #ffffff00;
+  --a-highlight: #ffffff07;
+  --a-shadow-warm: #000000cf;
+  --a-logo-drop: #000000e6;
+  --a-brand-underline: #62d26f4d;
+  --a-input-bg: #15161bb3;
+  --a-input-inset: #ffffff08;
+  --a-shadow-subtle: #00000025;
+  --a-input-hover: #1b1d23f2;
+  --a-sheet-inset: #ffffff09;
+  --a-sheet-drop: #00000017;
+  --a-hud-bg: #16181deb;
+  --a-pulse-zero: #62d26f00;
+  --a-pulse-peak: #62d26f8c;
+  --a-spot-fill: #62d26f1f;
+  --a-term-underline: #62d26f33;
+  --a-backdrop: #0000009e;
+  --a-dialog-shadow: #000000e6;
+  --a-bar-fade: #ffffff05;
+  --a-toast-shadow: #000000cf;
+  --a-menu-shadow: #000000e6;
+  --a-credit-drop: #000000a1;
+  --a-brand-underline-hover: #62d26f73;
+  --a-card-inset: #ffffff07;
+  --a-card-line: #0000001c;
+  --a-card-drop: #000000a1;
+}
+
+/* ==========================================================================
+   Base Reset & Tactile Primitives
+   ========================================================================== */
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.mono,
+code,
+kbd,
+.chip__value,
+.mod__count,
+.progress__pct,
+.timeline__dot,
+.pp__score b,
+.cs-num b,
+.cs-kv b {
+  font-family: var(--font-mono);
+  font-feature-settings: "calt" 0, "liga" 0;
+  font-variant-numeric: tabular-nums;
+}
+
+button,
+input,
+output {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+/* Tactile Paper Grain Overlay */
+.app-shell {
+  background: radial-gradient(120% 80% at 50% 0%, var(--a-ambient-glow), transparent 60%),
+    var(--paper);
+  position: relative;
+}
+
+.app-shell::after {
+  content: "";
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: multiply;
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.25 0 0 0 0 0.18 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Signature Primary Pop Button */
+.btn-pop {
+  background: var(--green);
+  border: 1.5px solid var(--stroke-on);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 1px 0 var(--a-inset-top), var(--pop-shadow);
+  font-weight: 700;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+/* Secondary Ghost Button */
+.btn-ghost {
+  background: var(--surface-elevated);
+  border: 1.3px solid var(--stroke-2);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 1.5px 0 var(--drop-2);
+  height: 38px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-ghost:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.btn-pop:active,
+.btn-ghost:not(:disabled):active {
+  box-shadow: none;
+  transform: translate(1px, 1.5px);
+}
+
+/* Elevated Paper Card */
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+}
+
+/* Eyebrow Section Label */
+.eyebrow {
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* Highlighted Key Term (Marker Underline) */
+.term {
+  color: var(--ink);
+  background: linear-gradient(transparent 58%, var(--a-term-underline) 58%);
+  font-weight: 700;
+}
+
+/* Inline Code Chip */
+code {
+  border: 1px solid var(--line);
+  background: var(--surface-code);
+  font-family: var(--font-mono);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 0.88em;
+}
+
+/* Shared Micro-Motion Keyframes */
+@keyframes fresh-in {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes value-in {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes guide-in {
+  0% {
+    opacity: 0;
+    transform: translateX(var(--slide, 0));
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes chip-flash {
+  0% {
+    box-shadow: 0 0 0 0 var(--a-pulse-zero);
+    transform: translateY(0);
+  }
+  15% {
+    box-shadow: 0 0 0 4px var(--a-pulse-peak);
+    transform: translateY(-2px);
+  }
+  100% {
+    box-shadow: 0 0 0 10px var(--a-pulse-zero);
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 1;
+  }
+}
