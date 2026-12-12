@@ -17,6 +17,7 @@ const VALID_TOPICS: readonly TopicId[] = [
   'saga',
   'outbox',
   'outbox-v2',
+  'outbox-next',
 ];
 
 function isValidTopicId(value: string | null): value is TopicId {

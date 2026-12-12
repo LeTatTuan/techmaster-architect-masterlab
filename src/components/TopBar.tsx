@@ -11,6 +11,7 @@ import { Menu, Presentation, Sun, Moon, ChevronRight } from 'lucide-react';
 interface TopBarProps {
   currentTopic: TopicId;
   activeSection: SectionId;
+  customSectionLabel?: string;
   theme: 'light' | 'dark';
   slideCount?: number;
   onToggleTheme: () => void;
@@ -21,6 +22,7 @@ interface TopBarProps {
 export const TopBar: React.FC<TopBarProps> = ({
   currentTopic,
   activeSection,
+  customSectionLabel,
   theme,
   slideCount,
   onToggleTheme,
@@ -106,7 +108,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 : 'text-slate-600 dark:text-slate-400 truncate hidden md:inline'
             }
           >
-            {sectionMeta.label}
+            {customSectionLabel ?? sectionMeta.label}
           </span>
           <span
             className={
@@ -115,7 +117,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 : 'text-slate-600 dark:text-slate-400 truncate md:hidden'
             }
           >
-            {sectionMeta.shortLabel}
+            {customSectionLabel ?? sectionMeta.shortLabel}
           </span>
         </nav>
       </div>

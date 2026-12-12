@@ -7,6 +7,7 @@ import { ContentTopicId, TopicId } from '../types/architecture';
 
 const TALK_VARIANT_BASE_TOPIC: Record<Exclude<TopicId, ContentTopicId>, ContentTopicId> = {
   'outbox-v2': 'outbox',
+  'outbox-next': 'outbox',
 };
 
 function isTalkVariant(topicId: TopicId): topicId is keyof typeof TALK_VARIANT_BASE_TOPIC {

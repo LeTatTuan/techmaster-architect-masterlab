@@ -23,6 +23,7 @@ import { grpcModule } from './modules/grpc';
 import { sagaModule } from './modules/saga';
 import { outboxModule } from './modules/outbox';
 import { outboxV2Module, outboxV2TalkGuide } from './modules/outbox-v2';
+import { outboxNextConfig, VNextWorkspace } from './modules/outbox-next';
 import { getFeynmanGuideByTopic } from './data/feynmanSlideData';
 import { resolveContentTopicId } from './utils/topic-id';
 import {
@@ -45,6 +46,7 @@ const DEFAULT_VISITED: Record<TopicId, SectionId[]> = {
   saga: [],
   outbox: [],
   'outbox-v2': [],
+  'outbox-next': [],
 };
 
 function loadVisitedSections(): Record<TopicId, SectionId[]> {
@@ -58,6 +60,7 @@ function loadVisitedSections(): Record<TopicId, SectionId[]> {
       saga: Array.isArray(parsed?.saga) ? parsed.saga : [],
       outbox: Array.isArray(parsed?.outbox) ? parsed.outbox : [],
       'outbox-v2': Array.isArray(parsed?.['outbox-v2']) ? parsed['outbox-v2'] : [],
+      'outbox-next': Array.isArray(parsed?.['outbox-next']) ? parsed['outbox-next'] : [],
     };
   } catch {
     return DEFAULT_VISITED;
@@ -98,6 +101,21 @@ export default function App() {
   const [visitedSections, setVisitedSections] = useState<Record<TopicId, SectionId[]>>(
     loadVisitedSections
   );
+  const [activeVNextPageId, setActiveVNextPageId] = useState<string>(
+    outboxNextConfig.pages[0]?.id ?? ''
+  );
+  const [visitedVNextPages, setVisitedVNextPages] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('techmaster_vnext_visited_pages');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return [];
+  });
   const [slideModeOpen, setSlideModeOpen] = useState<boolean>(initialUrl.openSlides);
   const [slideInitialIndex, setSlideInitialIndex] = useState<number>(initialUrl.slideIndex);
 
@@ -156,6 +174,20 @@ export default function App() {
 
   // Mark current topic + section as visited
   useEffect(() => {
+    if (currentTopic === 'outbox-next') {
+      if (!activeVNextPageId) return;
+      setVisitedVNextPages((prev) => {
+        if (prev.includes(activeVNextPageId)) return prev;
+        const next = [...prev, activeVNextPageId];
+        try {
+          localStorage.setItem('techmaster_vnext_visited_pages', JSON.stringify(next));
+        } catch {
+          // Ignore storage errors
+        }
+        return next;
+      });
+      return;
+    }
     setVisitedSections((prev) => {
       const topicVisited = prev[currentTopic] || [];
       if (topicVisited.includes(activeSection)) return prev;
@@ -164,7 +196,7 @@ export default function App() {
         [currentTopic]: [...topicVisited, activeSection],
       };
     });
-  }, [currentTopic, activeSection]);
+  }, [currentTopic, activeSection, activeVNextPageId]);
 
   const toggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
@@ -213,9 +245,9 @@ export default function App() {
   };
 
   const topicData = getTopicData();
-  const feynmanGuide =
-    currentTopic === 'outbox-v2' ? outboxV2TalkGuide : getFeynmanGuideByTopic(currentTopic);
   const contentTopicId = resolveContentTopicId(currentTopic);
+  const feynmanGuide =
+    currentTopic === 'outbox-v2' ? outboxV2TalkGuide : getFeynmanGuideByTopic(contentTopicId);
   const currentScenario =
     topicData.scenarios[selectedScenarioIndex] || topicData.scenarios[0];
   const totalSteps = currentScenario.steps.length;
@@ -329,6 +361,9 @@ export default function App() {
   }, [isPlaying, totalSteps, speed]);
 
   const isTactile = currentTopic === 'outbox-v2';
+  const isVNext = currentTopic === 'outbox-next';
+  const activeVNextPage =
+    outboxNextConfig.pages.find((p) => p.id === activeVNextPageId) ?? outboxNextConfig.pages[0];
 
   // Full-Focus Slide Presentation Mode
   if (slideModeOpen) {
@@ -384,11 +419,15 @@ export default function App() {
         currentTopic={currentTopic}
         activeSection={activeSection}
         visitedSections={visitedSections}
+        vnextPages={outboxNextConfig.pages}
+        activeVNextPageId={activeVNextPageId}
+        visitedVNextPages={visitedVNextPages}
         isCollapsed={sidebarCollapsed}
         isMobileOpen={mobileSidebarOpen}
         onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
         onCloseMobile={() => setMobileSidebarOpen(false)}
         onSelectTopicAndSection={handleSelectTopicAndSection}
+        onSelectVNextPage={(pageId) => setActiveVNextPageId(pageId)}
         onOpenSlideMode={() => handleOpenSlideAt(0)}
       />
 
@@ -398,6 +437,7 @@ export default function App() {
         <TopBar
           currentTopic={currentTopic}
           activeSection={activeSection}
+          customSectionLabel={isVNext ? activeVNextPage?.title : undefined}
           theme={theme}
           onToggleTheme={toggleTheme}
           onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
@@ -409,6 +449,16 @@ export default function App() {
           id="main-workspace"
           className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6"
         >
+          {isVNext ? (
+            <VNextWorkspace
+              config={outboxNextConfig}
+              activePageId={activeVNextPageId}
+              theme={theme}
+              onSelectPage={(pageId) => setActiveVNextPageId(pageId)}
+              onOpenSlideMode={() => handleOpenSlideAt(0)}
+            />
+          ) : (
+            <>
           {/* Topic Banner Header */}
           {isTactile ? (
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-[var(--line-strong)]">
@@ -531,6 +581,8 @@ export default function App() {
               quizzes={topicData.quizzes}
               labs={topicData.labs}
             />
+          )}
+            </>
           )}
         </main>
 

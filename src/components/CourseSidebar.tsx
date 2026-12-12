@@ -5,11 +5,13 @@
 
 import React, { useEffect } from 'react';
 import { SectionId, TopicId } from '../types/architecture';
+import { VNextPageDefinition, renderVNextPageIcon } from '../modules/outbox-next';
 import {
   DatabaseZap,
   Network,
   GitFork,
   MailCheck,
+  Sparkles,
   Compass,
   Cpu,
   Workflow,
@@ -83,6 +85,14 @@ export const COURSE_TOPICS: CourseTopicMeta[] = [
     accentText: 'text-amber-600 dark:text-amber-400',
     accentBg: 'bg-amber-500/12 dark:bg-amber-500/15',
   },
+  {
+    id: 'outbox-next',
+    code: '05',
+    label: 'Outbox · Bản mới (vNext)',
+    shortLabel: 'Outbox vNext',
+    accentText: 'text-cyan-600 dark:text-cyan-400',
+    accentBg: 'bg-cyan-500/12 dark:bg-cyan-500/15',
+  },
 ];
 
 export const COURSE_SECTIONS: CourseSectionMeta[] = [
@@ -105,6 +115,8 @@ function renderTopicIcon(topicId: TopicId, className = 'w-4 h-4') {
       return <GitFork className={className} />;
     case 'outbox-v2':
       return <Presentation className={className} />;
+    case 'outbox-next':
+      return <Sparkles className={className} />;
     case 'outbox':
     default:
       return <MailCheck className={className} />;
@@ -135,11 +147,15 @@ interface CourseSidebarProps {
   currentTopic: TopicId;
   activeSection: SectionId;
   visitedSections: Record<TopicId, SectionId[]>;
+  vnextPages?: VNextPageDefinition[];
+  activeVNextPageId?: string;
+  visitedVNextPages?: string[];
   isCollapsed: boolean;
   isMobileOpen: boolean;
   onToggleCollapse: () => void;
   onCloseMobile: () => void;
   onSelectTopicAndSection: (topic: TopicId, section?: SectionId) => void;
+  onSelectVNextPage?: (pageId: string) => void;
   onOpenSlideMode: () => void;
 }
 
@@ -147,11 +163,15 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
   currentTopic,
   activeSection,
   visitedSections,
+  vnextPages = [],
+  activeVNextPageId,
+  visitedVNextPages = [],
   isCollapsed,
   isMobileOpen,
   onToggleCollapse,
   onCloseMobile,
   onSelectTopicAndSection,
+  onSelectVNextPage,
   onOpenSlideMode,
 }) => {
   // Close mobile drawer on Escape
@@ -164,16 +184,31 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isMobileOpen, onCloseMobile]);
 
-  const totalSlots = COURSE_TOPICS.length * COURSE_SECTIONS.length;
-  const totalVisited = COURSE_TOPICS.reduce(
-    (sum, t) => sum + (visitedSections[t.id]?.length || 0),
+  const totalSlots = COURSE_TOPICS.reduce(
+    (sum, t) => sum + (t.id === 'outbox-next' ? vnextPages.length : COURSE_SECTIONS.length),
     0
   );
-  const progressPct = Math.round((totalVisited / totalSlots) * 100);
+  const totalVisited = COURSE_TOPICS.reduce(
+    (sum, t) =>
+      sum +
+      (t.id === 'outbox-next'
+        ? visitedVNextPages.length
+        : visitedSections[t.id]?.length || 0),
+    0
+  );
+  const progressPct = totalSlots > 0 ? Math.round((totalVisited / totalSlots) * 100) : 0;
   const isTactile = currentTopic === 'outbox-v2';
 
   const handleNavigate = (topic: TopicId, section?: SectionId) => {
     onSelectTopicAndSection(topic, section);
+    onCloseMobile();
+  };
+
+  const handleNavigateVNextPage = (pageId: string) => {
+    if (currentTopic !== 'outbox-next') {
+      onSelectTopicAndSection('outbox-next');
+    }
+    onSelectVNextPage?.(pageId);
     onCloseMobile();
   };
 
@@ -330,7 +365,35 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
             </div>
 
             <div className="space-y-1">
-              {COURSE_SECTIONS.map((sec) => {
+              {currentTopic === 'outbox-next'
+                ? vnextPages.map((page) => {
+                    const isActivePage = activeVNextPageId === page.id;
+                    const isVisited = visitedVNextPages.includes(page.id);
+                    return (
+                      <button
+                        key={page.id}
+                        type="button"
+                        onClick={() => handleNavigateVNextPage(page.id)}
+                        title={page.title}
+                        aria-label={page.title}
+                        aria-current={isActivePage ? 'step' : undefined}
+                        className={`relative w-full h-9 rounded-lg flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+                          isActivePage
+                            ? 'bg-cyan-500/15 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 border border-cyan-500/35'
+                            : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-slate-200 border border-transparent'
+                        }`}
+                      >
+                        {renderVNextPageIcon(page.icon, 'w-4 h-4')}
+                        {isVisited && !isActivePage && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-emerald-500"
+                          />
+                        )}
+                      </button>
+                    );
+                  })
+                : COURSE_SECTIONS.map((sec) => {
                 const isActiveSec = activeSection === sec.id;
                 const isVisited = visitedSections[currentTopic]?.includes(sec.id);
                 return (
@@ -372,7 +435,11 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
           <div className="space-y-1.5">
             {COURSE_TOPICS.map((topic) => {
               const isExpanded = currentTopic === topic.id;
-              const visitedCount = visitedSections[topic.id]?.length || 0;
+              const isVNextTopic = topic.id === 'outbox-next';
+              const visitedCount = isVNextTopic
+                ? visitedVNextPages.length
+                : visitedSections[topic.id]?.length || 0;
+              const topicTotalCount = isVNextTopic ? vnextPages.length : COURSE_SECTIONS.length;
 
               return (
                 <div
@@ -458,7 +525,7 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
                             : 'text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400'
                         }
                       >
-                        {visitedCount}/{COURSE_SECTIONS.length}
+                        {visitedCount}/{topicTotalCount}
                       </span>
                       {isExpanded ? (
                         <ChevronDown
@@ -476,7 +543,7 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
                     </div>
                   </button>
 
-                  {/* Nested 7 Sub-Sections */}
+                  {/* Nested Sub-Sections (Dynamic Pages for vNext, 7 Core Sections for Legacy) */}
                   {isExpanded && (
                     <div
                       className={
@@ -485,7 +552,48 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
                           : 'px-2 pb-2 pt-0.5 space-y-0.5'
                       }
                     >
-                      {COURSE_SECTIONS.map((sec) => {
+                      {isVNextTopic
+                        ? vnextPages.map((page) => {
+                            const isActivePage = activeVNextPageId === page.id;
+                            const isVisited = visitedVNextPages.includes(page.id);
+                            return (
+                              <button
+                                key={page.id}
+                                type="button"
+                                onClick={() => handleNavigateVNextPage(page.id)}
+                                aria-current={isActivePage ? 'page' : undefined}
+                                className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+                                  isActivePage
+                                    ? 'bg-cyan-500/12 dark:bg-cyan-500/18 text-cyan-800 dark:text-cyan-200 font-semibold border border-cyan-500/30'
+                                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200/50 dark:hover:bg-slate-800/50 border border-transparent'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span
+                                    className={
+                                      isActivePage
+                                        ? 'text-cyan-600 dark:text-cyan-400 shrink-0'
+                                        : 'text-slate-400 dark:text-slate-500 shrink-0'
+                                    }
+                                  >
+                                    {renderVNextPageIcon(page.icon, 'w-3.5 h-3.5')}
+                                  </span>
+                                  <span className="truncate">{page.title}</span>
+                                </div>
+                                {isVisited && (
+                                  <CheckCircle2
+                                    aria-label="Đã xem"
+                                    className={`w-3.5 h-3.5 shrink-0 ${
+                                      isActivePage
+                                        ? 'text-cyan-600 dark:text-cyan-400'
+                                        : 'text-emerald-600 dark:text-emerald-400'
+                                    }`}
+                                  />
+                                )}
+                              </button>
+                            );
+                          })
+                        : COURSE_SECTIONS.map((sec) => {
                         const isActiveSec = activeSection === sec.id;
                         const isVisited = visitedSections[topic.id]?.includes(sec.id);
 

@@ -1,0 +1,175 @@
+/* ==========================================================================
+   vNext Design Foundation — Phase 1 (Typography & Midnight Keynote Tokens)
+   Strictly scoped under [data-vnext-theme] so Parts 1–4 remain unaffected
+   until Phase 6 cleanup & swap.
+   ========================================================================== */
+
+:root {
+  /* Typography Families */
+  --vnext-font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --vnext-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Web / Lab Reading Type Scale */
+  --vnext-text-body: 0.875rem;       /* 14px */
+  --vnext-leading-body: 1.65;
+  --vnext-text-h2: 1.25rem;          /* 20px */
+  --vnext-leading-h2: 1.3;
+  --vnext-text-h1: 1.75rem;          /* 28px */
+  --vnext-leading-h1: 1.2;
+
+  /* Slide Projector Type Scale */
+  --vnext-slide-title: clamp(1.75rem, 3vw, 2.5rem);  /* 28px – 40px */
+  --vnext-slide-title-lh: 1.18;
+  --vnext-slide-body: clamp(1.125rem, 1.35vw, 1.25rem); /* 18px – 20px */
+  --vnext-slide-body-lh: 1.55;
+  --vnext-svg-label-min: 13px;
+  --vnext-svg-title-min: 14px;
+
+  /* Radius & Elevation */
+  --vnext-radius-sm: 0.5rem;         /* 8px */
+  --vnext-radius-md: 0.75rem;        /* 12px */
+  --vnext-radius-lg: 1rem;           /* 16px */
+}
+
+/* --------------------------------------------------------------------------
+   1. Dark Mode (Default — Midnight Keynote)
+   -------------------------------------------------------------------------- */
+[data-vnext-theme],
+[data-vnext-theme="dark"],
+.dark [data-vnext-theme] {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --vnext-bg-canvas: #090b10;
+  --vnext-bg-surface: #111520;
+  --vnext-bg-elevated: #181e2e;
+  --vnext-bg-code: #0b0e14;
+
+  /* Ink */
+  --vnext-ink-primary: #f1f5f9;
+  --vnext-ink-secondary: #94a3b8;
+  --vnext-ink-muted: #64748b;
+
+  /* Borders */
+  --vnext-border-subtle: #232b3e;
+  --vnext-border-strong: #334155;
+
+  /* Primary Accent (Electric Cyan) */
+  --vnext-accent: #22d3ee;
+  --vnext-accent-hover: #38bdf8;
+  --vnext-accent-soft: rgba(34, 211, 238, 0.12);
+  --vnext-accent-border: rgba(34, 211, 238, 0.35);
+  --vnext-accent-contrast: #06131a;
+
+  /* Architecture Semantics */
+  --vnext-sem-success: #34d399;
+  --vnext-sem-success-soft: rgba(52, 211, 153, 0.12);
+  --vnext-sem-warn: #fbbf24;
+  --vnext-sem-warn-soft: rgba(251, 191, 36, 0.12);
+  --vnext-sem-danger: #fb7185;
+  --vnext-sem-danger-soft: rgba(251, 113, 133, 0.12);
+}
+
+/* --------------------------------------------------------------------------
+   2. Light Mode (Clean Daylight Reading)
+   -------------------------------------------------------------------------- */
+[data-vnext-theme="light"],
+html:not(.dark) [data-vnext-theme]:not([data-vnext-theme="dark"]) {
+  color-scheme: light;
+
+  /* Surfaces */
+  --vnext-bg-canvas: #f8fafc;
+  --vnext-bg-surface: #ffffff;
+  --vnext-bg-elevated: #f1f5f9;
+  --vnext-bg-code: #0b0e14;
+
+  /* Ink */
+  --vnext-ink-primary: #0f172a;
+  --vnext-ink-secondary: #475569;
+  --vnext-ink-muted: #64748b;
+
+  /* Borders */
+  --vnext-border-subtle: #e2e8f0;
+  --vnext-border-strong: #cbd5e1;
+
+  /* Primary Accent (Deep Cyan) */
+  --vnext-accent: #0891b2;
+  --vnext-accent-hover: #0e7490;
+  --vnext-accent-soft: rgba(8, 145, 178, 0.1);
+  --vnext-accent-border: rgba(8, 145, 178, 0.3);
+  --vnext-accent-contrast: #ffffff;
+
+  /* Architecture Semantics */
+  --vnext-sem-success: #059669;
+  --vnext-sem-success-soft: rgba(5, 150, 105, 0.1);
+  --vnext-sem-warn: #d97706;
+  --vnext-sem-warn-soft: rgba(217, 119, 6, 0.1);
+  --vnext-sem-danger: #e11d48;
+  --vnext-sem-danger-soft: rgba(225, 29, 72, 0.1);
+}
+
+/* --------------------------------------------------------------------------
+   3. Scoped Base Typography & Surface Primitives
+   -------------------------------------------------------------------------- */
+[data-vnext-theme] {
+  font-family: var(--vnext-font-sans);
+  background-color: var(--vnext-bg-canvas);
+  color: var(--vnext-ink-primary);
+  font-size: var(--vnext-text-body);
+  line-height: var(--vnext-leading-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+[data-vnext-theme] h1,
+[data-vnext-theme] h2,
+[data-vnext-theme] h3,
+[data-vnext-theme] h4 {
+  font-family: var(--vnext-font-sans);
+  color: var(--vnext-ink-primary);
+  text-wrap: balance;
+}
+
+[data-vnext-theme] code,
+[data-vnext-theme] pre,
+[data-vnext-theme] kbd,
+[data-vnext-theme] .vnext-mono {
+  font-family: var(--vnext-font-mono);
+  font-feature-settings: "calt" 0, "liga" 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.vnext-surface {
+  background-color: var(--vnext-bg-surface);
+  border: 1px solid var(--vnext-border-subtle);
+  border-radius: var(--vnext-radius-md);
+}
+
+.vnext-elevated {
+  background-color: var(--vnext-bg-elevated);
+  border: 1px solid var(--vnext-border-subtle);
+  border-radius: var(--vnext-radius-sm);
+}
+
+.vnext-code-surface {
+  background-color: var(--vnext-bg-code);
+  color: #f1f5f9;
+  border: 1px solid #232b3e;
+  border-radius: var(--vnext-radius-md);
+}
+
+.vnext-slide-title {
+  font-family: var(--vnext-font-sans);
+  font-size: var(--vnext-slide-title);
+  line-height: var(--vnext-slide-title-lh);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--vnext-ink-primary);
+  text-wrap: balance;
+}
+
+.vnext-slide-body {
+  font-family: var(--vnext-font-sans);
+  font-size: var(--vnext-slide-body);
+  line-height: var(--vnext-slide-body-lh);
+  color: var(--vnext-ink-secondary);
+}

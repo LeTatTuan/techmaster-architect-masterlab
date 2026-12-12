@@ -6,8 +6,8 @@
 /** Topics that own their own simulation content (nodes, sequence diagrams, packet boxes). */
 export type ContentTopicId = 'caching' | 'grpc' | 'saga' | 'outbox';
 
-/** Every topic shown in the sidebar. A talk variant reuses the content of its base topic. */
-export type TopicId = ContentTopicId | 'outbox-v2';
+/** Every topic shown in the sidebar. A talk/vNext variant reuses or replaces its base topic. */
+export type TopicId = ContentTopicId | 'outbox-v2' | 'outbox-next';
 
 export type SectionId = 
   | 'evolution'
