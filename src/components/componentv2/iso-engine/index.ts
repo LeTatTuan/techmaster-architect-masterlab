@@ -11,6 +11,7 @@ export {
   IsoCube,
   IsoDatabase,
   IsoPipe,
+  IsoPipeLabel,
   IsoUsersPlatform,
 } from './IsoPrimitives';
 export type { IsoIconKind } from './IsoPrimitives';
@@ -20,3 +21,5 @@ export { IsoContextDiagram } from './diagrams/IsoContextDiagram';
 export { IsoDualWriteDiagram } from './diagrams/IsoDualWriteDiagram';
 export { IsoOutboxCoreDiagram } from './diagrams/IsoOutboxCoreDiagram';
 export { IsoProductionGuardDiagram } from './diagrams/IsoProductionGuardDiagram';
+export { IsoEvolutionDiagram } from './diagrams/IsoEvolutionDiagram';
+export { IsoFailureRecoveryDiagram } from './diagrams/IsoFailureRecoveryDiagram';

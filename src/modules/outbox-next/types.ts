@@ -23,8 +23,10 @@ export type VNextDiagramKey =
   | 'sample'
   | 'context'
   | 'dual-write'
+  | 'evolution'
   | 'outbox-core'
-  | 'production-guards';
+  | 'production-guards'
+  | 'failure-recovery';
 
 export interface VNextBlockSlot {
   id: string;
@@ -52,6 +54,13 @@ export interface VNextCodeTab {
   notes: { label: string; title: string; description: string }[];
 }
 
+export type VNextRichSectionKey =
+  | 'failure-matrix'
+  | 'decisions-invariants'
+  | 'case-studies'
+  | 'plan-roadmap'
+  | 'quizzes';
+
 export interface VNextPageDefinition {
   id: string;
   order: string;
@@ -62,6 +71,7 @@ export interface VNextPageDefinition {
   eyebrow: string;
   summary: string;
   diagramKey?: VNextDiagramKey;
+  richSectionKey?: VNextRichSectionKey;
   blocks: VNextBlockSlot[];
   comparisonTable?: VNextComparisonTable;
   codeTabs?: VNextCodeTab[];
@@ -72,18 +82,36 @@ export interface VNextPageDefinition {
   };
 }
 
-export type VNextSlideLayout = 'hero' | 'stage' | 'split' | 'quote';
+export type VNextSlideLayout =
+  | 'hero'
+  | 'stage'
+  | 'split'
+  | 'ops_grid'
+  | 'tradeoff'
+  | 'summary'
+  | 'qa_bank'
+  | 'quote';
 
 export interface VNextSlideDefinition {
   id: string;
   kicker: string;
+  timeLabel?: string;
   title: string;
   subtitle: string;
   layout: VNextSlideLayout;
   diagramKey?: VNextDiagramKey;
   takeaway?: string;
+  bottomCards?: { label: string; title: string; detail: string; tone?: VNextBlockTone }[];
   leftColumn?: { label: string; text: string };
   rightColumn?: { label: string; text: string };
+  opsPillars?: { id: string; tag: string; title: string; detail: string; tone?: VNextBlockTone }[];
+  tradeoff?: {
+    costs: string[];
+    comparison: { dimension: string; polling: string; cdc: string }[];
+    whenNotToUse: string[];
+  };
+  summaryLines?: { label: string; text: string; tone?: VNextBlockTone }[];
+  qaItems?: { question: string; answer: string }[];
   speakerNotes: string[];
   qaHint?: string;
 }

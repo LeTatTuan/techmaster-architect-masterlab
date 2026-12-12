@@ -2,7 +2,9 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  *
- * Isometric 2.5D Transactional Outbox 3-Step Core Pattern Diagram (Page 03 / Slide 03).
+ * Isometric 2.5D Transactional Outbox 3-Step Core Pattern Diagram (Page 04 / Slide 04).
+ * All pipe endpoints trimmed cleanly outside node borders; all pipe labels & callouts
+ * rendered in the topmost layer AFTER nodes so nothing is ever overlapped.
  */
 
 import React, { useState } from 'react';
@@ -12,6 +14,7 @@ import {
   IsoCube,
   IsoDatabase,
   IsoPipe,
+  IsoPipeLabel,
   IsoUsersPlatform,
 } from '../IsoPrimitives';
 import { IsoStage, IsoStageStep } from '../IsoStage';
@@ -48,13 +51,13 @@ export const IsoOutboxCoreDiagram: React.FC<{ isDark: boolean }> = ({ isDark }) 
       ariaLabel="Sơ đồ Isometric 2.5D cơ chế 3 bước của Transactional Outbox"
       slug={slug}
       viewBoxWidth={960}
-      viewBoxHeight={430}
+      viewBoxHeight={425}
       isDark={isDark}
       steps={OUTBOX_CORE_STEPS}
       activeStepIndex={stepIdx}
       onChangeStep={setStepIdx}
     >
-      {({ palette, activeStepIndex, playing }) => {
+      {({ palette, activeStepIndex, playing, speed }) => {
         const isAll = activeStepIndex === 0;
         const isS1 = activeStepIndex === 1;
         const isS2 = activeStepIndex === 2;
@@ -64,83 +67,82 @@ export const IsoOutboxCoreDiagram: React.FC<{ isDark: boolean }> = ({ isDark }) 
           <>
             <IsoArrowMarkers slug={slug} palette={palette} />
 
-            {/* Pipes */}
+            {/* LAYER 1: Pipes trimmed with uniform 12px clearance outside every node perimeter */}
             <IsoPipe
               slug={slug}
               id="ob-u-api"
-              d="M 164 282 L 222 252"
+              d="M 168 274 L 198 258"
               dimmed={!isAll && !isS1}
               playing={playing}
+              speed={speed}
               packetColors={[palette.packets.cyan]}
               palette={palette}
             />
-
             <IsoPipe
               slug={slug}
               id="ob-api-db"
-              d="M 326 204 L 388 172"
+              d="M 334 198 L 368 180"
               colorKey="cyan"
-              bidirectional
               dimmed={!isAll && !isS1}
               playing={playing}
+              speed={speed}
               packetColors={[palette.packets.cyan, palette.packets.purple]}
               palette={palette}
             />
-
             <IsoPipe
               slug={slug}
               id="ob-db-relay"
-              d="M 454 176 L 512 206"
+              d="M 480 180 L 508 194"
               colorKey="orange"
               dashed
               dimmed={!isAll && !isS2}
               playing={playing}
+              speed={speed}
               packetColors={[palette.packets.orange]}
               palette={palette}
             />
-
             <IsoPipe
               slug={slug}
               id="ob-relay-nats"
-              d="M 606 200 L 664 170"
+              d="M 622 194 L 652 178"
               colorKey="orange"
               dimmed={!isAll && !isS2}
               playing={playing}
+              speed={speed}
               packetColors={[palette.packets.orange, palette.packets.green]}
               palette={palette}
             />
-
             <IsoPipe
               slug={slug}
               id="ob-nats-inv"
-              d="M 734 186 L 774 220"
+              d="M 768 178 L 798 200"
               colorKey="green"
               dimmed={!isAll && !isS3}
               playing={playing}
+              speed={speed}
               packetColors={[palette.packets.green]}
               palette={palette}
             />
-
             <IsoPipe
               slug={slug}
               id="ob-inv-db"
-              d="M 792 296 L 738 324"
+              d="M 784 282 L 738 306"
               colorKey="green"
-              bidirectional
               dimmed={!isAll && !isS3}
               playing={playing}
+              speed={speed}
               packetColors={[palette.packets.green, palette.packets.purple]}
               palette={palette}
             />
 
-            {/* 2.5D Nodes */}
-            <IsoUsersPlatform cx={112} cy={302} dimmed={!isAll && !isS1} palette={palette} />
+            {/* LAYER 2: 2.5D Nodes */}
+            <IsoUsersPlatform cx={104} cy={298} dimmed={!isAll && !isS1} palette={palette} />
 
             <IsoCube
-              cx={276}
-              cy={228}
-              rx={58}
-              ry={32}
+              cx={274}
+              cy={220}
+              rx={70}
+              ry={39}
               depth={24}
               tone="blue"
               icon="server"
@@ -151,52 +153,36 @@ export const IsoOutboxCoreDiagram: React.FC<{ isDark: boolean }> = ({ isDark }) 
             />
 
             <IsoDatabase
-              cx={422}
-              cy={122}
-              rx={45}
-              ry={20}
-              height={48}
+              cx={424}
+              cy={118}
+              rx={44}
+              ry={19}
+              height={46}
               tone="purple"
               dimmed={!isAll && !isS1 && !isS2}
               palette={palette}
             />
-            <IsoCallout
-              x={422}
-              y={66}
-              text="orders + outbox_events (1 TX)"
-              tone="blue"
-              dimmed={!isAll && !isS1}
-              palette={palette}
-            />
 
             <IsoCube
-              cx={560}
-              cy={228}
-              rx={58}
-              ry={32}
+              cx={564}
+              cy={220}
+              rx={70}
+              ry={39}
               depth={24}
               tone="orange"
               icon="relay"
               title="Relay"
-              subtitle="ngoài DB TX"
-              dimmed={!isAll && !isS2}
-              palette={palette}
-            />
-            <IsoCallout
-              x={560}
-              y={308}
-              text="SKIP LOCKED · Lease 30s"
-              tone="orange"
+              subtitle="ngoài TX"
               dimmed={!isAll && !isS2}
               palette={palette}
             />
 
             <IsoCube
-              cx={714}
-              cy={138}
-              rx={60}
-              ry={33}
-              depth={25}
+              cx={718}
+              cy={124}
+              rx={70}
+              ry={39}
+              depth={24}
               tone="orange"
               icon="broker"
               title="JetStream"
@@ -204,20 +190,12 @@ export const IsoOutboxCoreDiagram: React.FC<{ isDark: boolean }> = ({ isDark }) 
               dimmed={!isAll && !isS2 && !isS3}
               palette={palette}
             />
-            <IsoCallout
-              x={714}
-              y={66}
-              text="At-Least-Once Delivery"
-              tone="orange"
-              dimmed={!isAll && !isS2 && !isS3}
-              palette={palette}
-            />
 
             <IsoCube
-              cx={832}
-              cy={250}
-              rx={58}
-              ry={32}
+              cx={846}
+              cy={236}
+              rx={70}
+              ry={39}
               depth={24}
               tone="green"
               icon="inbox"
@@ -228,8 +206,8 @@ export const IsoOutboxCoreDiagram: React.FC<{ isDark: boolean }> = ({ isDark }) 
             />
 
             <IsoDatabase
-              cx={690}
-              cy={312}
+              cx={684}
+              cy={310}
               rx={42}
               ry={18}
               height={42}
@@ -237,9 +215,76 @@ export const IsoOutboxCoreDiagram: React.FC<{ isDark: boolean }> = ({ isDark }) 
               dimmed={!isAll && !isS3}
               palette={palette}
             />
+
+            {/* LAYER 3 (TOPMOST): Pipe Labels & Callouts — ZERO overlap possible */}
+            <IsoPipeLabel
+              x={338}
+              y={150}
+              text="1. TX"
+              colorKey="cyan"
+              dimmed={!isAll && !isS1}
+              palette={palette}
+            />
+            <IsoPipeLabel
+              x={510}
+              y={152}
+              text="2a. Poll"
+              colorKey="orange"
+              dimmed={!isAll && !isS2}
+              palette={palette}
+            />
+            <IsoPipeLabel
+              x={614}
+              y={146}
+              text="2b. Pub"
+              colorKey="orange"
+              dimmed={!isAll && !isS2}
+              palette={palette}
+            />
+            <IsoPipeLabel
+              x={820}
+              y={164}
+              text="3a. Push"
+              colorKey="green"
+              dimmed={!isAll && !isS3}
+              palette={palette}
+            />
+            <IsoPipeLabel
+              x={784}
+              y={326}
+              text="3b. Inbox"
+              colorKey="green"
+              dimmed={!isAll && !isS3}
+              palette={palette}
+            />
+
+            <IsoCallout
+              x={404}
+              y={52}
+              text="orders + outbox_events (1 TX)"
+              tone="blue"
+              dimmed={!isAll && !isS1}
+              palette={palette}
+            />
+            <IsoCallout
+              x={718}
+              y={44}
+              text="At-Least-Once Delivery"
+              tone="orange"
+              dimmed={!isAll && !isS2 && !isS3}
+              palette={palette}
+            />
+            <IsoCallout
+              x={498}
+              y={328}
+              text="SKIP LOCKED · Lease 30s"
+              tone="orange"
+              dimmed={!isAll && !isS2}
+              palette={palette}
+            />
             <IsoCallout
               x={826}
-              y={366}
+              y={384}
               text="processed_events + ACK"
               tone="green"
               dimmed={!isAll && !isS3}

@@ -3,10 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * Pure SVG Isometric 2.5D Primitives (zero <foreignObject>):
- *   - IsoCube: 6-layer rounded 2.5D architectural block with icon & labels
+ *   - IsoCube: unified single-outline rounded 2.5D hexagon prism (no internal crease collision)
  *   - IsoDatabase: 3D isometric cylinder with top ellipse highlight & DB glyph
  *   - IsoUsersPlatform: raised 2.5D tile with colorful shopper figures
- *   - IsoLaptopNode: raised 2.5D tile with vector laptop
  *   - IsoPipe: smooth isometric connector with arrowheads & animated packets
  *   - IsoCallout: tactile pill badge with ink border & hard offset shadow
  */
@@ -30,11 +29,57 @@ export type IsoIconKind =
   | 'alert'
   | 'database';
 
+/** Builds a mathematically airtight rounded-corner SVG path from any polygon. */
+function roundedPolygonPath(points: [number, number][], radius: number): string {
+  const n = points.length;
+  const segments: string[] = [];
+
+  for (let i = 0; i < n; i++) {
+    const prev = points[(i - 1 + n) % n];
+    const curr = points[i];
+    const next = points[(i + 1) % n];
+
+    const v1x = prev[0] - curr[0];
+    const v1y = prev[1] - curr[1];
+    const len1 = Math.hypot(v1x, v1y) || 1;
+    const r1 = Math.min(radius, len1 * 0.42);
+
+    const v2x = next[0] - curr[0];
+    const v2y = next[1] - curr[1];
+    const len2 = Math.hypot(v2x, v2y) || 1;
+    const r2 = Math.min(radius, len2 * 0.42);
+
+    const pStartX = curr[0] + (v1x / len1) * r1;
+    const pStartY = curr[1] + (v1y / len1) * r1;
+    const pEndX = curr[0] + (v2x / len2) * r2;
+    const pEndY = curr[1] + (v2y / len2) * r2;
+
+    if (i === 0) {
+      segments.push(`M ${pStartX.toFixed(1)} ${pStartY.toFixed(1)}`);
+    } else {
+      segments.push(`L ${pStartX.toFixed(1)} ${pStartY.toFixed(1)}`);
+    }
+    segments.push(
+      `Q ${curr[0].toFixed(1)} ${curr[1].toFixed(1)} ${pEndX.toFixed(1)} ${pEndY.toFixed(1)}`
+    );
+  }
+
+  segments.push('Z');
+  return segments.join(' ');
+}
+
 function renderGlyph(kind: IsoIconKind, cx: number, cy: number, color: string) {
   switch (kind) {
     case 'balancer':
       return (
-        <g transform={`translate(${cx - 12}, ${cy - 10})`} stroke={color} strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <g
+          transform={`translate(${cx - 11}, ${cy - 10})`}
+          stroke={color}
+          strokeWidth="1.8"
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
           <circle cx="4" cy="10" r="2.2" fill={color} />
           <path d="M 6.5 10 L 12 10 L 17 5 M 12 10 L 18 10 M 12 10 L 17 15" />
           <circle cx="19" cy="4.5" r="1.6" fill={color} />
@@ -44,7 +89,14 @@ function renderGlyph(kind: IsoIconKind, cx: number, cy: number, color: string) {
       );
     case 'server':
       return (
-        <g transform={`translate(${cx - 10}, ${cy - 10})`} stroke={color} strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <g
+          transform={`translate(${cx - 10}, ${cy - 10})`}
+          stroke={color}
+          strokeWidth="1.6"
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
           <rect x="2" y="2" width="16" height="6.5" rx="1.8" />
           <rect x="2" y="11.5" width="16" height="6.5" rx="1.8" />
           <circle cx="5.5" cy="5.2" r="1" fill={color} />
@@ -55,7 +107,14 @@ function renderGlyph(kind: IsoIconKind, cx: number, cy: number, color: string) {
       );
     case 'relay':
       return (
-        <g transform={`translate(${cx - 10}, ${cy - 10})`} stroke={color} strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <g
+          transform={`translate(${cx - 10}, ${cy - 10})`}
+          stroke={color}
+          strokeWidth="1.8"
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
           <path d="M 4 7 A 7 7 0 0 1 16.5 6" />
           <polyline points="14 2.5, 17 6, 13.5 8" />
           <path d="M 16 13 A 7 7 0 0 1 3.5 14" />
@@ -64,7 +123,14 @@ function renderGlyph(kind: IsoIconKind, cx: number, cy: number, color: string) {
       );
     case 'broker':
       return (
-        <g transform={`translate(${cx - 11}, ${cy - 10})`} stroke={color} strokeWidth="1.7" fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <g
+          transform={`translate(${cx - 11}, ${cy - 10})`}
+          stroke={color}
+          strokeWidth="1.7"
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
           <rect x="2" y="3" width="18" height="4.5" rx="1.5" />
           <rect x="2" y="10" width="18" height="4.5" rx="1.5" />
           <line x1="6" y1="17.5" x2="16" y2="17.5" />
@@ -72,21 +138,42 @@ function renderGlyph(kind: IsoIconKind, cx: number, cy: number, color: string) {
       );
     case 'shield':
       return (
-        <g transform={`translate(${cx - 10}, ${cy - 10})`} stroke={color} strokeWidth="1.7" fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <g
+          transform={`translate(${cx - 10}, ${cy - 10})`}
+          stroke={color}
+          strokeWidth="1.7"
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
           <path d="M 10 2 L 17 5 V 10.5 C 17 14.5 13.8 17.3 10 18.5 C 6.2 17.3 3 14.5 3 10.5 V 5 Z" />
           <polyline points="7 10.2, 9.2 12.4, 13.5 8" />
         </g>
       );
     case 'inbox':
       return (
-        <g transform={`translate(${cx - 10}, ${cy - 10})`} stroke={color} strokeWidth="1.7" fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <g
+          transform={`translate(${cx - 10}, ${cy - 10})`}
+          stroke={color}
+          strokeWidth="1.7"
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
           <path d="M 3 11 L 5.5 4 H 14.5 L 17 11 V 16.5 A 1.5 1.5 0 0 1 15.5 18 H 4.5 A 1.5 1.5 0 0 1 3 16.5 Z" />
           <path d="M 3 11 H 7 L 8.5 13.5 H 11.5 L 13 11 H 17" />
         </g>
       );
     case 'alert':
       return (
-        <g transform={`translate(${cx - 10}, ${cy - 10})`} stroke={color} strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <g
+          transform={`translate(${cx - 10}, ${cy - 10})`}
+          stroke={color}
+          strokeWidth="1.8"
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
           <path d="M 10 2.5 L 18 16.5 H 2 Z" />
           <line x1="10" y1="8" x2="10" y2="12" />
           <circle cx="10" cy="14.5" r="0.8" fill={color} />
@@ -94,7 +181,13 @@ function renderGlyph(kind: IsoIconKind, cx: number, cy: number, color: string) {
       );
     case 'database':
       return (
-        <g transform={`translate(${cx - 8}, ${cy - 8})`} stroke={color} strokeWidth="1.5" fill="none" strokeLinecap="round">
+        <g
+          transform={`translate(${cx - 8}, ${cy - 8})`}
+          stroke={color}
+          strokeWidth="1.5"
+          fill="none"
+          strokeLinecap="round"
+        >
           <ellipse cx="8" cy="3.5" rx="6" ry="2.3" />
           <path d="M 2 3.5 V 12.5 C 2 13.8 4.7 14.8 8 14.8 C 11.3 14.8 14 13.8 14 12.5 V 3.5" />
           <path d="M 2 8 C 2 9.3 4.7 10.3 8 10.3 C 11.3 10.3 14 9.3 14 8" />
@@ -103,7 +196,13 @@ function renderGlyph(kind: IsoIconKind, cx: number, cy: number, color: string) {
     case 'cube':
     default:
       return (
-        <g transform={`translate(${cx - 10}, ${cy - 10})`} stroke={color} strokeWidth="1.6" fill="none" strokeLinejoin="round">
+        <g
+          transform={`translate(${cx - 10}, ${cy - 10})`}
+          stroke={color}
+          strokeWidth="1.6"
+          fill="none"
+          strokeLinejoin="round"
+        >
           <polygon points="10,2 17.5,6.2 10,10.4 2.5,6.2" />
           <polyline points="2.5,6.2 2.5,14.2 10,18.4 17.5,14.2 17.5,6.2" />
           <line x1="10" y1="10.4" x2="10" y2="18.4" />
@@ -162,21 +261,24 @@ interface IsoCubeProps {
   depth?: number;
   tone: IsoTone;
   icon: IsoIconKind;
-  title: string;
+  /** Supports 1-line string or 2-line array e.g. ['Load', 'Balancer'] */
+  title: string | [string, string];
   subtitle?: string;
   dimmed?: boolean;
   palette: IsoPalette;
 }
 
 /**
- * 6-layer rounded 2.5D isometric block matching designed-to-scale.vercel.app.
+ * Crisp 3-face 2.5D keycap-style isometric block matching designed-to-scale.vercel.app:
+ * flat bright top diamond + specular white front ridge + shaded left/right walls +
+ * single outer ink silhouette (zero internal black crease colliding with text).
  */
 export const IsoCube: React.FC<IsoCubeProps> = ({
   cx,
   cy,
-  rx = 66,
-  ry = 36,
-  depth = 28,
+  rx = 78,
+  ry = 43,
+  depth = 24,
   tone,
   icon,
   title,
@@ -185,62 +287,39 @@ export const IsoCube: React.FC<IsoCubeProps> = ({
   palette,
 }) => {
   const colors = palette.tones[tone];
-  const r = 10;
+  const uid = `iso-cube-${tone}-${Math.round(cx)}-${Math.round(cy)}`;
+  const titleLines = Array.isArray(title) ? title : [title];
 
-  // Rounded isometric diamond path helper
-  const diamondPath = (centerY: number, scale = 1) => {
-    const w = rx * scale;
-    const h = ry * scale;
-    const dx = r * (w / Math.hypot(w, h));
-    const dy = r * (h / Math.hypot(w, h));
-    return [
-      `M ${cx - dx} ${centerY - h + dy}`,
-      `Q ${cx} ${centerY - h} ${cx + dx} ${centerY - h + dy}`,
-      `L ${cx + w - dx} ${centerY - dy}`,
-      `Q ${cx + w} ${centerY} ${cx + w - dx} ${centerY + dy}`,
-      `L ${cx + dx} ${centerY + h - dy}`,
-      `Q ${cx} ${centerY + h} ${cx - dx} ${centerY + h - dy}`,
-      `L ${cx - w + dx} ${centerY + dy}`,
-      `Q ${cx - w} ${centerY} ${cx - w + dx} ${centerY - dy}`,
-      'Z',
-    ].join(' ');
-  };
+  // Ensure generous top diamond & crisp compact wall thickness
+  const effRx = Math.max(rx, 68);
+  const effRy = Math.max(ry, 39);
+  const effDepth = Math.min(depth, 26);
 
-  // Left extruded wall
-  const leftWall = [
-    `M ${cx - rx} ${cy}`,
-    `L ${cx - rx} ${cy + depth}`,
-    `Q ${cx - rx} ${cy + depth + 6} ${cx - rx + 9} ${cy + depth + 11}`,
-    `L ${cx - 8} ${cy + ry + depth - 4}`,
-    `Q ${cx} ${cy + ry + depth} ${cx} ${cy + ry + depth}`,
-    `L ${cx} ${cy + ry}`,
-    `L ${cx - rx} ${cy}`,
-    'Z',
-  ].join(' ');
+  // 6 exact isometric hexagon silhouette vertices
+  const hexPoints: [number, number][] = [
+    [cx, cy - effRy],
+    [cx + effRx, cy],
+    [cx + effRx, cy + effDepth],
+    [cx, cy + effRy + effDepth],
+    [cx - effRx, cy + effDepth],
+    [cx - effRx, cy],
+  ];
+  const outerPath = roundedPolygonPath(hexPoints, 9);
 
-  // Right extruded wall
-  const rightWall = [
-    `M ${cx + rx} ${cy}`,
-    `L ${cx + rx} ${cy + depth}`,
-    `Q ${cx + rx} ${cy + depth + 6} ${cx + rx - 9} ${cy + depth + 11}`,
-    `L ${cx + 8} ${cy + ry + depth - 4}`,
-    `Q ${cx} ${cy + ry + depth} ${cx} ${cy + ry + depth}`,
-    `L ${cx} ${cy + ry}`,
-    `L ${cx + rx} ${cy}`,
-    'Z',
-  ].join(' ');
+  // Clean 3-face polygons inside the rounded silhouette clip
+  const leftWallPts = `${cx - effRx},${cy} ${cx},${cy + effRy} ${cx},${cy + effRy + effDepth} ${cx - effRx},${cy + effDepth}`;
+  const rightWallPts = `${cx},${cy + effRy} ${cx + effRx},${cy} ${cx + effRx},${cy + effDepth} ${cx},${cy + effRy + effDepth}`;
+  const topFacePts = `${cx},${cy - effRy} ${cx + effRx},${cy} ${cx},${cy + effRy} ${cx - effRx},${cy}`;
 
-  // Outer silhouette path for crisp stroke
-  const outerBody = [
-    `M ${cx - rx} ${cy}`,
-    `L ${cx - rx} ${cy + depth}`,
-    `Q ${cx - rx} ${cy + depth + 6} ${cx - rx + 9} ${cy + depth + 11}`,
-    `L ${cx - 8} ${cy + ry + depth - 4}`,
-    `Q ${cx} ${cy + ry + depth + 1} ${cx + 8} ${cy + ry + depth - 4}`,
-    `L ${cx + rx - 9} ${cy + depth + 11}`,
-    `Q ${cx + rx} ${cy + depth + 6} ${cx + rx} ${cy + depth}`,
-    `L ${cx + rx} ${cy}`,
-  ].join(' ');
+  // Specular white ridge along the front-left & front-right edges of the top face
+  const frontRidge = `M ${(cx - effRx + 2).toFixed(1)} ${(cy + 1).toFixed(1)} L ${cx} ${(cy + effRy - 0.5).toFixed(1)} L ${(cx + effRx - 2).toFixed(1)} ${(cy + 1).toFixed(1)}`;
+
+  // Center icon + text comfortably inside the flat bright top diamond
+  const hasTwoTitleLines = titleLines.length > 1;
+  const iconY = cy - (hasTwoTitleLines ? (subtitle ? 22 : 18) : subtitle ? 18 : 13);
+  const titleY1 = cy + (hasTwoTitleLines ? (subtitle ? -2 : 3) : subtitle ? 5 : 12);
+  const titleY2 = titleY1 + 15.5;
+  const subtitleY = (hasTwoTitleLines ? titleY2 : titleY1) + 14.5;
 
   return (
     <g
@@ -248,69 +327,97 @@ export const IsoCube: React.FC<IsoCubeProps> = ({
       data-focus-dim={dimmed ? 'true' : undefined}
       style={{ transition: 'opacity 220ms ease' }}
     >
-      {/* Layer 1: Grounded warm drop shadow */}
+      <defs>
+        <clipPath id={`${uid}-clip`}>
+          <path d={outerPath} />
+        </clipPath>
+      </defs>
+
+      {/* Layer 1: Grounded soft shadow */}
       <ellipse
         cx={cx}
-        cy={cy + depth + ry * 0.45}
-        rx={rx * 0.94}
-        ry={ry * 0.72}
+        cy={cy + effDepth + effRy * 0.62}
+        rx={effRx * 0.92}
+        ry={effRy * 0.62}
         fill={palette.shadow}
         opacity={palette.shadowOpacity}
       />
 
-      {/* Layer 2: Extruded left & right shaded side walls */}
-      <path d={leftWall} fill={colors.sideLeft} />
-      <path d={rightWall} fill={colors.sideRight} />
+      {/* Layer 2: 3 distinct flat 3D faces clipped cleanly to outer silhouette */}
+      <g clipPath={`url(#${uid}-clip)`}>
+        <polygon points={leftWallPts} fill={colors.sideLeft} />
+        <polygon points={rightWallPts} fill={colors.sideRight} />
+        {/* Subtle vertical bevel seam between left & right walls */}
+        <line
+          x1={cx}
+          y1={cy + effRy}
+          x2={cx}
+          y2={cy + effRy + effDepth}
+          stroke={palette.stroke}
+          strokeWidth="1.2"
+          strokeOpacity="0.16"
+        />
+        {/* Flat bright top diamond face */}
+        <polygon points={topFacePts} fill={colors.top} />
+        {/* Crisp white specular ridge along front top edges */}
+        <path
+          d={frontRidge}
+          fill="none"
+          stroke={colors.rim}
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeOpacity="0.82"
+        />
+      </g>
+
+      {/* Layer 3: Single crisp outer ink silhouette */}
       <path
-        d={outerBody}
+        d={outerPath}
         fill="none"
         stroke={palette.stroke}
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-
-      {/* Layer 3: Bright top diamond surface */}
-      <path
-        d={diamondPath(cy)}
-        fill={colors.top}
-        stroke={palette.stroke}
-        strokeWidth="1.8"
+        strokeWidth="1.85"
         strokeLinejoin="round"
       />
 
-      {/* Layer 4: Subtle inset top-edge highlight */}
-      <path
-        d={diamondPath(cy, 0.91)}
-        fill="none"
-        stroke={colors.rim}
-        strokeWidth="1.2"
-        strokeOpacity="0.55"
-      />
+      {/* Layer 4: Centered icon */}
+      {renderGlyph(icon, cx, iconY, colors.ink)}
 
-      {/* Layer 5: Crisp centered vector icon */}
-      {renderGlyph(icon, cx, cy - (subtitle ? 15 : 10), colors.ink)}
-
-      {/* Layer 6: Bold readable typography */}
+      {/* Layer 5: Title (1 or 2 clean lines) */}
       <text
         x={cx}
-        y={cy + (subtitle ? 9 : 13)}
+        y={titleY1}
         textAnchor="middle"
         fill={colors.ink}
-        fontSize="14"
+        fontSize="13.5"
         fontWeight="800"
         fontFamily={ISO_SANS_FONT}
       >
-        {title}
+        {titleLines[0]}
       </text>
+      {titleLines[1] && (
+        <text
+          x={cx}
+          y={titleY2}
+          textAnchor="middle"
+          fill={colors.ink}
+          fontSize="13.5"
+          fontWeight="800"
+          fontFamily={ISO_SANS_FONT}
+        >
+          {titleLines[1]}
+        </text>
+      )}
+
+      {/* Layer 6: Clean subtitle safely inside top diamond */}
       {subtitle && (
         <text
           x={cx}
-          y={cy + 25}
+          y={subtitleY}
           textAnchor="middle"
           fill={colors.ink}
           opacity="0.78"
-          fontSize="11.5"
+          fontSize="10.5"
           fontWeight="600"
           fontFamily={ISO_MONO_FONT}
         >
@@ -340,7 +447,7 @@ export const IsoDatabase: React.FC<IsoDatabaseProps> = ({
   cx,
   cy,
   rx = 44,
-  ry = 20,
+  ry = 19,
   height = 46,
   tone = 'purple',
   title,
@@ -364,17 +471,15 @@ export const IsoDatabase: React.FC<IsoDatabaseProps> = ({
         </linearGradient>
       </defs>
 
-      {/* Ground shadow */}
       <ellipse
         cx={cx}
-        cy={cy + height + 5}
+        cy={cy + height + 6}
         rx={rx * 1.04}
-        ry={ry * 0.92}
+        ry={ry * 0.9}
         fill={palette.shadow}
         opacity={palette.shadowOpacity}
       />
 
-      {/* Cylinder body */}
       <path
         d={`M ${cx - rx} ${cy} L ${cx - rx} ${cy + height} A ${rx} ${ry} 0 0 0 ${cx + rx} ${cy + height} L ${cx + rx} ${cy} Z`}
         fill={`url(#${gradId})`}
@@ -383,7 +488,6 @@ export const IsoDatabase: React.FC<IsoDatabaseProps> = ({
         strokeLinejoin="round"
       />
 
-      {/* Top bright cap ellipse */}
       <ellipse
         cx={cx}
         cy={cy}
@@ -394,7 +498,6 @@ export const IsoDatabase: React.FC<IsoDatabaseProps> = ({
         strokeWidth="1.8"
       />
 
-      {/* Subtle inner rim highlight */}
       <ellipse
         cx={cx}
         cy={cy}
@@ -406,7 +509,6 @@ export const IsoDatabase: React.FC<IsoDatabaseProps> = ({
         strokeOpacity="0.65"
       />
 
-      {/* Center DB icon on front face */}
       {renderGlyph('database', cx, cy + height * 0.62, colors.ink)}
 
       {title && (
@@ -427,7 +529,7 @@ export const IsoDatabase: React.FC<IsoDatabaseProps> = ({
 };
 
 /**
- * Raised 2.5D tile with colorful little shopper figures (inspired by screenshot #2).
+ * Raised 2.5D tile with colorful little shopper figures.
  */
 export const IsoUsersPlatform: React.FC<{
   cx: number;
@@ -448,66 +550,71 @@ export const IsoUsersPlatform: React.FC<{
     '#6bc46d',
   ];
 
-  // 3x3 isometric mini-crowd offsets
   const people: { dx: number; dy: number; color: string }[] = [];
   let cIdx = 0;
   for (let row = -1; row <= 1; row++) {
     for (let col = -1; col <= 1; col++) {
       people.push({
-        dx: (col - row) * 18,
-        dy: (col + row) * 9 - 8,
+        dx: (col - row) * 17,
+        dy: (col + row) * 8.5 - 8,
         color: shirtColors[cIdx++ % shirtColors.length],
       });
     }
   }
+
+  const slabPts: [number, number][] = [
+    [cx, cy - 32],
+    [cx + 68, cy],
+    [cx, cy + 32],
+    [cx - 68, cy],
+  ];
+  const slabPath = roundedPolygonPath(slabPts, 8);
 
   return (
     <g opacity={dimmed ? 0.3 : 1} style={{ transition: 'opacity 220ms ease' }}>
       <ellipse
         cx={cx}
         cy={cy + 24}
-        rx={72}
-        ry={34}
+        rx={68}
+        ry={32}
         fill={palette.shadow}
         opacity={palette.shadowOpacity}
       />
-      {/* Base 2.5D slab */}
-      <polygon
-        points={`${cx},${cy - 34} ${cx + 72},${cy} ${cx},${cy + 34} ${cx - 72},${cy}`}
+      <path
+        d={slabPath}
         fill={colors.sideRight}
-        transform="translate(0 10)"
+        transform="translate(0 9)"
         stroke={palette.stroke}
         strokeWidth="1.6"
         strokeLinejoin="round"
       />
-      <polygon
-        points={`${cx},${cy - 34} ${cx + 72},${cy} ${cx},${cy + 34} ${cx - 72},${cy}`}
+      <path
+        d={slabPath}
         fill={colors.top}
         stroke={palette.stroke}
         strokeWidth="1.6"
         strokeLinejoin="round"
       />
 
-      {/* Little shopper pawns */}
       {people.map((p, idx) => (
         <g key={idx} transform={`translate(${cx + p.dx}, ${cy + p.dy})`}>
           <rect
-            x="-5"
+            x="-4.8"
             y="-4"
-            width="10"
-            height="14"
-            rx="4.5"
+            width="9.6"
+            height="13.5"
+            rx="4.4"
             fill={p.color}
             stroke={palette.stroke}
-            strokeWidth="1.3"
+            strokeWidth="1.25"
           />
           <circle
             cx="0"
-            cy="-9"
-            r="4.2"
+            cy="-8.8"
+            r="4"
             fill="#fff8ee"
             stroke={palette.stroke}
-            strokeWidth="1.3"
+            strokeWidth="1.25"
           />
         </g>
       ))}
@@ -524,13 +631,19 @@ interface IsoPipeProps {
   dashed?: boolean;
   dimmed?: boolean;
   playing?: boolean;
+  speed?: number;
   packetColors?: string[];
   durationSec?: number;
+  /** Optional concise inline label placed cleanly on/beside the arrow */
+  label?: string;
+  labelX?: number;
+  labelY?: number;
   palette: IsoPalette;
 }
 
 /**
- * Smooth isometric pipe with arrowheads and animated circular packets via <animateMotion>.
+ * Smooth isometric pipe with arrowheads, speed-aware animated packets,
+ * and an optional crisp masked arrow label.
  */
 export const IsoPipe: React.FC<IsoPipeProps> = ({
   slug,
@@ -541,14 +654,18 @@ export const IsoPipe: React.FC<IsoPipeProps> = ({
   dashed = false,
   dimmed = false,
   playing = true,
+  speed = 1,
   packetColors = [],
   durationSec = 2.6,
+  label,
+  labelX,
+  labelY,
   palette,
 }) => {
   const strokeColor =
-    colorKey === 'default'
-      ? palette.wire
-      : palette.packets[colorKey];
+    colorKey === 'default' ? palette.wire : palette.packets[colorKey];
+  const effectiveDur = Math.max(0.4, durationSec / Math.max(0.25, speed));
+  const labelW = label ? Math.max(54, Math.ceil(label.length * 6.8 + 16)) : 0;
 
   return (
     <g
@@ -574,20 +691,89 @@ export const IsoPipe: React.FC<IsoPipeProps> = ({
         packetColors.map((pktColor, idx) => (
           <circle
             key={`${id}-pkt-${idx}`}
-            r="4.8"
+            r="4.6"
             fill={pktColor}
             stroke={palette.stroke}
             strokeWidth="1.4"
             data-viewer-only="true"
           >
             <animateMotion
-              dur={`${durationSec}s`}
-              begin={`${(idx * durationSec) / Math.max(1, packetColors.length)}s`}
+              dur={`${effectiveDur.toFixed(2)}s`}
+              begin={`${((idx * effectiveDur) / Math.max(1, packetColors.length)).toFixed(2)}s`}
               repeatCount="indefinite"
               path={d}
             />
           </circle>
         ))}
+
+      {label && labelX !== undefined && labelY !== undefined && (
+        <g>
+          <rect
+            x={labelX - labelW / 2}
+            y={labelY - 10}
+            width={labelW}
+            height="20"
+            rx="10"
+            fill={palette.canvas}
+            stroke={strokeColor}
+            strokeWidth="1.1"
+          />
+          <text
+            x={labelX}
+            y={labelY + 3.5}
+            textAnchor="middle"
+            fill={strokeColor}
+            fontSize="10.5"
+            fontWeight="700"
+            fontFamily={ISO_MONO_FONT}
+          >
+            {label}
+          </text>
+        </g>
+      )}
+    </g>
+  );
+};
+
+export const IsoPipeLabel: React.FC<{
+  x: number;
+  y: number;
+  text: string;
+  colorKey?: 'default' | 'green' | 'orange' | 'red' | 'cyan';
+  dimmed?: boolean;
+  palette: IsoPalette;
+}> = ({ x, y, text, colorKey = 'default', dimmed = false, palette }) => {
+  const strokeColor =
+    colorKey === 'default' ? palette.wire : palette.packets[colorKey];
+  const labelW = Math.max(54, Math.ceil(text.length * 7.1 + 18));
+
+  return (
+    <g
+      opacity={dimmed ? 0.25 : 1}
+      data-focus-dim={dimmed ? 'true' : undefined}
+      style={{ transition: 'opacity 220ms ease' }}
+    >
+      <rect
+        x={x - labelW / 2}
+        y={y - 10.5}
+        width={labelW}
+        height="21"
+        rx="10.5"
+        fill={palette.canvas}
+        stroke={strokeColor}
+        strokeWidth="1.2"
+      />
+      <text
+        x={x}
+        y={y + 3.8}
+        textAnchor="middle"
+        fill={strokeColor}
+        fontSize="11"
+        fontWeight="700"
+        fontFamily={ISO_MONO_FONT}
+      >
+        {text}
+      </text>
     </g>
   );
 };
@@ -602,7 +788,8 @@ interface IsoCalloutProps {
 }
 
 /**
- * Floating pill callout with crisp ink outline & tactile hard offset shadow.
+ * Floating pill callout with generous horizontal padding, ink outline & hard offset shadow.
+ * Always render IsoCallout AFTER all cubes/databases so it never gets buried underneath.
  */
 export const IsoCallout: React.FC<IsoCalloutProps> = ({
   x,
@@ -612,8 +799,8 @@ export const IsoCallout: React.FC<IsoCalloutProps> = ({
   dimmed = false,
   palette,
 }) => {
-  const width = Math.max(82, text.length * 7.4 + 24);
-  const height = 26;
+  const width = Math.max(88, Math.ceil(text.length * 7.8 + 28));
+  const height = 27;
   const bg = tone === 'default' ? palette.calloutBg : palette.tones[tone].calloutBg;
   const fg = tone === 'default' ? palette.inkPrimary : palette.tones[tone].calloutText;
 
@@ -623,7 +810,6 @@ export const IsoCallout: React.FC<IsoCalloutProps> = ({
       data-focus-dim={dimmed ? 'true' : undefined}
       style={{ transition: 'opacity 220ms ease' }}
     >
-      {/* Tactile hard offset shadow */}
       <rect
         x={x - width / 2 + 1.5}
         y={y - height / 2 + 2.5}
@@ -631,9 +817,8 @@ export const IsoCallout: React.FC<IsoCalloutProps> = ({
         height={height}
         rx={height / 2}
         fill={palette.calloutShadow}
-        opacity="0.85"
+        opacity="0.82"
       />
-      {/* Pill surface */}
       <rect
         x={x - width / 2}
         y={y - height / 2}

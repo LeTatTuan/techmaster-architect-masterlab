@@ -10,7 +10,16 @@ import React, { useEffect, useState } from 'react';
 import {
   VNextDiagramKey,
   VNextPageDefinition,
+  VNextRichSectionKey,
 } from '../../../modules/outbox-next/types';
+import { outboxTopicData } from '../../../data/outboxModuleData';
+import {
+  V2CaseStudiesView,
+  V2DecisionsAndInvariants,
+  V2FailureMatrix,
+  V2PlanAndRoadmapView,
+  V2QuizPanel,
+} from '../sections/V2RichBlocks';
 import {
   V2CodeFrame,
   V2GlossaryTerm,
@@ -27,6 +36,8 @@ import {
 import {
   IsoContextDiagram,
   IsoDualWriteDiagram,
+  IsoEvolutionDiagram,
+  IsoFailureRecoveryDiagram,
   IsoOutboxCoreDiagram,
   IsoProductionGuardDiagram,
 } from '../iso-engine';
@@ -43,13 +54,48 @@ function renderDiagram(diagramKey: VNextDiagramKey | undefined, isDark: boolean)
       return <IsoContextDiagram isDark={isDark} />;
     case 'dual-write':
       return <IsoDualWriteDiagram isDark={isDark} />;
+    case 'evolution':
+      return <IsoEvolutionDiagram isDark={isDark} />;
     case 'outbox-core':
       return <IsoOutboxCoreDiagram isDark={isDark} />;
     case 'production-guards':
       return <IsoProductionGuardDiagram isDark={isDark} />;
+    case 'failure-recovery':
+      return <IsoFailureRecoveryDiagram isDark={isDark} />;
     case 'sample':
     default:
       return <V2SampleFlowDiagram isDark={isDark} />;
+  }
+}
+
+function renderRichSection(key: VNextRichSectionKey | undefined) {
+  switch (key) {
+    case 'failure-matrix':
+      return (
+        <V2FailureMatrix
+          groups={outboxTopicData.evolution.failureMatrices ?? []}
+        />
+      );
+    case 'decisions-invariants':
+      return (
+        <V2DecisionsAndInvariants
+          decisions={outboxTopicData.evolution.approvedDecisions ?? []}
+          invariants={outboxTopicData.mentalModel.invariants}
+        />
+      );
+    case 'case-studies':
+      return <V2CaseStudiesView caseStudies={outboxTopicData.caseStudies} />;
+    case 'plan-roadmap':
+      return (
+        <V2PlanAndRoadmapView
+          phases={outboxTopicData.implementationPlan ?? []}
+          roadmap={outboxTopicData.roadmap}
+        />
+      );
+    case 'quizzes':
+      return <V2QuizPanel quizzes={outboxTopicData.quizzes} />;
+    default:
+      return null;
   }
 }
 
@@ -150,6 +196,8 @@ export const V2PageRenderer: React.FC<V2PageRendererProps> = ({
             }
           />
         )}
+
+        {renderRichSection(page.richSectionKey)}
       </div>
     );
   }
@@ -294,6 +342,8 @@ export const V2PageRenderer: React.FC<V2PageRendererProps> = ({
             message={<V2RichText text={page.verdict.message} glossary={glossary} />}
           />
         )}
+
+        {renderRichSection(page.richSectionKey)}
       </div>
     );
   }
@@ -361,6 +411,8 @@ export const V2PageRenderer: React.FC<V2PageRendererProps> = ({
             </div>
           }
         />
+
+        {renderRichSection(page.richSectionKey)}
       </div>
     );
   }
@@ -384,69 +436,73 @@ export const V2PageRenderer: React.FC<V2PageRendererProps> = ({
 
       {page.diagramKey && renderDiagram(page.diagramKey, isDark)}
 
-      <V2SplitCanvas
-        ratio="5/7"
-        left={
-          <V2StepRail
-            orientation="vertical"
-            activeId={activeBlock?.id ?? ''}
-            onSelect={setActiveBlockId}
-            items={page.blocks.map((b, idx) => ({
-              id: b.id,
-              index: `0${idx + 1}`,
-              title: b.title,
-              caption: b.label,
-            }))}
-          />
-        }
-        right={
-          activeBlock ? (
-            <div className="flex flex-col justify-between gap-6 h-full">
-              <div className="space-y-4">
-                <span
-                  className="vnext-mono text-[11px] font-bold uppercase tracking-wider block"
-                  style={{ color: 'var(--vnext-accent)' }}
-                >
-                  {activeBlock.label}
-                </span>
-                <h2
-                  className="text-xl sm:text-2xl font-extrabold tracking-tight leading-snug"
-                  style={{ color: 'var(--vnext-ink-primary)' }}
-                >
-                  {activeBlock.title}
-                </h2>
-                <p
-                  className="text-sm sm:text-[15px] leading-[1.75]"
-                  style={{ color: 'var(--vnext-ink-secondary)' }}
-                >
-                  <V2RichText text={activeBlock.description} glossary={glossary} />
-                </p>
-                {activeBlock.secondaryDetail && (
-                  <p
-                    className="text-sm sm:text-[15px] leading-[1.75] pt-3"
-                    style={{
-                      borderTop: '1px solid var(--vnext-border-subtle)',
-                      color: 'var(--vnext-ink-primary)',
-                    }}
+      {page.blocks.length > 0 && (
+        <V2SplitCanvas
+          ratio="5/7"
+          left={
+            <V2StepRail
+              orientation="vertical"
+              activeId={activeBlock?.id ?? ''}
+              onSelect={setActiveBlockId}
+              items={page.blocks.map((b, idx) => ({
+                id: b.id,
+                index: `0${idx + 1}`,
+                title: b.title,
+                caption: b.label,
+              }))}
+            />
+          }
+          right={
+            activeBlock ? (
+              <div className="flex flex-col justify-between gap-6 h-full">
+                <div className="space-y-4">
+                  <span
+                    className="vnext-mono text-[11px] font-bold uppercase tracking-wider block"
+                    style={{ color: 'var(--vnext-accent)' }}
                   >
-                    <V2RichText text={activeBlock.secondaryDetail} glossary={glossary} />
+                    {activeBlock.label}
+                  </span>
+                  <h2
+                    className="text-xl sm:text-2xl font-extrabold tracking-tight leading-snug"
+                    style={{ color: 'var(--vnext-ink-primary)' }}
+                  >
+                    {activeBlock.title}
+                  </h2>
+                  <p
+                    className="text-sm sm:text-[15px] leading-[1.75]"
+                    style={{ color: 'var(--vnext-ink-secondary)' }}
+                  >
+                    <V2RichText text={activeBlock.description} glossary={glossary} />
                   </p>
+                  {activeBlock.secondaryDetail && (
+                    <p
+                      className="text-sm sm:text-[15px] leading-[1.75] pt-3"
+                      style={{
+                        borderTop: '1px solid var(--vnext-border-subtle)',
+                        color: 'var(--vnext-ink-primary)',
+                      }}
+                    >
+                      <V2RichText text={activeBlock.secondaryDetail} glossary={glossary} />
+                    </p>
+                  )}
+                </div>
+
+                {page.verdict && (
+                  <V2VerdictBar
+                    label={page.verdict.label}
+                    tone={page.verdict.tone ?? 'accent'}
+                    message={<V2RichText text={page.verdict.message} glossary={glossary} />}
+                  />
                 )}
               </div>
+            ) : (
+              <V2MetricStrip items={[]} />
+            )
+          }
+        />
+      )}
 
-              {page.verdict && (
-                <V2VerdictBar
-                  label={page.verdict.label}
-                  tone={page.verdict.tone ?? 'accent'}
-                  message={<V2RichText text={page.verdict.message} glossary={glossary} />}
-                />
-              )}
-            </div>
-          ) : (
-            <V2MetricStrip items={[]} />
-          )
-        }
-      />
+      {renderRichSection(page.richSectionKey)}
     </div>
   );
 };

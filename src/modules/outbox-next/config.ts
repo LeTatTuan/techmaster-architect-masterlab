@@ -10,6 +10,7 @@
  */
 
 import { outboxNextGlossary } from './glossary';
+import { outboxNextSlides } from './slides';
 import { VNextTopicConfig } from './types';
 
 export const outboxNextConfig: VNextTopicConfig = {
@@ -83,6 +84,7 @@ export const outboxNextConfig: VNextTopicConfig = {
       summary:
         '[[dual_write]] là việc ghi vào 2 hệ thống độc lập (Database và Message Broker) mà không có ranh giới nguyên tử chung. Dù ghi tuần tự, khe hở giữa 2 lệnh vẫn luôn tồn tại — sinh ra [[ghost_order]] hoặc [[phantom_event]].',
       diagramKey: 'dual-write',
+      richSectionKey: 'failure-matrix',
       blocks: [
         {
           id: 'fix-retry',
@@ -118,11 +120,28 @@ export const outboxNextConfig: VNextTopicConfig = {
     },
 
     /* ====================================================================== */
-    /* 03 · GIẢI PHÁP CỐT LÕI (TRANSACTIONAL OUTBOX)                          */
+    /* 03 · TIẾN HÓA KIẾN TRÚC (GĐ 0 -> GĐ 5 · 15 KỊCH BẢN MÔ PHỎNG)          */
+    /* ====================================================================== */
+    {
+      id: 'evolution',
+      order: '03',
+      title: 'Tiến hóa: từ Monolith 1 DB đến Production Outbox',
+      shortTitle: 'Tiến hóa GĐ 0→5',
+      icon: 'layers',
+      layout: 'stage',
+      eyebrow: 'TIẾN HÓA KIẾN TRÚC & MÔ PHỎNG LỖI',
+      summary:
+        'Mỗi giai đoạn kiến trúc mới sinh ra từ chính điểm nghẽn chí mạng của giai đoạn trước. Chọn GĐ 0 → GĐ 5, chọn kịch bản Lỗi/Chuẩn và bấm Mô phỏng (T1 → T4) để xem toàn bộ quá trình tiến hóa.',
+      diagramKey: 'evolution',
+      blocks: [],
+    },
+
+    /* ====================================================================== */
+    /* 04 · GIẢI PHÁP CỐT LÕI (TRANSACTIONAL OUTBOX)                          */
     /* ====================================================================== */
     {
       id: 'solution',
-      order: '03',
+      order: '04',
       title: 'Ghi 1 nơi, chuyển đi sau, nhận chịu trùng',
       shortTitle: 'Giải pháp Outbox',
       icon: 'sparkles',
@@ -166,19 +185,20 @@ export const outboxNextConfig: VNextTopicConfig = {
     },
 
     /* ====================================================================== */
-    /* 04 · RỦI RO PRODUCTION (4 EDGE CASES)                                  */
+    /* 05 · RỦI RO PRODUCTION (4 EDGE CASES + 19 DECISIONS + 15 INVARIANTS)   */
     /* ====================================================================== */
     {
       id: 'edge-cases',
-      order: '04',
-      title: '4 bài toán sống còn khi đưa Outbox lên Production',
-      shortTitle: 'Rủi ro Production',
+      order: '05',
+      title: '4 bài toán sống còn & 19 Quyết định Production',
+      shortTitle: 'Thực chiến Production',
       icon: 'book',
       layout: 'overview',
       eyebrow: 'THỰC CHIẾN PRODUCTION',
       summary:
-        'Hiểu 3 bước cốt lõi mới là bản demo. Khi chạy nhiều worker song song, gặp GC pause hoặc dữ liệu hỏng, hệ thống sẽ gãy ở đúng 4 điểm dưới đây nếu thiếu lớp bảo vệ.',
+        'Hiểu 3 bước cốt lõi mới là bản demo. Khi chạy nhiều worker song song, gặp GC pause hoặc dữ liệu hỏng, hệ thống sẽ gãy ở đúng 4 điểm dưới đây — đi kèm Sổ 19 Quyết định (D01–D19) & 15 Nguyên tắc bất biến.',
       diagramKey: 'production-guards',
+      richSectionKey: 'decisions-invariants',
       blocks: [
         {
           id: 'edge-dup',
@@ -230,18 +250,36 @@ export const outboxNextConfig: VNextTopicConfig = {
     },
 
     /* ====================================================================== */
-    /* 05 · VẬN HÀNH & ĐÁNH ĐỔI (OPS & TRADE-OFFS)                            */
+    /* 06 · CASE STUDIES THỰC CHIẾN (4 PRODUCTION CASES)                      */
+    /* ====================================================================== */
+    {
+      id: 'case-studies',
+      order: '06',
+      title: '4 Case Studies Thực Chiến (Đa Domain & Counterexample)',
+      shortTitle: 'Case Studies',
+      icon: 'sparkles',
+      layout: 'overview',
+      eyebrow: 'CASE STUDIES PRODUCTION',
+      summary:
+        'Đối chiếu 3 bài toán Production thực tế (E-commerce Ghost Orders, Payment 90-Day Replay, Inventory Poison Quarantine) và 1 Counterexample khi Monolith không nên dùng Outbox.',
+      richSectionKey: 'case-studies',
+      blocks: [],
+    },
+
+    /* ====================================================================== */
+    /* 07 · VẬN HÀNH, ĐÁNH ĐỔI & LỘ TRÌNH TRIỂN KHAI                         */
     /* ====================================================================== */
     {
       id: 'ops-tradeoffs',
-      order: '05',
-      title: 'Polling vs CDC, vận hành bền và khi nào không dùng',
-      shortTitle: 'Vận hành & Đánh đổi',
+      order: '07',
+      title: 'Polling vs CDC, vận hành bền & Plan triển khai 4 Phase',
+      shortTitle: 'Vận hành & Lộ trình',
       icon: 'columns',
       layout: 'split',
-      eyebrow: 'VẬN HÀNH & ĐÁNH ĐỔI',
+      eyebrow: 'VẬN HÀNH · ĐÁNH ĐỔI · LỘ TRÌNH',
       summary:
         'Outbox không miễn phí: bạn đổi lấy độ tin cậy bằng độ trễ thêm 1 nhịp, thêm bảng cần dọn, thêm Relay phải giám sát và bắt buộc Consumer phải [[idempotency]].',
+      richSectionKey: 'plan-roadmap',
       comparisonTable: {
         caption: 'So sánh 2 chiến lược đọc bảng Outbox',
         columns: ['Tiêu chí', 'Polling Publisher (Mặc định)', 'CDC đọc [[wal]] (Debezium)'],
@@ -280,18 +318,19 @@ export const outboxNextConfig: VNextTopicConfig = {
     },
 
     /* ====================================================================== */
-    /* 06 · CODE THỰC CHIẾN (CONTRACTS & IMPLEMENTATION)                      */
+    /* 08 · CODE LAB & QUIZ THỰC CHIẾN                                        */
     /* ====================================================================== */
     {
       id: 'implementation',
-      order: '06',
-      title: '3 mảnh ghép code cốt lõi: Schema, Relay & Consumer Inbox',
-      shortTitle: 'Code thực chiến',
+      order: '08',
+      title: '3 mảnh ghép code cốt lõi & Trắc nghiệm Production',
+      shortTitle: 'Code Lab & Quiz',
       icon: 'code',
       layout: 'code',
-      eyebrow: 'TRIỂN KHAI THỰC TẾ',
+      eyebrow: 'TRIỂN KHAI & KIỂM CHỨNG',
       summary:
-        'Ba đoạn mã tối giản dưới đây gom đúng các bất biến quan trọng nhất từ Page 03 và Page 04 để kỹ sư đối chiếu và áp dụng trực tiếp sau buổi talk.',
+        'Ba đoạn mã tối giản dưới đây gom đúng các bất biến quan trọng nhất từ Schema, Polling Relay đến Consumer Inbox — đi kèm bộ Quiz tình huống Production.',
+      richSectionKey: 'quizzes',
       blocks: [],
       codeTabs: [
         {
@@ -421,130 +460,7 @@ WHERE id = $1 AND claim_generation = $2;`,
   ],
 
   /* ======================================================================== */
-  /* 7 SLIDES TECHTALK (1-1 VỚI MẠCH KỂ CHUYỆN)                               */
+  /* 10 SLIDES TECHTALK (GIỮ TRỌN NỘI DUNG TALK-GUIDE · GIAO DIỆN MỚI V2)     */
   /* ======================================================================== */
-  slides: [
-    {
-      id: 'slide-01-context',
-      kicker: 'SLIDE 01 · BỐI CẢNH',
-      title: 'Đơn #8842 đã lưu — nhưng kho không hề biết',
-      subtitle:
-        'Order Service và Inventory Service sở hữu 2 database riêng. Không còn transaction cục bộ chung nữa.',
-      layout: 'stage',
-      diagramKey: 'context',
-      takeaway:
-        'Khi tách database để scale độc lập, ta mất ranh giới ACID chung giữa 2 dịch vụ.',
-      speakerNotes: [
-        'Mở đầu bằng câu chuyện đơn hàng #8842: khách đặt xong, Order lưu DB rồi báo cho Inventory giữ hàng.',
-        'Nhấn mạnh bối cảnh: 2 service = 2 database riêng qua mạng. Chưa cần nhắc tới chữ "Outbox".',
-      ],
-      qaHint:
-        'Nếu hỏi "chung 1 DB thì sao?": dùng thẳng local ACID transaction, tuyệt đối không cần Outbox.',
-    },
-    {
-      id: 'slide-02-problem',
-      kicker: 'SLIDE 02 · VẤN ĐỀ DUAL-WRITE',
-      title: 'Bẫy Dual-Write: đảo thứ tự nào cũng gãy',
-      subtitle:
-        'Ghi DB trước → [[ghost_order]]. Publish trước → [[phantom_event]]. Cả Retry trong RAM, Publish trong TX và 2PC đều thất bại.',
-      layout: 'stage',
-      diagramKey: 'dual-write',
-      takeaway:
-        'Không thể ghi nguyên tử vào 2 hệ thống độc lập — chỉ ghi 1 nơi, rồi chuyển đi sau.',
-      speakerNotes: [
-        'Bấm chuyển giữa Chiều 1 (Ghost Order) và Chiều 2 (Phantom Event) trên sơ đồ.',
-        'Chốt nhanh 3 cách chữa sai: Retry chết cùng RAM; Publish trong TX cạn DB pool & vẫn Phantom; 2PC không được NATS/Kafka/RabbitMQ hỗ trợ.',
-      ],
-      qaHint:
-        'Hỏi "Sao không dùng 2PC?": broker phổ biến không hỗ trợ XA; kể cả có, 2PC giữ lock 2 pha và khóa chặt DB sống chết theo Broker.',
-    },
-    {
-      id: 'slide-03-solution',
-      kicker: 'SLIDE 03 · GIẢI PHÁP CỐT LÕI',
-      title: 'Transactional Outbox: ghi 1 nơi, chuyển đi sau',
-      subtitle:
-        'Ghi đơn hàng + dòng outbox trong cùng 1 ACID TX; Relay đẩy đi ngoài TX; Consumer xử lý [[idempotency]].',
-      layout: 'stage',
-      diagramKey: 'outbox-core',
-      takeaway:
-        'Outbox cho [[at_least_once]] — không mất sự kiện, DB không treo theo Broker, nhưng Consumer phải chịu trùng.',
-      speakerNotes: [
-        'Bấm tuần tự 01 → 02 → 03 trên sơ đồ để tách bạch rõ ranh giới 1 ACID TX và phần Relay chạy ngoài TX.',
-        'Nhắc rõ: Outbox KHÔNG phải exactly-once; chống xử lý trùng là việc của Bước 3.',
-      ],
-      qaHint:
-        'Hỏi "Relay chết sau khi Broker nhận thì sao?": dòng outbox vẫn chưa PUBLISHED nên lần sau gửi lại; Consumer Inbox sẽ chặn xử lý kép.',
-    },
-    {
-      id: 'slide-04-concurrency',
-      kicker: 'SLIDE 04 · SCALE & BẢO VỆ PRODUCTION',
-      title: '3 lớp bảo vệ bắt buộc khi chạy Production',
-      subtitle: 'Consumer Inbox chống trùng · SKIP LOCKED + Fencing cho nhiều Relay · Durable Quarantine cho Poison Event.',
-      layout: 'stage',
-      diagramKey: 'production-guards',
-      takeaway:
-        'Luôn bảo vệ đủ cả 2 đầu: Publisher ([[skip_locked]] + [[fencing_token]]) và Consumer ([[consumer_inbox]] + [[quarantine]]).',
-      speakerNotes: [
-        'Cột trái chốt Consumer Inbox — tuyến phòng thủ bắt buộc cho cả redeliver lẫn replay cũ.',
-        'Cột phải chốt SKIP LOCKED + claim_generation (Fencing Token).',
-      ],
-      qaHint:
-        'Hỏi "Fencing token có chặn gửi trùng lên Broker không?": Không, nó chỉ chặn stale worker ghi đè trạng thái DB.',
-    },
-    {
-      id: 'slide-05-order-poison',
-      kicker: 'SLIDE 05 · THỨ TỰ & POISON EVENT',
-      title: 'Giữ thứ tự theo Aggregate & Chặn Poison Event',
-      subtitle: 'Tránh đơn bị Hủy trước khi Tạo và tránh 1 bản ghi hỏng làm tắc toàn hệ thống.',
-      layout: 'split',
-      leftColumn: {
-        label: 'GIỮ THỨ TỰ SỰ KIỆN',
-        text: '[[skip_locked]] tự nó phá thứ tự → chỉ claim sự kiện cũ nhất của mỗi aggregate_id (hoặc chia làn theo key) + Consumer kiểm tra version.',
-      },
-      rightColumn: {
-        label: 'XỬ LÝ POISON EVENT',
-        text: 'Lỗi tạm thời thì retry có backoff. [[poison_event]] vĩnh viễn phải ghi bền vào [[quarantine]] TRƯỚC khi gọi msg.term().',
-      },
-      speakerNotes: [
-        'Lấy ví dụ OrderCreated rồi OrderCancelled của cùng đơn #8842 để minh họa mất thứ tự.',
-        'Nhấn mạnh bẫy NATS JetStream: msg.term() không tự đẩy sang DLQ — quên ghi Quarantine trước là mất sự kiện.',
-      ],
-      qaHint:
-        'Hỏi "Sao không retry mãi?": 1 poison event sẽ chiếm hết worker và chặn mọi sự kiện hợp lệ phía sau.',
-    },
-    {
-      id: 'slide-06-ops-tradeoff',
-      kicker: 'SLIDE 06 · VẬN HÀNH & ĐÁNH ĐỔI',
-      title: 'Polling vs CDC & 3 lúc KHÔNG dùng Outbox',
-      subtitle: 'Chọn công cụ vừa sức đội ngũ và giữ bảng outbox khỏe lâu dài.',
-      layout: 'split',
-      leftColumn: {
-        label: 'POLLING VS CDC (ĐỌC WAL)',
-        text: 'Polling đơn giản, đủ dùng cho đa số hệ thống. CDC đọc [[wal]] trễ thấp nhưng thêm connector và rủi ro WAL phình đầy đĩa. Dọn bảng bằng [[drop_partition]] & theo dõi Oldest PENDING Age.',
-      },
-      rightColumn: {
-        label: '3 LÚC KHÔNG CẦN OUTBOX',
-        text: '1) Monolith chung 1 DB. 2) Dữ liệu chấp nhận mất (log, metrics). 3) Không có consumer bất đồng bộ nào.',
-      },
-      speakerNotes: [
-        'Khuyên đội nhỏ bắt đầu bằng Polling Publisher, dọn bảng bằng DROP PARTITION thay vì DELETE.',
-        'Nhắc chỉ số vàng số 1: Oldest PENDING Age.',
-      ],
-      qaHint:
-        'Hỏi "Sao không chạy cron DELETE mỗi đêm?": DELETE hàng triệu dòng tạo dead tuples và đè autovacuum của DB chính.',
-    },
-    {
-      id: 'slide-07-closing',
-      kicker: 'SLIDE 07 · TỔNG KẾT',
-      title: 'Đừng cố ghi 2 nơi cùng lúc. Ghi 1 nơi cho chắc, rồi chuyển đi sau.',
-      subtitle:
-        '1 ACID Transaction để không mất · Relay ngoài TX để không treo DB · Consumer Idempotent để chịu trùng.',
-      layout: 'quote',
-      speakerNotes: [
-        'Đọc chậm câu chốt, dừng 2 giây rồi mở phần Hỏi đáp (Q&A).',
-      ],
-      qaHint:
-        'Nếu khán giả hỏi về Saga/CQRS: trả lời ngắn 1 câu (Outbox là đường ống truyền tin tin cậy cho từng bước của Saga) rồi quay lại trọng tâm.',
-    },
-  ],
+  slides: outboxNextSlides,
 };
