@@ -24,6 +24,7 @@ import { sagaModule } from './modules/saga';
 import { outboxModule } from './modules/outbox';
 import { outboxV2Module, outboxV2TalkGuide } from './modules/outbox-v2';
 import { outboxNextConfig, VNextWorkspace } from './modules/outbox-next';
+import { V2SlideDeck } from './components/componentv2';
 import { getFeynmanGuideByTopic } from './data/feynmanSlideData';
 import { resolveContentTopicId } from './utils/topic-id';
 import {
@@ -367,6 +368,21 @@ export default function App() {
 
   // Full-Focus Slide Presentation Mode
   if (slideModeOpen) {
+    if (isVNext) {
+      return (
+        <V2SlideDeck
+          topicCode={outboxNextConfig.code}
+          topicName={outboxNextConfig.name}
+          slides={outboxNextConfig.slides}
+          glossary={outboxNextConfig.glossary}
+          initialSlideIndex={slideInitialIndex}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          onExit={() => setSlideModeOpen(false)}
+        />
+      );
+    }
+
     return (
       <SlideDeckMode
         topicData={topicData}
@@ -437,7 +453,8 @@ export default function App() {
         <TopBar
           currentTopic={currentTopic}
           activeSection={activeSection}
-          customSectionLabel={isVNext ? activeVNextPage?.title : undefined}
+          customSectionLabel={isVNext ? activeVNextPage?.shortTitle : undefined}
+          slideCount={isVNext ? outboxNextConfig.slides.length : undefined}
           theme={theme}
           onToggleTheme={toggleTheme}
           onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
@@ -455,7 +472,6 @@ export default function App() {
               activePageId={activeVNextPageId}
               theme={theme}
               onSelectPage={(pageId) => setActiveVNextPageId(pageId)}
-              onOpenSlideMode={() => handleOpenSlideAt(0)}
             />
           ) : (
             <>

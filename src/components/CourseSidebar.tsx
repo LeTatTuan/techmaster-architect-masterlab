@@ -95,6 +95,15 @@ export const COURSE_TOPICS: CourseTopicMeta[] = [
   },
 ];
 
+export const HIDDEN_SIDEBAR_TOPICS: ReadonlySet<TopicId> = new Set<TopicId>([
+  'outbox',
+  'outbox-v2',
+]);
+
+export const VISIBLE_COURSE_TOPICS: CourseTopicMeta[] = COURSE_TOPICS.filter(
+  (t) => !HIDDEN_SIDEBAR_TOPICS.has(t.id)
+);
+
 export const COURSE_SECTIONS: CourseSectionMeta[] = [
   { id: 'evolution', number: '1', label: '1. Lý Do & Tiến Hóa', shortLabel: 'Lý Do & Tiến Hóa' },
   { id: 'primitives', number: '2', label: '2. Kiến Trúc & Sandbox', shortLabel: 'Kiến Trúc & Sandbox' },
@@ -184,11 +193,11 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isMobileOpen, onCloseMobile]);
 
-  const totalSlots = COURSE_TOPICS.reduce(
+  const totalSlots = VISIBLE_COURSE_TOPICS.reduce(
     (sum, t) => sum + (t.id === 'outbox-next' ? vnextPages.length : COURSE_SECTIONS.length),
     0
   );
-  const totalVisited = COURSE_TOPICS.reduce(
+  const totalVisited = VISIBLE_COURSE_TOPICS.reduce(
     (sum, t) =>
       sum +
       (t.id === 'outbox-next'
@@ -312,7 +321,7 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
                   : 'text-[11px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold'
               }
             >
-              Giáo Trình · {COURSE_TOPICS.length} Chủ Đề
+              Giáo Trình · {VISIBLE_COURSE_TOPICS.length} Chủ Đề
             </span>
             <span
               className={
@@ -336,7 +345,7 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
                   : 'border-slate-200 dark:border-slate-800/80'
               }`}
             >
-              {COURSE_TOPICS.map((topic) => {
+              {VISIBLE_COURSE_TOPICS.map((topic) => {
                 const isActiveTopic = currentTopic === topic.id;
                 return (
                   <button
@@ -433,7 +442,7 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
         ) : (
           /* Expanded Tree Mode */
           <div className="space-y-1.5">
-            {COURSE_TOPICS.map((topic) => {
+            {VISIBLE_COURSE_TOPICS.map((topic) => {
               const isExpanded = currentTopic === topic.id;
               const isVNextTopic = topic.id === 'outbox-next';
               const visitedCount = isVNextTopic
@@ -549,6 +558,8 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
                       className={
                         isTactile
                           ? 'ml-4 pl-2.5 pr-1 pb-1.5 pt-2 mt-1 border-l border-[var(--line-tree)] space-y-1'
+                          : isVNextTopic
+                          ? 'ml-5 pl-2.5 pr-2 pb-2 pt-1 border-l border-slate-200 dark:border-slate-800 space-y-0.5'
                           : 'px-2 pb-2 pt-0.5 space-y-0.5'
                       }
                     >
@@ -562,7 +573,7 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
                                 type="button"
                                 onClick={() => handleNavigateVNextPage(page.id)}
                                 aria-current={isActivePage ? 'page' : undefined}
-                                className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+                                className={`relative before:content-[''] before:absolute before:-left-2.5 before:top-1/2 before:w-2.5 before:h-px before:bg-slate-200 dark:before:bg-slate-800 w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
                                   isActivePage
                                     ? 'bg-cyan-500/12 dark:bg-cyan-500/18 text-cyan-800 dark:text-cyan-200 font-semibold border border-cyan-500/30'
                                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200/50 dark:hover:bg-slate-800/50 border border-transparent'
@@ -570,15 +581,15 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
                               >
                                 <div className="flex items-center gap-2 min-w-0">
                                   <span
-                                    className={
+                                    className={`font-mono text-[10px] shrink-0 ${
                                       isActivePage
-                                        ? 'text-cyan-600 dark:text-cyan-400 shrink-0'
-                                        : 'text-slate-400 dark:text-slate-500 shrink-0'
-                                    }
+                                        ? 'text-cyan-600 dark:text-cyan-400'
+                                        : 'text-slate-400 dark:text-slate-500'
+                                    }`}
                                   >
-                                    {renderVNextPageIcon(page.icon, 'w-3.5 h-3.5')}
+                                    {page.order}
                                   </span>
-                                  <span className="truncate">{page.title}</span>
+                                  <span className="truncate">{page.shortTitle}</span>
                                 </div>
                                 {isVisited && (
                                   <CheckCircle2
