@@ -49,6 +49,7 @@ interface V2SlideDeckProps {
   slides: VNextSlideDefinition[];
   glossary?: Record<string, V2GlossaryTerm>;
   initialSlideIndex?: number;
+  onSlideChange?: (index: number) => void;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   onExit: () => void;
@@ -102,6 +103,7 @@ export const V2SlideDeck: React.FC<V2SlideDeckProps> = ({
   slides,
   glossary,
   initialSlideIndex = 0,
+  onSlideChange,
   theme,
   onToggleTheme,
   onExit,
@@ -112,6 +114,10 @@ export const V2SlideDeck: React.FC<V2SlideDeckProps> = ({
   );
   const [notesOpen, setNotesOpen] = useState(false);
   const [openQaIdx, setOpenQaIdx] = useState<number | null>(0);
+
+  useEffect(() => {
+    onSlideChange?.(index);
+  }, [index, onSlideChange]);
 
   // Compact 10:00 presenter timer
   const [elapsedSec, setElapsedSec] = useState(0);

@@ -76,14 +76,35 @@ function readThemeExplicit(): boolean {
   }
 }
 
+const VALID_SECTIONS: readonly SectionId[] = [
+  'evolution',
+  'primitives',
+  'sequence_contracts',
+  'case_studies',
+  'glossary',
+  'roadmap',
+  'code_lab_quiz',
+];
+
+function isValidSectionId(value: string | null): value is SectionId {
+  return value !== null && (VALID_SECTIONS as readonly string[]).includes(value);
+}
+
 export default function App() {
   const [initialUrl] = useState<InitialUrlState>(() =>
     parseInitialUrlState(typeof window !== 'undefined' ? window.location.search : '')
   );
   const initialTopic: TopicId = initialUrl.topic ?? 'caching';
+  const initialSection: SectionId = isValidSectionId(initialUrl.page)
+    ? initialUrl.page
+    : 'evolution';
+  const initialVNextPage: string =
+    initialUrl.page && outboxNextConfig.pages.some((p) => p.id === initialUrl.page)
+      ? initialUrl.page
+      : outboxNextConfig.pages[0]?.id ?? '';
 
   const [currentTopic, setCurrentTopic] = useState<TopicId>(initialTopic);
-  const [activeSection, setActiveSection] = useState<SectionId>('evolution');
+  const [activeSection, setActiveSection] = useState<SectionId>(initialSection);
   const [selectedScenarioIndex, setSelectedScenarioIndex] = useState(0);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -102,9 +123,7 @@ export default function App() {
   const [visitedSections, setVisitedSections] = useState<Record<TopicId, SectionId[]>>(
     loadVisitedSections
   );
-  const [activeVNextPageId, setActiveVNextPageId] = useState<string>(
-    outboxNextConfig.pages[0]?.id ?? ''
-  );
+  const [activeVNextPageId, setActiveVNextPageId] = useState<string>(initialVNextPage);
   const [visitedVNextPages, setVisitedVNextPages] = useState<string[]>(() => {
     try {
       const raw = localStorage.getItem('techmaster_vnext_visited_pages');
@@ -150,10 +169,11 @@ export default function App() {
       currentTopic === 'outbox-v2' ? 'tactile' : '';
   }, [theme, currentTopic]);
 
-  // Keep URL query params aligned with outbox-v2 and Slide Deck Mode
+  // Keep URL query params & localStorage aligned with current topic, page/section, and slide index
   useEffect(() => {
-    syncUrlState(currentTopic, slideModeOpen);
-  }, [currentTopic, slideModeOpen]);
+    const activePage = currentTopic === 'outbox-next' ? activeVNextPageId : activeSection;
+    syncUrlState(currentTopic, activePage, slideModeOpen, slideInitialIndex);
+  }, [currentTopic, activeSection, activeVNextPageId, slideModeOpen, slideInitialIndex]);
 
   // Persist sidebar collapse preference
   useEffect(() => {
@@ -376,6 +396,7 @@ export default function App() {
           slides={outboxNextConfig.slides}
           glossary={outboxNextConfig.glossary}
           initialSlideIndex={slideInitialIndex}
+          onSlideChange={setSlideInitialIndex}
           theme={theme}
           onToggleTheme={toggleTheme}
           onExit={() => setSlideModeOpen(false)}
