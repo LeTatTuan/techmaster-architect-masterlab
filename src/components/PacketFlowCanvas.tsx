@@ -1,11 +1,41 @@
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
+ *
+ * True Isometric 2.5D Packet Flow Canvas for all 5 MasterLab topics
+ * (caching, grpc, saga, outbox / outbox-v2).
+ * Pure SVG (zero <foreignObject>, zero CSS var(...) inside SVG) reusing
+ * `isometric-svg-primitives.tsx` + `TactileSvgStageBackdrop`.
  */
 
-import React, { useMemo, useRef, useState } from 'react';
-import { NodeItem, NodeConnection, PacketItem, ContentTopicId } from '../types/architecture';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  NodeItem,
+  NodeConnection,
+  PacketItem,
+  ContentTopicId,
+  PacketType,
+} from '../types/architecture';
 import { DiagramViewport } from './diagrams/DiagramViewport';
+import { TactileSvgStageBackdrop } from './slides/tactile-svg-stage-backdrop';
+import {
+  DiagramToneKey,
+  getTalkDiagramPalette,
+  MONO_FONT,
+} from './slides/talk-diagram-palette';
+import {
+  IsoCylinder25D,
+  IsoFloatingPill,
+  IsoGlyphKind,
+  IsoHexBlock,
+  IsoHudMetric,
+  IsoHudStrip,
+  IsometricPacket,
+  IsometricSvgDefs,
+  IsoPacketKind,
+  IsoPacketLegend,
+  IsoPlaybackControls,
+} from './slides/isometric-svg-primitives';
 
 interface PacketFlowCanvasProps {
   topicId: ContentTopicId;
@@ -17,293 +47,161 @@ interface PacketFlowCanvasProps {
   isDark: boolean;
   modeLabel?: string;
   exportSlug?: string;
+  hudMetrics?: IsoHudMetric[];
+  isPausedExternal?: boolean;
+  onTogglePauseExternal?: () => void;
+  onReplayExternal?: () => void;
 }
 
-interface BoxRect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-interface TrustZone {
-  id: string;
-  label: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
+interface IsoPoint {
+  cx: number;
+  cy: number;
 }
 
 const VIEWBOX_W = 880;
 const VIEWBOX_H = 500;
 
-// Editorial 4px-grid layout coordinates per topic (diagram-design §7)
-const TOPIC_NODE_BOXES: Record<ContentTopicId, Record<string, BoxRect>> = {
+/** Carefully balanced 2:1 isometric canvas coordinates for all 4 base topologies */
+const TOPIC_ISO_POSITIONS: Record<ContentTopicId, Record<string, IsoPoint>> = {
   caching: {
-    client_a: { x: 48, y: 84, w: 216, h: 120 },
-    client_b: { x: 48, y: 268, w: 216, h: 120 },
-    redis_primary: { x: 336, y: 176, w: 216, h: 124 },
-    database: { x: 624, y: 176, w: 208, h: 124 },
+    client_a: { cx: 168, cy: 156 },
+    client_b: { cx: 168, cy: 334 },
+    redis_primary: { cx: 452, cy: 238 },
+    database: { cx: 716, cy: 238 },
   },
   grpc: {
-    external_client: { x: 44, y: 176, w: 208, h: 124 },
-    envoy_gateway: { x: 324, y: 176, w: 216, h: 124 },
-    order_service: { x: 612, y: 84, w: 220, h: 120 },
-    inventory_service: { x: 612, y: 268, w: 220, h: 120 },
+    external_client: { cx: 148, cy: 244 },
+    envoy_gateway: { cx: 416, cy: 244 },
+    order_service: { cx: 696, cy: 154 },
+    inventory_service: { cx: 696, cy: 336 },
   },
   saga: {
-    saga_orchestrator: { x: 328, y: 80, w: 224, h: 116 },
-    order_service: { x: 44, y: 276, w: 224, h: 120 },
-    inventory_service: { x: 328, y: 276, w: 224, h: 120 },
-    payment_service: { x: 612, y: 276, w: 224, h: 120 },
+    saga_orchestrator: { cx: 440, cy: 138 },
+    order_service: { cx: 176, cy: 332 },
+    inventory_service: { cx: 440, cy: 354 },
+    payment_service: { cx: 704, cy: 332 },
   },
   outbox: {
-    business_api: { x: 44, y: 80, w: 200, h: 112 },
-    postgres_outbox: { x: 44, y: 268, w: 200, h: 120 },
-    polling_publisher: { x: 320, y: 268, w: 228, h: 120 },
-    nats_jetstream: { x: 320, y: 80, w: 228, h: 112 },
-    consumer_inbox: { x: 624, y: 172, w: 212, h: 128 },
+    business_api: { cx: 158, cy: 150 },
+    postgres_outbox: { cx: 158, cy: 334 },
+    polling_publisher: { cx: 446, cy: 334 },
+    nats_jetstream: { cx: 446, cy: 150 },
+    consumer_inbox: { cx: 726, cy: 242 },
   },
 };
 
-const TOPIC_ZONES: Record<ContentTopicId, TrustZone[]> = {
-  caching: [
-    { id: 'zone_workers', label: 'APPLICATION TIER · WORKERS', x: 28, y: 44, w: 256, h: 368 },
-    { id: 'zone_redis', label: 'TRACKING CORE · RESP3', x: 316, y: 136, w: 256, h: 188 },
-    { id: 'zone_db', label: 'PERSISTENT STORAGE', x: 604, y: 136, w: 248, h: 188 },
-  ],
-  grpc: [
-    { id: 'zone_public', label: 'PUBLIC INTERNET · UNTRUSTED', x: 28, y: 136, w: 240, h: 188 },
-    { id: 'zone_edge', label: 'EDGE INGRESS · DMZ', x: 308, y: 136, w: 248, h: 188 },
-    { id: 'zone_vpc', label: 'INTERNAL VPC MESH · H2C / MTLS', x: 592, y: 44, w: 260, h: 368 },
-  ],
-  saga: [
-    { id: 'zone_orch', label: 'ORCHESTRATION CONTROL PLANE', x: 304, y: 40, w: 272, h: 176 },
-    { id: 'zone_mesh', label: 'PARTICIPATING MICROSERVICES · LOCAL ACID DB', x: 24, y: 236, w: 832, h: 180 },
-  ],
-  outbox: [
-    { id: 'zone_producer', label: 'PRODUCER TIER · ATOMIC TX', x: 24, y: 40, w: 240, h: 372 },
-    { id: 'zone_relay', label: 'RELAY & BROKER · JETSTREAM', x: 296, y: 40, w: 276, h: 372 },
-    { id: 'zone_consumer', label: 'CONSUMER · IDEMPOTENT INBOX', x: 604, y: 40, w: 252, h: 372 },
-  ],
-};
+function mapNodeToneAndGlyph(node: NodeItem): {
+  toneKey: DiagramToneKey;
+  glyph: IsoGlyphKind;
+  isCylinder: boolean;
+} {
+  if (node.status === 'failed') {
+    return {
+      toneKey: 'red',
+      glyph: 'alert',
+      isCylinder: node.kind === 'database' || node.kind === 'redis',
+    };
+  }
+  if (node.status === 'invalidated') {
+    return {
+      toneKey: 'orange',
+      glyph: 'alert',
+      isCylinder: node.kind === 'database' || node.kind === 'redis',
+    };
+  }
 
-function getNodeKindTag(kind: NodeItem['kind']): string {
-  switch (kind) {
-    case 'client':
-      return 'CLIENT';
-    case 'redis':
-      return 'TRACKING HUB';
+  switch (node.kind) {
     case 'database':
-      return 'DATABASE';
+      return {
+        toneKey: node.status === 'success' ? 'green' : 'purple',
+        glyph: 'database',
+        isCylinder: true,
+      };
+    case 'redis':
+    case 'cache':
+      return {
+        toneKey: 'green',
+        glyph: 'database',
+        isCylinder: true,
+      };
+    case 'client':
+      return {
+        toneKey: node.status === 'success' ? 'green' : 'slab',
+        glyph: 'server',
+        isCylinder: false,
+      };
     case 'gateway':
-      return 'EDGE GATEWAY';
+      return {
+        toneKey: 'orange',
+        glyph: 'relay',
+        isCylinder: false,
+      };
     case 'orchestrator':
-      return 'COORDINATOR';
+      return {
+        toneKey: 'yellow',
+        glyph: 'lanes',
+        isCylinder: false,
+      };
     case 'event_bus':
-      return 'EVENT BUS';
+      return {
+        toneKey: 'yellow',
+        glyph: 'broker',
+        isCylinder: false,
+      };
     case 'internal_service':
     default:
-      return 'SERVICE';
+      return {
+        toneKey: node.status === 'success' ? 'green' : 'blue',
+        glyph: node.id.includes('inbox') ? 'inbox' : node.id.includes('poll') ? 'relay' : 'server',
+        isCylinder: false,
+      };
   }
 }
 
-function getStatusMeta(status: NodeItem['status'], isDark: boolean) {
-  switch (status) {
-    case 'active':
-      return {
-        label: 'ACTIVE',
-        stroke: isDark ? '#22D3EE' : '#0891B2',
-        tint: isDark ? 'rgba(6, 182, 212, 0.14)' : 'rgba(8, 145, 178, 0.08)',
-        text: isDark ? '#67E8F9' : '#0E7490',
-      };
-    case 'processing':
-      return {
-        label: 'PROCESSING',
-        stroke: isDark ? '#FBBF24' : '#D97706',
-        tint: isDark ? 'rgba(245, 158, 11, 0.14)' : 'rgba(217, 119, 6, 0.08)',
-        text: isDark ? '#FCD34D' : '#B45309',
-      };
-    case 'invalidated':
-      return {
-        label: 'INVALIDATED',
-        stroke: isDark ? '#FB7185' : '#E11D48',
-        tint: isDark ? 'rgba(244, 63, 94, 0.16)' : 'rgba(225, 29, 72, 0.08)',
-        text: isDark ? '#FDA4AF' : '#BE123C',
-      };
-    case 'failed':
-      return {
-        label: 'FAILED',
-        stroke: isDark ? '#F87171' : '#DC2626',
-        tint: isDark ? 'rgba(239, 68, 68, 0.18)' : 'rgba(220, 38, 38, 0.09)',
-        text: isDark ? '#FCA5A5' : '#B91C1C',
-      };
-    case 'success':
-      return {
-        label: 'SYNCED',
-        stroke: isDark ? '#34D399' : '#059669',
-        tint: isDark ? 'rgba(16, 185, 129, 0.14)' : 'rgba(5, 150, 105, 0.08)',
-        text: isDark ? '#6EE7B7' : '#047857',
-      };
-    case 'idle':
+function mapPacketKind(type: PacketType): IsoPacketKind {
+  switch (type) {
+    case 'response':
+    case 'commit':
+      return 'response';
+    case 'invalidation':
+    case 'compensate':
+      return 'message';
+    case 'stream':
+      return 'write';
+    case 'error':
+      return 'fail';
+    case 'request':
     default:
-      return {
-        label: 'STANDBY',
-        stroke: isDark ? '#334155' : '#CBD5E1',
-        tint: isDark ? '#0F1626' : '#FFFFFF',
-        text: isDark ? '#94A3B8' : '#64748B',
-      };
+      return 'request';
   }
 }
 
-function truncateText(text: string, maxChars: number): string {
-  if (text.length <= maxChars) return text;
-  return `${text.slice(0, maxChars - 1)}…`;
-}
+function buildCurvedIsoPath(a: IsoPoint, b: IsoPoint, curveOffset = 0): {
+  d: string;
+  midX: number;
+  midY: number;
+} {
+  const dx = b.cx - a.cx;
+  const dy = b.cy - a.cy;
+  const dist = Math.hypot(dx, dy) || 1;
+  const trimStart = Math.min(58, dist * 0.25);
+  const trimEnd = Math.min(62, dist * 0.26);
 
-/**
- * Mandatory Orthogonal Elbow Connector Builder (diagram-design §6).
- * Produces straight lines for axis-aligned centers, single-bend L-paths for vertical
- * tier drops (Saga), and rounded 2-bend orthogonal elbows (r=8) with fanned ports.
- */
-function buildOrthogonalRoute(
-  fromBox: BoxRect,
-  toBox: BoxRect,
-  topicId: ContentTopicId,
-  fromId: string,
-  toId: string
-): { d: string; labelX: number; labelY: number } {
-  const r = 8;
-  const fCx = fromBox.x + fromBox.w / 2;
-  const fCy = fromBox.y + fromBox.h / 2;
-  const tCx = toBox.x + toBox.w / 2;
-  const tCy = toBox.y + toBox.h / 2;
+  const sx = a.cx + (dx / dist) * trimStart;
+  const sy = a.cy + (dy / dist) * trimStart;
+  const ex = b.cx - (dx / dist) * trimEnd;
+  const ey = b.cy - (dy / dist) * trimEnd;
 
-  // Special clean L-paths for Saga hub-and-spoke (top orchestrator <-> bottom tier)
-  if (topicId === 'saga') {
-    if (fromId === 'order_service' && toId === 'saga_orchestrator') {
-      const x1 = fCx;
-      const y1 = fromBox.y;
-      const x2 = toBox.x;
-      const y2 = tCy;
-      return {
-        d: `M ${x1},${y1} V ${y2 + r} Q ${x1},${y2} ${x1 + r},${y2} H ${x2}`,
-        labelX: x1 + 68,
-        labelY: y2 - 12,
-      };
-    }
-    if (fromId === 'saga_orchestrator' && toId === 'order_service') {
-      const x1 = fromBox.x;
-      const y1 = fCy;
-      const x2 = tCx;
-      const y2 = toBox.y;
-      return {
-        d: `M ${x1},${y1} H ${x2 + r} Q ${x2},${y1} ${x2},${y1 + r} V ${y2}`,
-        labelX: x2 + 68,
-        labelY: y1 - 12,
-      };
-    }
-    if (fromId === 'saga_orchestrator' && toId === 'payment_service') {
-      const x1 = fromBox.x + fromBox.w;
-      const y1 = fCy;
-      const x2 = tCx;
-      const y2 = toBox.y;
-      return {
-        d: `M ${x1},${y1} H ${x2 - r} Q ${x2},${y1} ${x2},${y1 + r} V ${y2}`,
-        labelX: x2 - 68,
-        labelY: y1 - 12,
-      };
-    }
-    if (fromId === 'payment_service' && toId === 'saga_orchestrator') {
-      const x1 = fCx;
-      const y1 = fromBox.y;
-      const x2 = toBox.x + toBox.w;
-      const y2 = tCy;
-      return {
-        d: `M ${x1},${y1} V ${y2 + r} Q ${x1},${y2} ${x1 - r},${y2} H ${x2}`,
-        labelX: x1 - 68,
-        labelY: y2 - 12,
-      };
-    }
-  }
+  // Gentle perpendicular bend for parallel or bidirectional links
+  const nx = -dy / dist;
+  const ny = dx / dist;
+  const mx = (sx + ex) / 2 + nx * curveOffset;
+  const my = (sy + ey) / 2 + ny * curveOffset;
 
-  // Bypass route if worker talks directly to DB in caching (never transit behind redis box!)
-  if (topicId === 'caching' && ((fromId === 'client_a' && toId === 'database') || (fromId === 'database' && toId === 'client_a'))) {
-    const startX = fromId === 'client_a' ? fromBox.x + fromBox.w : fromBox.x + fromBox.w / 2;
-    const startY = fromId === 'client_a' ? fromBox.y + 28 : fromBox.y;
-    const endX = toId === 'database' ? toBox.x + toBox.w / 2 : toBox.x + toBox.w;
-    const endY = toId === 'database' ? toBox.y : toBox.y + 28;
-    const topCorridorY = 64;
-    if (fromId === 'client_a') {
-      return {
-        d: `M ${startX},${startY} H ${startX + 16} Q ${startX + 24},${startY} ${startX + 24},${startY - r} V ${topCorridorY + r} Q ${startX + 24},${topCorridorY} ${startX + 32},${topCorridorY} H ${endX - r} Q ${endX},${topCorridorY} ${endX},${topCorridorY + r} V ${endY}`,
-        labelX: 444,
-        labelY: topCorridorY - 10,
-      };
-    }
-    return {
-      d: `M ${startX},${startY} V ${topCorridorY + r} Q ${startX},${topCorridorY} ${startX - r},${topCorridorY} H ${endX + 32} Q ${endX + 24},${topCorridorY} ${endX + 24},${topCorridorY + r} V ${endY - r} Q ${endX + 24},${endY} ${endX + 16},${endY} H ${endX}`,
-      labelX: 444,
-      labelY: topCorridorY - 10,
-    };
-  }
-
-  // Same horizontal band -> straight horizontal line
-  if (Math.abs(fCy - tCy) < 16) {
-    const goRight = fCx < tCx;
-    const x1 = goRight ? fromBox.x + fromBox.w : fromBox.x;
-    const x2 = goRight ? toBox.x : toBox.x + toBox.w;
-    const y = Math.round((fCy + tCy) / 2);
-    return {
-      d: `M ${x1},${y} H ${x2}`,
-      labelX: Math.round((x1 + x2) / 2),
-      labelY: y - 14,
-    };
-  }
-
-  // Same vertical column -> straight vertical line
-  if (Math.abs(fCx - tCx) < 16) {
-    const goDown = fCy < tCy;
-    const x = Math.round((fCx + tCx) / 2);
-    const y1 = goDown ? fromBox.y + fromBox.h : fromBox.y;
-    const y2 = goDown ? toBox.y : toBox.y + toBox.h;
-    return {
-      d: `M ${x},${y1} V ${y2}`,
-      labelX: x,
-      labelY: Math.round((y1 + y2) / 2),
-    };
-  }
-
-  // Off-axis horizontal flow -> Fanned 2-bend orthogonal elbow (r=8)
-  const goRight = fCx < tCx;
-  const x1 = goRight ? fromBox.x + fromBox.w : fromBox.x;
-  const x2 = goRight ? toBox.x : toBox.x + toBox.w;
-
-  // Fan attach points so upper/lower edges entering the same central hub stay separated >= 24px
-  const fanOffsetFrom = fCy < tCy ? 12 : -12;
-  const fanOffsetTo = fCy < tCy ? -22 : 22;
-  const y1 = Math.round(fCy + (Math.abs(fCy - tCy) > 80 ? fanOffsetFrom : 0));
-  const y2 = Math.round(tCy + (Math.abs(fCy - tCy) > 80 ? fanOffsetTo : 0));
-
-  const midX = Math.round((x1 + x2) / 2);
-  const dxSign = goRight ? 1 : -1;
-  const dySign = y2 > y1 ? 1 : -1;
-
-  const d = [
-    `M ${x1},${y1}`,
-    `H ${midX - dxSign * r}`,
-    `Q ${midX},${y1} ${midX},${y1 + dySign * r}`,
-    `V ${y2 - dySign * r}`,
-    `Q ${midX},${y2} ${midX + dxSign * r},${y2}`,
-    `H ${x2}`,
-  ].join(' ');
-
-  return {
-    d,
-    labelX: midX,
-    labelY: Math.round((y1 + y2) / 2),
-  };
+  const d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+  const midX = 0.25 * sx + 0.5 * mx + 0.25 * ex;
+  const midY = 0.25 * sy + 0.5 * my + 0.25 * ey;
+  return { d, midX, midY };
 }
 
 export const PacketFlowCanvas: React.FC<PacketFlowCanvasProps> = ({
@@ -314,517 +212,397 @@ export const PacketFlowCanvas: React.FC<PacketFlowCanvasProps> = ({
   selectedNodeId,
   onSelectNode,
   isDark,
-  modeLabel = 'Topology Schematic',
+  modeLabel = 'Isometric 2.5D Topology',
   exportSlug,
+  hudMetrics,
+  isPausedExternal,
+  onTogglePauseExternal,
+  onReplayExternal,
 }) => {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [focusLens, setFocusLens] = useState(false);
+  const [localPaused, setLocalPaused] = useState(false);
+  const [replayTick, setReplayTick] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
-  // Semantic tokens resolved for both browser and standalone SVG/PNG export
-  const palette = useMemo(
-    () => ({
-      paper: isDark ? '#0B0F19' : '#FFFFFF',
-      paperSub: isDark ? '#080C15' : '#F8FAFC',
-      ink: isDark ? '#F1F5F9' : '#0F172A',
-      muted: isDark ? '#94A3B8' : '#64748B',
-      soft: isDark ? '#64748B' : '#94A3B8',
-      rule: isDark ? '#1E293B' : '#CBD5E1',
-      zoneFill: isDark ? 'rgba(241, 245, 249, 0.025)' : 'rgba(15, 23, 42, 0.02)',
-      zoneStroke: isDark ? 'rgba(148, 163, 184, 0.22)' : 'rgba(15, 23, 42, 0.14)',
-      dot: isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.09)',
-      accent: isDark ? '#22D3EE' : '#0891B2',
-      amber: isDark ? '#FBBF24' : '#D97706',
-      emerald: isDark ? '#34D399' : '#059669',
-      rose: isDark ? '#FB7185' : '#E11D48',
-      violet: isDark ? '#A78BFA' : '#7C3AED',
-    }),
-    [isDark]
-  );
+  const isPaused = isPausedExternal ?? localPaused;
+  const handleTogglePause = () => {
+    if (onTogglePauseExternal) onTogglePauseExternal();
+    else setLocalPaused((p) => !p);
+  };
+  const handleReplay = () => {
+    setReplayTick((t) => t + 1);
+    if (onReplayExternal) onReplayExternal();
+    else setLocalPaused(false);
+  };
 
-  // Resolve 4px-grid bounding box for every node
-  const nodeBoxes = useMemo(() => {
-    const preset = TOPIC_NODE_BOXES[topicId] || {};
-    const map = new Map<string, BoxRect>();
-    nodes.forEach((n) => {
-      if (preset[n.id]) {
-        map.set(n.id, preset[n.id]);
-      } else {
-        const w = 204;
-        const h = 112;
-        const x = Math.round(((n.x / 100) * (VIEWBOX_W - w - 48) + 24) / 4) * 4;
-        const y = Math.round(((n.y / 100) * (VIEWBOX_H - h - 96) + 48) / 4) * 4;
-        map.set(n.id, { x, y, w, h });
+  // Close stage fullscreen on Escape
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setIsFullscreen(false);
       }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isFullscreen]);
+
+  const palette = useMemo(() => getTalkDiagramPalette(isDark), [isDark]);
+  const positions = TOPIC_ISO_POSITIONS[topicId] || {};
+  const idPrefix = `pfc-${topicId}-${isDark ? 'd' : 'l'}`;
+
+  const getPos = (node: NodeItem, idx: number): IsoPoint => {
+    if (positions[node.id]) return positions[node.id];
+    const col = idx % 3;
+    const row = Math.floor(idx / 3);
+    return { cx: 180 + col * 260, cy: 165 + row * 175 };
+  };
+
+  const nodePosMap = useMemo(() => {
+    const map: Record<string, IsoPoint> = {};
+    nodes.forEach((n, idx) => {
+      map[n.id] = getPos(n, idx);
     });
     return map;
-  }, [topicId, nodes]);
+  }, [nodes, topicId]);
 
-  // Active sets for Focus Lens
-  const activeNodeSet = useMemo(() => {
+  const activeNodeIds = useMemo(() => {
     const set = new Set<string>();
-    if (selectedNodeId) {
-      set.add(selectedNodeId);
-      connections.forEach((c) => {
-        if (c.from === selectedNodeId) set.add(c.to);
-        if (c.to === selectedNodeId) set.add(c.from);
-      });
-    }
+    nodes.forEach((n) => {
+      if (n.status !== 'idle') set.add(n.id);
+    });
     activePackets.forEach((p) => {
       set.add(p.from);
       set.add(p.to);
     });
+    if (selectedNodeId) set.add(selectedNodeId);
     return set;
-  }, [selectedNodeId, connections, activePackets]);
+  }, [nodes, activePackets, selectedNodeId]);
 
-  const hasFocusContext = focusLens && activeNodeSet.size > 0;
-  const zones = TOPIC_ZONES[topicId] || [];
+  const computedHudMetrics: IsoHudMetric[] = useMemo(() => {
+    if (hudMetrics && hudMetrics.length > 0) return hudMetrics;
+    const failedCount = nodes.filter((n) => n.status === 'failed').length;
+    const warnCount = nodes.filter((n) => n.status === 'invalidated').length;
+    const healthyActive = nodes.filter(
+      (n) => n.status === 'active' || n.status === 'success' || n.status === 'processing'
+    ).length;
+    const hasErrorPkt = activePackets.some((p) => p.type === 'error');
+    const primaryProto = connections[0]?.protocol || 'RPC / Event';
 
-  const getPacketStrokeColor = (pkt: PacketItem): string => {
-    switch (pkt.type) {
-      case 'invalidation':
-      case 'compensate':
-        return palette.amber;
-      case 'error':
-        return palette.rose;
-      case 'response':
-      case 'commit':
-        return palette.emerald;
-      case 'stream':
-        return palette.violet;
-      case 'request':
-      default:
-        return palette.accent;
-    }
-  };
+    return [
+      {
+        label: 'Nodes Hoạt Động',
+        value: `${healthyActive}/${nodes.length}`,
+        tone: failedCount > 0 ? 'bad' : warnCount > 0 ? 'warn' : 'good',
+      },
+      {
+        label: 'Gói Tin Đang Bay',
+        value: `${activePackets.length} pkt`,
+        tone: hasErrorPkt ? 'bad' : activePackets.length > 0 ? 'good' : 'neutral',
+      },
+      {
+        label: 'Trạng Thái',
+        value: failedCount > 0 || hasErrorPkt ? 'FAULT DETECTED' : warnCount > 0 ? 'WARNING' : 'HEALTHY',
+        tone: failedCount > 0 || hasErrorPkt ? 'bad' : warnCount > 0 ? 'warn' : 'good',
+      },
+      {
+        label: 'Giao Thức Chính',
+        value: primaryProto,
+        tone: 'neutral',
+      },
+    ];
+  }, [hudMetrics, nodes, activePackets, connections]);
 
-  const getPacketMarker = (pkt: PacketItem): string => {
-    if (pkt.type === 'invalidation') return 'url(#topo-arrow-open-amber)';
-    if (pkt.type === 'error') return 'url(#topo-arrow-rose)';
-    if (pkt.type === 'response' || pkt.type === 'commit') return 'url(#topo-arrow-emerald)';
-    if (pkt.type === 'stream') return 'url(#topo-arrow-violet)';
-    if (pkt.type === 'compensate') return 'url(#topo-arrow-amber)';
-    return 'url(#topo-arrow-cyan)';
-  };
+  const changeKey = `${topicId}-${activePackets.map((p) => p.id).join('|')}-${nodes
+    .map((n) => n.status)
+    .join(',')}`;
 
-  const slug = exportSlug || `architecture-topology-${topicId}`;
+  const selectedNode = nodes.find((n) => n.id === selectedNodeId) || null;
 
-  return (
-    <DiagramViewport
-      title="Architecture Topology Schematic"
-      subtitle={`${modeLabel} · ${nodes.length} nodes`}
-      exportSlug={slug}
-      isDark={isDark}
-      focusLens={focusLens}
-      onToggleFocusLens={() => setFocusLens((f) => !f)}
-      svgRef={svgRef}
-      minHeightClass="min-h-[430px] sm:min-h-[470px]"
-      footerLeft="Nhấp vào bất kỳ node nào để mở Semantic Passport · Kéo nền để pan"
-      footerRight={`${connections.length} kết nối orthogonal`}
-    >
-      <svg
-        ref={svgRef}
-        viewBox={`0 0 ${VIEWBOX_W} ${VIEWBOX_H}`}
-        role="img"
-        aria-labelledby={`${slug}-title ${slug}-desc`}
-        className="w-full max-w-[880px] h-auto block"
+  const content = (
+    <div className={isFullscreen ? 'dts-stage-full flex flex-col bg-[var(--stage-bg)] rounded-[14px] overflow-hidden border-[1.5px] border-[var(--stroke)]' : 'flex flex-col gap-2.5'}>
+      {/* Top Stage Overlay Bar: Metrics HUD (Left) + Playback Controls (Right) */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 px-1">
+        <div className="flex-1 min-w-0">
+          <IsoHudStrip metrics={computedHudMetrics} changeKey={changeKey} compact />
+        </div>
+        <IsoPlaybackControls
+          isPaused={isPaused}
+          onReplay={handleReplay}
+          onTogglePause={handleTogglePause}
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={() => setIsFullscreen((f) => !f)}
+        />
+      </div>
+
+      {/* Main Pan/Zoom SVG Stage */}
+      <DiagramViewport
+        title={modeLabel}
+        subtitle={`Isometric 2.5D · ${nodes.length} thành phần`}
+        exportSlug={exportSlug || `masterlab-${topicId}-isometric`}
+        isDark={isDark}
+        focusLens={focusLens}
+        onToggleFocusLens={() => setFocusLens((f) => !f)}
+        svgRef={svgRef}
+        minHeightClass={isFullscreen ? 'flex-1 min-h-[520px]' : 'min-h-[420px]'}
+        footerLeft={<IsoPacketLegend isDark={isDark} />}
+        footerRight={
+          selectedNode ? (
+            <span className="font-mono text-[11px] text-[var(--ink)] font-semibold">
+              Inspecting: {selectedNode.label} ({selectedNode.status.toUpperCase()})
+            </span>
+          ) : (
+            'Click khối 2.5D để inspect bộ nhớ & trạng thái'
+          )
+        }
       >
-        <title id={`${slug}-title`}>{`${topicId.toUpperCase()} Architecture Topology`}</title>
-        <desc id={`${slug}-desc`}>
-          Interactive orthogonal architecture schematic showing trust boundaries, service nodes, protocol channels, and live packet flows.
-        </desc>
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${VIEWBOX_W} ${VIEWBOX_H}`}
+          className="w-full h-auto max-h-[500px] block"
+          role="img"
+          aria-label={`Sơ đồ kiến trúc Isometric 2.5D cho ${topicId}`}
+        >
+          <defs>
+            <IsometricSvgDefs idPrefix={idPrefix} isDark={isDark} />
+            <marker
+              id={`${idPrefix}-arrow`}
+              viewBox="0 0 10 10"
+              refX="8"
+              refY="5"
+              markerWidth="5.4"
+              markerHeight="5.4"
+              orient="auto-start-reverse"
+            >
+              <path d="M 1 1.5 L 9 5 L 1 8.5 Z" fill={palette.link} />
+            </marker>
+            <marker
+              id={`${idPrefix}-arrow-err`}
+              viewBox="0 0 10 10"
+              refX="8"
+              refY="5"
+              markerWidth="5.4"
+              markerHeight="5.4"
+              orient="auto-start-reverse"
+            >
+              <path d="M 1 1.5 L 9 5 L 1 8.5 Z" fill={palette.danger} />
+            </marker>
+            <marker
+              id={`${idPrefix}-arrow-muted`}
+              viewBox="0 0 10 10"
+              refX="8"
+              refY="5"
+              markerWidth="5"
+              markerHeight="5"
+              orient="auto-start-reverse"
+            >
+              <path d="M 1 1.5 L 9 5 L 1 8.5 Z" fill={palette.muted} />
+            </marker>
+          </defs>
 
-        <defs>
-          {/* Subtle editorial dot grid */}
-          <pattern id="topo-dot-grid" width="20" height="20" patternUnits="userSpaceOnUse">
-            <circle cx="2" cy="2" r="1" fill={palette.dot} />
-          </pattern>
+          {/* Layer 1: Isometric 28x14 Radial-Fade Backdrop */}
+          <TactileSvgStageBackdrop
+            idPrefix={idPrefix}
+            width={VIEWBOX_W}
+            height={VIEWBOX_H}
+            palette={palette}
+          />
 
-          {/* Filled arrowheads for sync calls & returns */}
-          <marker id="topo-arrow-muted" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto">
-            <path d="M 0 0.5 L 10 4 L 0 7.5 z" fill={palette.muted} />
-          </marker>
-          <marker id="topo-arrow-cyan" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto">
-            <path d="M 0 0.5 L 10 4 L 0 7.5 z" fill={palette.accent} />
-          </marker>
-          <marker id="topo-arrow-emerald" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto">
-            <path d="M 0 0.5 L 10 4 L 0 7.5 z" fill={palette.emerald} />
-          </marker>
-          <marker id="topo-arrow-amber" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto">
-            <path d="M 0 0.5 L 10 4 L 0 7.5 z" fill={palette.amber} />
-          </marker>
-          <marker id="topo-arrow-rose" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto">
-            <path d="M 0 0.5 L 10 4 L 0 7.5 z" fill={palette.rose} />
-          </marker>
-          <marker id="topo-arrow-violet" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto">
-            <path d="M 0 0.5 L 10 4 L 0 7.5 z" fill={palette.violet} />
-          </marker>
+          {/* Layer 2: Base Static Topology Connections */}
+          <g>
+            {connections.map((conn) => {
+              const pA = nodePosMap[conn.from];
+              const pB = nodePosMap[conn.to];
+              if (!pA || !pB) return null;
 
-          {/* Open hollow arrowhead for async push / invalidation (diagram-design standard) */}
-          <marker id="topo-arrow-open-amber" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="8" markerHeight="6" orient="auto">
-            <polyline points="1 1, 9 4, 1 7" fill="none" stroke={palette.amber} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-          </marker>
-        </defs>
-
-        {/* Layer 0: Editorial dotted paper */}
-        <rect x="0" y="0" width={VIEWBOX_W} height={VIEWBOX_H} fill={palette.paper} data-export-bg="true" />
-        <rect x="0" y="0" width={VIEWBOX_W} height={VIEWBOX_H - 44} fill="url(#topo-dot-grid)" />
-
-        {/* Layer 1: Trust Boundary Zones (drawn before arrows & nodes) */}
-        <g>
-          {zones.map((zone) => {
-            const labelW = Math.min(zone.w - 24, zone.label.length * 5.8 + 18);
-            const labelX = zone.x + 12;
-            return (
-              <g key={zone.id} opacity={hasFocusContext ? 0.55 : 1} data-focus-dim={hasFocusContext ? 'true' : undefined}>
-                <rect
-                  x={zone.x}
-                  y={zone.y}
-                  width={zone.w}
-                  height={zone.h}
-                  rx="8"
-                  fill={palette.zoneFill}
-                  stroke={palette.zoneStroke}
-                  strokeWidth="1"
-                  strokeDasharray="4 3"
-                />
-                {/* Opaque paper mask behind zone eyebrow */}
-                <rect x={labelX} y={zone.y - 7} width={labelW} height="14" rx="2" fill={palette.paper} />
-                <text
-                  x={labelX + 8}
-                  y={zone.y + 3}
-                  fill={palette.muted}
-                  fontSize="8.5"
-                  fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-                  fontWeight="600"
-                  letterSpacing="0.1em"
-                >
-                  {zone.label}
-                </text>
-              </g>
-            );
-          })}
-        </g>
-
-        {/* Layer 2: Base Orthogonal Connectors */}
-        <g>
-          {connections.map((conn) => {
-            const fromBox = nodeBoxes.get(conn.from);
-            const toBox = nodeBoxes.get(conn.to);
-            if (!fromBox || !toBox) return null;
-
-            const route = buildOrthogonalRoute(fromBox, toBox, topicId, conn.from, conn.to);
-            const isRelatedToActive =
-              activePackets.some(
+              const hasActivePacket = activePackets.some(
                 (p) =>
                   (p.from === conn.from && p.to === conn.to) ||
-                  (p.from === conn.to && p.to === conn.from)
-              ) ||
-              (selectedNodeId !== null && (conn.from === selectedNodeId || conn.to === selectedNodeId));
+                  (conn.bidirectional && p.from === conn.to && p.to === conn.from)
+              );
+              const isDimmed = focusLens && !hasActivePacket;
+              const { d, midX, midY } = buildCurvedIsoPath(pA, pB, 0);
 
-            const dimmed = hasFocusContext && !isRelatedToActive;
-            const protoText = conn.protocol.toUpperCase();
-            const maskW = protoText.length * 5.8 + 14;
-
-            return (
-              <g
-                key={conn.id}
-                opacity={dimmed ? 0.2 : 1}
-                data-focus-dim={dimmed ? 'true' : undefined}
-                style={{ transition: 'opacity 180ms ease' }}
-              >
-                <path
-                  d={route.d}
-                  fill="none"
-                  stroke={isRelatedToActive ? palette.muted : palette.rule}
-                  strokeWidth={isRelatedToActive ? 1.5 : 1.25}
-                  strokeDasharray={conn.protocol === 'Kafka Event' ? '4 3' : undefined}
-                  markerEnd="url(#topo-arrow-muted)"
-                />
-                {/* Opaque label mask so protocol tag never bleeds through the stroke */}
-                <rect
-                  x={route.labelX - maskW / 2}
-                  y={route.labelY - 8}
-                  width={maskW}
-                  height="16"
-                  rx="2"
-                  fill={palette.paper}
-                  stroke={palette.rule}
-                  strokeWidth="0.7"
-                />
-                <text
-                  x={route.labelX}
-                  y={route.labelY + 3}
-                  textAnchor="middle"
-                  fill={palette.muted}
-                  fontSize="8.5"
-                  fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-                  fontWeight="600"
-                >
-                  {protoText}
-                </text>
-              </g>
-            );
-          })}
-        </g>
-
-        {/* Layer 3: Active Packet Flows along exact orthogonal paths */}
-        <g>
-          {activePackets.map((pkt, idx) => {
-            const fromBox = nodeBoxes.get(pkt.from);
-            const toBox = nodeBoxes.get(pkt.to);
-            if (!fromBox || !toBox) return null;
-
-            const route = buildOrthogonalRoute(fromBox, toBox, topicId, pkt.from, pkt.to);
-            const strokeColor = getPacketStrokeColor(pkt);
-            const isDashed =
-              pkt.type === 'response' ||
-              pkt.type === 'invalidation' ||
-              pkt.type === 'compensate' ||
-              pkt.type === 'error';
-            const pathId = `active-pkt-path-${topicId}-${pkt.id}-${idx}`;
-            const label = truncateText(pkt.label, 28);
-            const pillW = Math.min(200, label.length * 5.9 + 18);
-            const labelOffsetY = idx % 2 === 0 ? -18 : 18;
-
-            return (
-              <g key={`${pkt.id}-${idx}`}>
-                <path
-                  id={pathId}
-                  d={route.d}
-                  fill="none"
-                  stroke={strokeColor}
-                  strokeWidth="2.4"
-                  strokeDasharray={isDashed ? '5 3' : undefined}
-                  markerEnd={getPacketMarker(pkt)}
-                />
-
-                {/* Smooth travelling packet pulse along orthogonal route */}
-                <circle r="4.5" fill={strokeColor} stroke={palette.paper} strokeWidth="1.5" data-viewer-only="true">
-                  <animateMotion dur="1.5s" repeatCount="indefinite" rotate="auto">
-                    <mpath href={`#${pathId}`} />
-                  </animateMotion>
-                </circle>
-
-                {/* Active packet caption on opaque mask */}
-                <g transform={`translate(${route.labelX}, ${route.labelY + labelOffsetY})`}>
-                  <rect
-                    x={-pillW / 2}
-                    y="-10"
-                    width={pillW}
-                    height="20"
-                    rx="3"
-                    fill={palette.paper}
-                    stroke={strokeColor}
-                    strokeWidth="1.2"
-                  />
-                  <text
-                    x="0"
-                    y="3.5"
-                    textAnchor="middle"
-                    fill={strokeColor}
-                    fontSize="9.5"
-                    fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-                    fontWeight="700"
-                  >
-                    {label}
-                  </text>
-                </g>
-              </g>
-            );
-          })}
-        </g>
-
-        {/* Layer 4: Editorial Node Boxes (drawn AFTER arrows so connectors stay cleanly behind) */}
-        <g>
-          {nodes.map((node) => {
-            const box = nodeBoxes.get(node.id);
-            if (!box) return null;
-
-            const isSelected = selectedNodeId === node.id;
-            const isFocal = node.kind === 'redis' || node.kind === 'gateway' || node.kind === 'orchestrator';
-            const statusMeta = getStatusMeta(node.status, isDark);
-            const dimmed = hasFocusContext && !activeNodeSet.has(node.id);
-
-            const borderStroke = isSelected
-              ? palette.accent
-              : node.status !== 'idle'
-              ? statusMeta.stroke
-              : isFocal
-              ? palette.accent
-              : palette.rule;
-
-            const borderWidth = isSelected || node.status !== 'idle' ? 1.8 : isFocal ? 1.4 : 1;
-            const kindTag = getNodeKindTag(node.kind);
-            const kindTagW = kindTag.length * 5.2 + 12;
-            const memoryEntries = node.memoryData ? Object.entries(node.memoryData).slice(0, 2) : [];
-
-            return (
-              <g
-                key={node.id}
-                data-interactive="true"
-                onClick={() => onSelectNode(node.id)}
-                opacity={dimmed ? 0.22 : 1}
-                data-focus-dim={dimmed ? 'true' : undefined}
-                style={{ cursor: 'pointer', transition: 'opacity 180ms ease' }}
-              >
-                {/* Opaque paper backing mask (diagram-design §6) */}
-                <rect x={box.x} y={box.y} width={box.w} height={box.h} rx="6" fill={palette.paper} />
-
-                {/* Main node box */}
-                <rect
-                  x={box.x}
-                  y={box.y}
-                  width={box.w}
-                  height={box.h}
-                  rx="6"
-                  fill={statusMeta.tint}
-                  stroke={borderStroke}
-                  strokeWidth={borderWidth}
-                />
-
-                {/* Subtle top cylinder accent for database nodes (visual hierarchy) */}
-                {node.kind === 'database' && (
+              return (
+                <g key={conn.id} opacity={isDimmed ? 0.25 : 1} data-focus-dim={isDimmed ? 'true' : undefined}>
                   <path
-                    d={`M ${box.x + 12},${box.y + 4} H ${box.x + box.w - 12}`}
-                    stroke={borderStroke}
-                    strokeWidth="2"
+                    d={d}
+                    fill="none"
+                    stroke={hasActivePacket ? palette.link : palette.muted}
+                    strokeWidth={hasActivePacket ? 2.1 : 1.5}
+                    strokeDasharray={hasActivePacket ? undefined : '5,4.5'}
                     strokeLinecap="round"
-                    opacity="0.6"
+                    markerEnd={`url(#${idPrefix}-${hasActivePacket ? 'arrow' : 'arrow-muted'})`}
                   />
-                )}
-
-                {/* Rectangular role tag (rx=2, never pill) + Status text */}
-                <rect
-                  x={box.x + 10}
-                  y={box.y + 10}
-                  width={kindTagW}
-                  height="15"
-                  rx="2"
-                  fill={isFocal ? (isDark ? 'rgba(34,211,238,0.16)' : 'rgba(8,145,178,0.12)') : (isDark ? '#1E293B' : '#F1F5F9')}
-                />
-                <text
-                  x={box.x + 16}
-                  y={box.y + 20.5}
-                  fill={isFocal ? palette.accent : palette.muted}
-                  fontSize="8"
-                  fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-                  fontWeight="700"
-                  letterSpacing="0.06em"
-                >
-                  {kindTag}
-                </text>
-
-                <text
-                  x={box.x + box.w - 10}
-                  y={box.y + 20.5}
-                  textAnchor="end"
-                  fill={statusMeta.text}
-                  fontSize="8.5"
-                  fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-                  fontWeight="700"
-                >
-                  {statusMeta.label}
-                </text>
-
-                {/* Node Name (Sans SemiBold) */}
-                <text
-                  x={box.x + 10}
-                  y={box.y + 42}
-                  fill={palette.ink}
-                  fontSize="12"
-                  fontFamily="'Plus Jakarta Sans', system-ui, -apple-system, sans-serif"
-                  fontWeight="700"
-                >
-                  {truncateText(node.label, 25)}
-                </text>
-
-                {/* Sublabel (Mono) */}
-                <text
-                  x={box.x + 10}
-                  y={box.y + 56}
-                  fill={palette.muted}
-                  fontSize="9"
-                  fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-                >
-                  {truncateText(node.sublabel, 31)}
-                </text>
-
-                {/* Divider hairline */}
-                <line
-                  x1={box.x + 10}
-                  y1={box.y + 66}
-                  x2={box.x + box.w - 10}
-                  y2={box.y + 66}
-                  stroke={palette.rule}
-                  strokeWidth="0.8"
-                  opacity="0.7"
-                />
-
-                {/* Compact Live State / Memory Preview */}
-                {memoryEntries.map(([k, v], mIdx) => (
-                  <g key={k}>
+                  {!hasActivePacket && (
                     <text
-                      x={box.x + 10}
-                      y={box.y + 82 + mIdx * 16}
-                      fill={palette.muted}
-                      fontSize="8.5"
-                      fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-                    >
-                      {truncateText(k, 13)}:
-                    </text>
-                    <text
-                      x={box.x + box.w - 10}
-                      y={box.y + 82 + mIdx * 16}
-                      textAnchor="end"
-                      fill={palette.ink}
-                      fontSize="8.5"
-                      fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                      x={midX}
+                      y={midY - 7}
+                      textAnchor="middle"
+                      fontFamily={MONO_FONT}
+                      fontSize="9.5"
                       fontWeight="600"
+                      fill={palette.muted}
                     >
-                      {truncateText(String(v ?? 'null'), 18)}
+                      {conn.protocol}
                     </text>
-                  </g>
+                  )}
+                </g>
+              );
+            })}
+          </g>
+
+          {/* Layer 3: Active Packet Paths + Animated Isometric Packets */}
+          <g>
+            {activePackets.map((pkt, idx) => {
+              const pFrom = nodePosMap[pkt.from];
+              const pTo = nodePosMap[pkt.to];
+              if (!pFrom || !pTo) return null;
+
+              const kind = mapPacketKind(pkt.type);
+              const curveOffset = activePackets.length > 1 ? (idx % 2 === 0 ? -18 : 18) : -8;
+              const { d, midX, midY } = buildCurvedIsoPath(pFrom, pTo, curveOffset);
+              const isErr = pkt.type === 'error';
+
+              return (
+                <g key={pkt.id}>
+                  <path
+                    d={d}
+                    fill="none"
+                    stroke={isErr ? palette.danger : palette.link}
+                    strokeWidth={2.2}
+                    strokeDasharray={isErr ? '7,5' : undefined}
+                    strokeLinecap="round"
+                    markerEnd={`url(#${idPrefix}-${isErr ? 'arrow-err' : 'arrow'})`}
+                  />
+                  <IsometricPacket
+                    path={d}
+                    kind={kind}
+                    durationMs={isErr ? 1400 : 1850}
+                    delayRatio={(idx * 0.28) % 1}
+                    isPaused={isPaused}
+                    replayTick={replayTick}
+                    isDark={isDark}
+                  />
+                  <IsoFloatingPill
+                    x={midX}
+                    y={midY - 12}
+                    text={pkt.label.length > 28 ? `${pkt.label.slice(0, 27)}…` : pkt.label}
+                    variant={
+                      pkt.type === 'error'
+                        ? 'danger'
+                        : pkt.type === 'commit' || pkt.type === 'response'
+                          ? 'success'
+                          : pkt.type === 'invalidation' || pkt.type === 'compensate'
+                            ? 'warn'
+                            : 'neutral'
+                    }
+                    palette={palette}
+                    isDark={isDark}
+                  />
+                </g>
+              );
+            })}
+          </g>
+
+          {/* Layer 4: 6-Layer True Isometric 2.5D Nodes */}
+          <g>
+            {nodes.map((node) => {
+              const pos = nodePosMap[node.id];
+              if (!pos) return null;
+              const { toneKey, glyph, isCylinder } = mapNodeToneAndGlyph(node);
+              const isSelected = selectedNodeId === node.id;
+              const isAlert = node.status === 'failed';
+              const isActive =
+                node.status === 'active' ||
+                node.status === 'processing' ||
+                node.status === 'success';
+              const isDimmed = focusLens && !activeNodeIds.has(node.id);
+
+              return (
+                <g key={node.id} data-interactive="true">
+                  {isCylinder ? (
+                    <IsoCylinder25D
+                      idPrefix={idPrefix}
+                      cx={pos.cx}
+                      cy={pos.cy}
+                      rx={48}
+                      ry={17}
+                      bodyH={44}
+                      toneKey={toneKey}
+                      palette={palette}
+                      isDark={isDark}
+                      title={node.label}
+                      subtitle={node.sublabel}
+                      alert={isAlert}
+                      active={isActive}
+                      selected={isSelected}
+                      dimmed={isDimmed}
+                      onClick={() => onSelectNode(node.id)}
+                    />
+                  ) : (
+                    <IsoHexBlock
+                      idPrefix={idPrefix}
+                      cx={pos.cx}
+                      cy={pos.cy}
+                      rx={66}
+                      ry={37}
+                      depth={22}
+                      toneKey={toneKey}
+                      palette={palette}
+                      isDark={isDark}
+                      glyph={glyph}
+                      title={node.label}
+                      subtitle={node.sublabel}
+                      alert={isAlert}
+                      active={isActive}
+                      selected={isSelected}
+                      dimmed={isDimmed}
+                      onClick={() => onSelectNode(node.id)}
+                    />
+                  )}
+                </g>
+              );
+            })}
+          </g>
+        </svg>
+      </DiagramViewport>
+
+      {/* Click-to-Inspect Live Node Card */}
+      {selectedNode && (
+        <div className="tactile-card bg-[var(--green-tile)] border-[var(--green-tile-line)] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5 min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="tactile-chapter tactile-chapter--green">Node Inspector</span>
+              <span className="text-sm font-extrabold text-[var(--ink)] truncate">
+                {selectedNode.label}
+              </span>
+              <span className="font-mono text-[11px] uppercase text-[var(--muted)]">
+                · {selectedNode.status}
+              </span>
+            </div>
+            <p className="text-xs text-[var(--ink-2)]">{selectedNode.sublabel}</p>
+          </div>
+          {selectedNode.memoryData && Object.keys(selectedNode.memoryData).length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              {Object.entries(selectedNode.memoryData)
+                .slice(0, 3)
+                .map(([k, v]) => (
+                  <span
+                    key={k}
+                    className="font-mono text-[11px] px-2 py-0.5 rounded-[6px] bg-[var(--surface-elevated)] border border-[var(--line-strong)] text-[var(--ink)]"
+                  >
+                    {k}: <strong>{String(v)}</strong>
+                  </span>
                 ))}
-              </g>
-            );
-          })}
-        </g>
-
-        {/* Layer 5: Canonical Bottom Legend Strip (never floats inside diagram area) */}
-        <g transform={`translate(0, ${VIEWBOX_H - 40})`}>
-          <line x1="24" y1="0" x2={VIEWBOX_W - 24} y2="0" stroke={palette.rule} strokeWidth="0.8" />
-
-          {/* Sync Call */}
-          <line x1="28" y1="20" x2="56" y2="20" stroke={palette.accent} strokeWidth="2" markerEnd="url(#topo-arrow-cyan)" />
-          <text x="64" y="23.5" fill={palette.muted} fontSize="9.5" fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace">
-            Sync Call / Request
-          </text>
-
-          {/* Response / Commit */}
-          <line x1="204" y1="20" x2="232" y2="20" stroke={palette.emerald} strokeWidth="2" strokeDasharray="4 3" markerEnd="url(#topo-arrow-emerald)" />
-          <text x="240" y="23.5" fill={palette.muted} fontSize="9.5" fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace">
-            Reply / Commit
-          </text>
-
-          {/* Async Push / Invalidation */}
-          <line x1="360" y1="20" x2="388" y2="20" stroke={palette.amber} strokeWidth="2" strokeDasharray="4 3" markerEnd="url(#topo-arrow-open-amber)" />
-          <text x="396" y="23.5" fill={palette.muted} fontSize="9.5" fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace">
-            Async Push / Invalidate
-          </text>
-
-          {/* Error / Fault */}
-          <line x1="564" y1="20" x2="592" y2="20" stroke={palette.rose} strokeWidth="2" strokeDasharray="3 2" markerEnd="url(#topo-arrow-rose)" />
-          <text x="600" y="23.5" fill={palette.muted} fontSize="9.5" fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace">
-            Error / Rollback
-          </text>
-
-          {/* Trust Zone */}
-          <rect x="720" y="13" width="22" height="14" rx="2" fill={palette.zoneFill} stroke={palette.zoneStroke} strokeWidth="1" strokeDasharray="3 2" />
-          <text x="748" y="23.5" fill={palette.muted} fontSize="9.5" fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace">
-            Trust Boundary
-          </text>
-        </g>
-      </svg>
-    </DiagramViewport>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
+
+  return content;
 };

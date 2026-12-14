@@ -22,28 +22,24 @@ export const ProtocolInspector: React.FC<ProtocolInspectorProps> = ({ data }) =>
   };
 
   return (
-    <div className="bg-white dark:bg-[#0B101D] border border-slate-200 dark:border-slate-800/90 rounded-xl overflow-hidden flex flex-col h-full shadow-sm dark:shadow-lg transition-colors">
-      {/* Header bar */}
-      <div className="px-4 py-3 bg-slate-50 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <div className="w-2 h-2 rounded-full bg-cyan-500" />
-          <h4 className="text-xs font-semibold text-slate-900 dark:text-slate-100 font-display">
-            Protocol & Wire Inspector
+    <div className="tactile-card overflow-hidden flex flex-col h-full transition-colors">
+      {/* Header Bar */}
+      <div className="px-3.5 py-2.5 bg-[var(--paper-2)] border-b border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="w-2 h-2 rounded-full bg-[var(--green-ink)] shrink-0" />
+          <h4 className="text-xs font-extrabold text-[var(--ink)] truncate">
+            Wire Inspector
           </h4>
-          <span className="text-slate-300 dark:text-slate-600">·</span>
-          <span className="text-[11px] font-mono text-cyan-700 dark:text-cyan-400 font-medium">
-            {data.protocol}
-          </span>
+          <span className="text-[var(--muted-2)]">·</span>
+          <span className="tactile-tag font-mono text-[10.5px]">{data.protocol}</span>
         </div>
 
-        {/* Tab switchers */}
-        <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-950 p-1 rounded-lg border border-slate-200 dark:border-slate-800/80">
+        <div className="flex items-center gap-1">
           <button
+            type="button"
             onClick={() => setActiveTab('decoded')}
-            className={`px-2.5 py-1 text-[11px] font-medium rounded transition-colors flex items-center gap-1 ${
-              activeTab === 'decoded'
-                ? 'bg-white dark:bg-slate-800 text-cyan-700 dark:text-cyan-300 shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+            className={`px-2 py-1 text-[11px] flex items-center gap-1 cursor-pointer ${
+              activeTab === 'decoded' ? 'tactile-pop' : 'tactile-ghost'
             }`}
           >
             <FileText className="w-3 h-3" />
@@ -51,92 +47,108 @@ export const ProtocolInspector: React.FC<ProtocolInspectorProps> = ({ data }) =>
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('raw')}
-            className={`px-2.5 py-1 text-[11px] font-medium rounded transition-colors flex items-center gap-1 ${
-              activeTab === 'raw'
-                ? 'bg-white dark:bg-slate-800 text-cyan-700 dark:text-cyan-300 shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+            className={`px-2 py-1 text-[11px] flex items-center gap-1 cursor-pointer ${
+              activeTab === 'raw' ? 'tactile-pop' : 'tactile-ghost'
             }`}
           >
             <Binary className="w-3 h-3" />
-            <span>Raw Wire</span>
+            <span>Wire</span>
           </button>
 
           {data.codeContract && (
             <button
+              type="button"
               onClick={() => setActiveTab('code')}
-              className={`px-2.5 py-1 text-[11px] font-medium rounded transition-colors flex items-center gap-1 ${
-                activeTab === 'code'
-                  ? 'bg-white dark:bg-slate-800 text-cyan-700 dark:text-cyan-300 shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              className={`px-2 py-1 text-[11px] flex items-center gap-1 cursor-pointer ${
+                activeTab === 'code' ? 'tactile-pop' : 'tactile-ghost'
               }`}
             >
               <Code2 className="w-3 h-3" />
-              <span>Contract</span>
+              <span>Code</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Direction & Title Sub-bar */}
-      <div className="px-4 py-2 bg-slate-100/70 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800/60 flex items-center justify-between text-[11px]">
-        <span className="text-slate-600 dark:text-slate-400 font-mono">
-          Route: <span className="text-slate-900 dark:text-slate-200">{data.direction}</span>
+      {/* Route & Title Sub-bar */}
+      <div className="px-3.5 py-2 bg-[var(--card-2)] border-b border-[var(--line)] flex items-center justify-between gap-2 text-[11px]">
+        <span className="font-mono text-[var(--muted)] truncate">
+          Route: <strong className="text-[var(--ink)]">{data.direction}</strong>
         </span>
-        <span className="text-slate-600 dark:text-slate-400 font-medium">{data.title}</span>
+        <span className="font-semibold text-[var(--ink-2)] truncate">{data.title}</span>
       </div>
 
-      {/* Body Content */}
-      <div className="p-4 flex-1 flex flex-col justify-between overflow-y-auto max-h-[300px]">
+      {/* High-Contrast Dark Code/Wire Surface (Protected in both Light & Dark) */}
+      <div className="p-3.5 flex-1 flex flex-col gap-3 overflow-y-auto max-h-[340px]">
         {activeTab === 'decoded' && (
-          <div className="relative group">
+          <div className="relative">
             <button
+              type="button"
               onClick={() => handleCopy(data.decodedView)}
-              className="absolute top-2 right-2 p-1.5 bg-slate-800/80 hover:bg-slate-700 text-slate-300 rounded border border-slate-700/60 text-xs transition-colors"
-              title="Copy decoded text"
+              className="absolute top-2 right-2 p-1.5 bg-slate-800/90 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 z-10 cursor-pointer"
+              title="Sao chép decoded payload"
             >
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
             </button>
-            <pre className="font-mono text-xs text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-950/80 p-3.5 rounded-lg border border-slate-200 dark:border-slate-800/60 leading-relaxed whitespace-pre-wrap">
-              {data.decodedView}
+            <pre
+              data-code-surface="dark"
+              className="font-mono text-[11.5px] p-3 rounded-[9px] border leading-relaxed whitespace-pre-wrap overflow-x-auto"
+            >
+              <code>{data.decodedView}</code>
             </pre>
           </div>
         )}
 
         {activeTab === 'raw' && (
-          <div className="relative group">
+          <div className="relative">
             <button
+              type="button"
               onClick={() => handleCopy(data.rawWireFrame)}
-              className="absolute top-2 right-2 p-1.5 bg-slate-800/80 hover:bg-slate-700 text-slate-300 rounded border border-slate-700/60 text-xs transition-colors"
-              title="Copy wire frame"
+              className="absolute top-2 right-2 p-1.5 bg-slate-800/90 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 z-10 cursor-pointer"
+              title="Sao chép raw wire frame"
             >
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
             </button>
-            <pre className="font-mono text-xs text-amber-700 dark:text-amber-300/90 bg-slate-900 dark:bg-slate-950/90 p-3.5 rounded-lg border border-slate-800/60 leading-relaxed whitespace-pre-wrap overflow-x-auto text-amber-300">
-              {data.rawWireFrame}
+            <pre
+              data-code-surface="dark"
+              className="font-mono text-[11.5px] p-3 rounded-[9px] border leading-relaxed whitespace-pre-wrap overflow-x-auto text-amber-300"
+            >
+              <code>{data.rawWireFrame}</code>
             </pre>
           </div>
         )}
 
         {activeTab === 'code' && data.codeContract && (
-          <div className="relative group flex flex-col gap-1.5">
-            <div className="flex items-center justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400 px-1">
-              <span>{data.codeContract.filename}</span>
-              <span className="uppercase text-[10px] text-slate-400 dark:text-slate-500">{data.codeContract.language}</span>
+          <div className="relative">
+            <div className="text-[10.5px] font-mono text-[var(--muted)] mb-1.5">
+              {data.codeContract.filename}
             </div>
-            <pre className="font-mono text-xs text-cyan-200 bg-slate-900 dark:bg-slate-950/90 p-3.5 rounded-lg border border-slate-800/60 leading-relaxed whitespace-pre-wrap overflow-x-auto">
-              {data.codeContract.code}
+            <button
+              type="button"
+              onClick={() => handleCopy(data.codeContract!.code)}
+              className="absolute top-7 right-2 p-1.5 bg-slate-800/90 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 z-10 cursor-pointer"
+              title="Sao chép code contract"
+            >
+              {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+            </button>
+            <pre
+              data-code-surface="dark"
+              className="font-mono text-[11.5px] p-3 rounded-[9px] border leading-relaxed overflow-x-auto"
+            >
+              <code>{data.codeContract.code}</code>
             </pre>
           </div>
         )}
 
-        {/* Architect Key Insight Callout */}
-        <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800/80 flex items-start gap-2.5 bg-cyan-50 dark:bg-cyan-950/20 p-2.5 rounded-lg border border-cyan-200 dark:border-cyan-800/30">
-          <Lightbulb className="w-4 h-4 text-cyan-600 dark:text-cyan-400 shrink-0 mt-0.5" />
-          <p className="text-xs text-cyan-950 dark:text-cyan-200/90 leading-relaxed">
-            <strong className="text-cyan-700 dark:text-cyan-300 font-semibold">Architect Insight: </strong>
+        {/* Key Insight Callout */}
+        <div className="tactile-callout tactile-callout--insight">
+          <Lightbulb className="w-4 h-4 text-[var(--ink)] shrink-0 mt-0.5" />
+          <div className="text-xs text-[var(--ink-2)] leading-[1.58]">
+            <strong className="text-[var(--ink)]">Điểm mấu chốt: </strong>
             {data.keyArchitecturalInsight}
-          </p>
+          </div>
         </div>
       </div>
     </div>
