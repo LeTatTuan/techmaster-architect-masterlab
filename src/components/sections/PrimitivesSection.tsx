@@ -15,6 +15,7 @@ import { PacketFlowCanvas } from '../PacketFlowCanvas';
 import { TimelineController } from '../TimelineController';
 import { ProtocolInspector } from '../ProtocolInspector';
 import { SemanticPassport } from '../diagrams/SemanticPassport';
+import type { RightGuideRailProps } from '../RightGuideRail';
 import {
   Layers,
   FlaskConical,
@@ -47,6 +48,7 @@ interface PrimitivesSectionProps {
   onSelectStep: (idx: number) => void;
   onChangeSpeed: (s: number) => void;
   isDark: boolean;
+  onRightRailChange?: (config: RightGuideRailProps | null) => void;
 }
 
 export const PrimitivesSection: React.FC<PrimitivesSectionProps> = ({

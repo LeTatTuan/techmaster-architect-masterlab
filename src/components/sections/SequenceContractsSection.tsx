@@ -8,6 +8,8 @@ import { ContentTopicId } from '../../types/architecture';
 import { getSequenceScenariosByTopic } from '../../data/sequenceData';
 import { InteractiveSequenceCanvas } from '../sequence/InteractiveSequenceCanvas';
 import { SequenceContractInspector } from '../sequence/SequenceContractInspector';
+import type { RightGuideRailProps } from '../RightGuideRail';
+import type { StageKeyboardCommand } from '../../App';
 import {
   Play,
   Pause,
@@ -23,6 +25,8 @@ import {
 interface SequenceContractsSectionProps {
   topicId: ContentTopicId;
   isDark: boolean;
+  onRightRailChange?: (config: RightGuideRailProps | null) => void;
+  stageCommand?: StageKeyboardCommand | null;
 }
 
 export const SequenceContractsSection: React.FC<SequenceContractsSectionProps> = ({

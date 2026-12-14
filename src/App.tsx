@@ -3,12 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { TopicId, SectionId, NodeItem } from './types/architecture';
 import { TopBar } from './components/TopBar';
-import { CourseSidebar } from './components/CourseSidebar';
+import { CourseSidebar, COURSE_SECTIONS, COURSE_TOPICS } from './components/CourseSidebar';
 import { FeynmanBriefCard } from './components/FeynmanBriefCard';
 import { SlideDeckMode } from './components/SlideDeckMode';
+import { CommandPalette } from './components/CommandPalette';
+import { RightGuideRail, RightGuideRailProps } from './components/RightGuideRail';
+import { PracticeHub } from './components/hubs/PracticeHub';
+import { BlueprintsHub } from './components/hubs/BlueprintsHub';
+import { CheatsheetsHub } from './components/hubs/CheatsheetsHub';
 
 import { EvolutionSection } from './components/sections/EvolutionSection';
 import { PrimitivesSection } from './components/sections/PrimitivesSection';
@@ -25,11 +30,18 @@ import { outboxModule } from './modules/outbox';
 import { outboxV2Module, outboxV2TalkGuide } from './modules/outbox-v2';
 import { getFeynmanGuideByTopic } from './data/feynmanSlideData';
 import { resolveContentTopicId } from './utils/topic-id';
+import { useLayoutMode } from './utils/layout-mode';
 import {
+  AppViewMode,
   InitialUrlState,
   parseInitialUrlState,
   syncUrlState,
 } from './utils/url-state';
+import {
+  isEditableEventTarget,
+  resolveGlobalKeyboardAction,
+} from './utils/keyboard-arbiter';
+import { SearchItem } from './utils/search-index';
 
 import {
   DatabaseZap,
@@ -38,6 +50,11 @@ import {
   MailCheck,
   Presentation,
 } from 'lucide-react';
+
+export interface StageKeyboardCommand {
+  seq: number;
+  type: 'prev_step' | 'next_step' | 'replay' | 'toggle_pause';
+}
 
 const DEFAULT_VISITED: Record<TopicId, SectionId[]> = {
   caching: ['evolution'],
@@ -64,86 +81,78 @@ function loadVisitedSections(): Record<TopicId, SectionId[]> {
   }
 }
 
-function readThemeExplicit(): boolean {
+function loadInitialTheme(): 'light' | 'dark' {
   try {
-    return localStorage.getItem('techmaster_theme_explicit') === 'true';
+    const saved = localStorage.getItem('techmaster_theme');
+    if (saved === 'dark' || saved === 'light') return saved;
   } catch {
-    return false;
+    // Ignore storage errors
   }
+  return 'light';
 }
 
 export default function App() {
+  const layoutMode = useLayoutMode();
+  const mainScrollRef = useRef<HTMLElement | null>(null);
+
   const [initialUrl] = useState<InitialUrlState>(() =>
     parseInitialUrlState(typeof window !== 'undefined' ? window.location.search : '')
   );
-  const initialTopic: TopicId = initialUrl.topic ?? 'caching';
 
-  const [currentTopic, setCurrentTopic] = useState<TopicId>(initialTopic);
-  const [activeSection, setActiveSection] = useState<SectionId>('evolution');
+  const [activeView, setActiveView] = useState<AppViewMode>(initialUrl.view);
+  const [hubDetailId, setHubDetailId] = useState<string | null>(initialUrl.detail);
+  const [currentTopic, setCurrentTopic] = useState<TopicId>(initialUrl.topic ?? 'caching');
+  const [activeSection, setActiveSection] = useState<SectionId>(initialUrl.section ?? 'evolution');
+
   const [selectedScenarioIndex, setSelectedScenarioIndex] = useState(0);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
 
-  // Sidebar & Slide Mode states
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('techmaster_sidebar_collapsed') === 'true';
-    } catch {
-      return false;
-    }
-  });
+  // Overlays & Slide Mode
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [visitedSections, setVisitedSections] = useState<Record<TopicId, SectionId[]>>(
     loadVisitedSections
   );
   const [slideModeOpen, setSlideModeOpen] = useState<boolean>(initialUrl.openSlides);
   const [slideInitialIndex, setSlideInitialIndex] = useState<number>(initialUrl.slideIndex);
 
-  // Light / Dark mode state (Warm Paper light default for outbox-v2 unless user explicitly toggled)
-  const [themeExplicit, setThemeExplicit] = useState<boolean>(readThemeExplicit);
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    if (readThemeExplicit()) {
-      try {
-        const saved = localStorage.getItem('techmaster_theme');
-        if (saved === 'light' || saved === 'dark') return saved;
-      } catch {
-        // Ignore storage errors
-      }
-    }
-    return initialTopic === 'outbox-v2' ? 'light' : 'dark';
-  });
+  // Unified Right Guide Rail state provided by active interactive section
+  const [rightRailConfig, setRightRailConfig] = useState<RightGuideRailProps | null>(null);
 
+  // Keyboard command signals for interactive sections & practice quiz
+  const [hasActiveQuiz, setHasActiveQuiz] = useState(false);
+  const [quizKeyboardSignal, setQuizKeyboardSignal] = useState<{
+    seq: number;
+    kind: 'option' | 'prev' | 'next';
+    optionIndex?: number;
+  } | null>(null);
+  const [stageCommand, setStageCommand] = useState<StageKeyboardCommand | null>(null);
+
+  // Unified Light default across all 5 topics
+  const [theme, setTheme] = useState<'light' | 'dark'>(loadInitialTheme);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Switch between topic default themes when user has not saved an explicit preference
-  useEffect(() => {
-    if (themeExplicit) return;
-    setTheme(currentTopic === 'outbox-v2' ? 'light' : 'dark');
-  }, [currentTopic, themeExplicit]);
-
-  // Sync theme and scoped tactile themeVariant attributes on HTML root
+  // Sync theme attributes on HTML root (no topic-based theme flipping)
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
     document.documentElement.dataset.theme = theme;
-    document.documentElement.dataset.themeVariant =
-      currentTopic === 'outbox-v2' ? 'tactile' : '';
-  }, [theme, currentTopic]);
+    delete document.documentElement.dataset.themeVariant;
+  }, [theme]);
 
-  // Keep URL query params aligned with outbox-v2 and Slide Deck Mode
+  // Keep URL query params aligned cleanly via History API
   useEffect(() => {
-    syncUrlState(currentTopic, slideModeOpen);
-  }, [currentTopic, slideModeOpen]);
-
-  // Persist sidebar collapse preference
-  useEffect(() => {
-    try {
-      localStorage.setItem('techmaster_sidebar_collapsed', String(sidebarCollapsed));
-    } catch {
-      // Ignore storage errors
-    }
-  }, [sidebarCollapsed]);
+    syncUrlState({
+      topic: currentTopic,
+      view: activeView,
+      section: activeSection,
+      detail: hubDetailId,
+      slideModeOpen,
+      slideIndex: slideInitialIndex,
+    });
+  }, [currentTopic, activeView, activeSection, hubDetailId, slideModeOpen, slideInitialIndex]);
 
   // Persist visited sections
   useEffect(() => {
@@ -154,8 +163,9 @@ export default function App() {
     }
   }, [visitedSections]);
 
-  // Mark current topic + section as visited
+  // Mark current topic + section as visited when viewing Learn
   useEffect(() => {
+    if (activeView !== 'learn') return;
     setVisitedSections((prev) => {
       const topicVisited = prev[currentTopic] || [];
       if (topicVisited.includes(activeSection)) return prev;
@@ -164,19 +174,50 @@ export default function App() {
         [currentTopic]: [...topicVisited, activeSection],
       };
     });
-  }, [currentTopic, activeSection]);
+  }, [activeView, currentTopic, activeSection]);
 
-  const toggleTheme = () => {
-    const next = theme === 'dark' ? 'light' : 'dark';
-    setThemeExplicit(true);
-    setTheme(next);
-    try {
-      localStorage.setItem('techmaster_theme_explicit', 'true');
-      localStorage.setItem('techmaster_theme', next);
-    } catch {
-      // Ignore storage errors
+  // Reset scroll to top when switching views, topics, sections, or hub details
+  useEffect(() => {
+    mainScrollRef.current?.scrollTo({ top: 0 });
+    if (layoutMode === 'stack' && typeof window !== 'undefined') {
+      window.scrollTo({ top: 0 });
     }
-  };
+  }, [activeView, hubDetailId, currentTopic, activeSection, layoutMode]);
+
+  // Clear Right Rail when leaving interactive Learn sections
+  useEffect(() => {
+    if (
+      activeView !== 'learn' ||
+      (activeSection !== 'evolution' &&
+        activeSection !== 'primitives' &&
+        activeSection !== 'sequence_contracts')
+    ) {
+      setRightRailConfig(null);
+    }
+  }, [activeView, activeSection, currentTopic]);
+
+  const toggleTheme = useCallback(() => {
+    const apply = () => {
+      setTheme((prev) => {
+        const next = prev === 'dark' ? 'light' : 'dark';
+        try {
+          localStorage.setItem('techmaster_theme', next);
+        } catch {
+          // Ignore storage errors
+        }
+        return next;
+      });
+    };
+
+    const docWithTransition = document as Document & {
+      startViewTransition?: (cb: () => void) => void;
+    };
+    if (typeof docWithTransition.startViewTransition === 'function') {
+      docWithTransition.startViewTransition(apply);
+    } else {
+      apply();
+    }
+  }, []);
 
   // Retrieve current active topic data
   const getTopicData = () => {
@@ -184,41 +225,47 @@ export default function App() {
       case 'caching':
         return {
           ...cachingModule,
-          icon: <DatabaseZap className="w-5 h-5 text-cyan-500 dark:text-cyan-400" />,
+          icon: <DatabaseZap className="w-4 h-4 text-[var(--ink)]" />,
+          tileTone: 'blue' as const,
         };
       case 'grpc':
         return {
           ...grpcModule,
-          icon: <Network className="w-5 h-5 text-violet-500 dark:text-violet-400" />,
+          icon: <Network className="w-4 h-4 text-[var(--ink)]" />,
+          tileTone: 'violet' as const,
         };
       case 'saga':
         return {
           ...sagaModule,
-          icon: <GitFork className="w-5 h-5 text-emerald-500 dark:text-emerald-400" />,
+          icon: <GitFork className="w-4 h-4 text-[var(--green-ink)]" />,
+          tileTone: 'green' as const,
         };
       case 'outbox-v2':
         return {
           ...outboxV2Module,
-          icon: (
-            <Presentation className="w-5 h-5 text-[var(--amber-ink)] dark:text-[var(--green-3)]" />
-          ),
+          icon: <Presentation className="w-4 h-4 text-[var(--amber-ink)]" />,
+          tileTone: 'sand' as const,
         };
       case 'outbox':
       default:
         return {
           ...outboxModule,
-          icon: <MailCheck className="w-5 h-5 text-amber-500 dark:text-amber-400" />,
+          icon: <MailCheck className="w-4 h-4 text-[var(--amber-ink)]" />,
+          tileTone: 'orange' as const,
         };
     }
   };
 
   const topicData = getTopicData();
+  const topicMeta = COURSE_TOPICS.find((t) => t.id === currentTopic) || COURSE_TOPICS[0];
+  const sectionMeta = COURSE_SECTIONS.find((s) => s.id === activeSection) || COURSE_SECTIONS[0];
   const feynmanGuide =
     currentTopic === 'outbox-v2' ? outboxV2TalkGuide : getFeynmanGuideByTopic(currentTopic);
   const contentTopicId = resolveContentTopicId(currentTopic);
   const currentScenario =
     topicData.scenarios[selectedScenarioIndex] || topicData.scenarios[0];
   const totalSteps = currentScenario.steps.length;
+  const totalSlideCount = currentTopic === 'outbox-v2' ? 10 : 8;
 
   // Calculate live node states for primitive simulation
   const getSimulatedNodes = (): NodeItem[] => {
@@ -253,19 +300,29 @@ export default function App() {
 
   const simulatedNodes = getSimulatedNodes();
 
-  // Handlers for switching topic and section from Sidebar
-  const handleSelectTopicAndSection = (topic: TopicId, section?: SectionId) => {
-    if (topic !== currentTopic) {
-      setCurrentTopic(topic);
-      setSelectedScenarioIndex(0);
-      setCurrentStepIndex(0);
-      setIsPlaying(false);
-      setSelectedNodeId(null);
-      setActiveSection(section ?? 'evolution');
-    } else if (section) {
-      setActiveSection(section);
-    }
-  };
+  const handleSelectTopicAndSection = useCallback(
+    (topic: TopicId, section?: SectionId) => {
+      setActiveView('learn');
+      setHubDetailId(null);
+      if (topic !== currentTopic) {
+        setCurrentTopic(topic);
+        setSelectedScenarioIndex(0);
+        setCurrentStepIndex(0);
+        setIsPlaying(false);
+        setSelectedNodeId(null);
+        setActiveSection(section ?? 'evolution');
+      } else if (section) {
+        setActiveSection(section);
+      }
+    },
+    [currentTopic]
+  );
+
+  const handleSelectView = useCallback((view: AppViewMode) => {
+    setActiveView(view);
+    setHubDetailId(null);
+    setIsPlaying(false);
+  }, []);
 
   const handleSelectScenario = (index: number) => {
     setSelectedScenarioIndex(index);
@@ -273,40 +330,58 @@ export default function App() {
     setIsPlaying(false);
   };
 
-  // Step Controls
-  const handlePrevStep = () => {
+  const handlePrevStep = useCallback(() => {
     setIsPlaying(false);
     setCurrentStepIndex((prev) => Math.max(0, prev - 1));
-  };
+  }, []);
 
-  const handleNextStep = () => {
-    if (currentStepIndex < totalSteps - 1) {
-      setCurrentStepIndex((prev) => prev + 1);
-    } else {
+  const handleNextStep = useCallback(() => {
+    setCurrentStepIndex((prev) => {
+      if (prev < totalSteps - 1) return prev + 1;
       setIsPlaying(false);
-    }
-  };
+      return prev;
+    });
+  }, [totalSteps]);
 
-  const handleReset = () => {
+  const handleReset = useCallback(() => {
     setCurrentStepIndex(0);
     setIsPlaying(false);
-  };
+  }, []);
 
-  const handleTogglePlay = () => {
-    if (currentStepIndex >= totalSteps - 1) {
-      setCurrentStepIndex(0);
-      setIsPlaying(true);
-    } else {
-      setIsPlaying((prev) => !prev);
-    }
-  };
+  const handleTogglePlay = useCallback(() => {
+    setIsPlaying((prev) => {
+      if (!prev && currentStepIndex >= totalSteps - 1) {
+        setCurrentStepIndex(0);
+        return true;
+      }
+      return !prev;
+    });
+  }, [currentStepIndex, totalSteps]);
 
-  const handleOpenSlideAt = (slideIndex: number) => {
+  const handleOpenSlideAt = useCallback((slideIndex: number) => {
     setSlideInitialIndex(slideIndex);
     setSlideModeOpen(true);
-  };
+  }, []);
 
-  // Playback timer effect
+  const handleSelectSearchItem = useCallback(
+    (item: SearchItem) => {
+      if (typeof item.slideIndex === 'number') {
+        setCurrentTopic(item.topicId);
+        setSlideInitialIndex(item.slideIndex);
+        setSlideModeOpen(true);
+        return;
+      }
+      if (item.view && item.view !== 'learn') {
+        setActiveView(item.view);
+        setHubDetailId(item.detailId ?? null);
+        return;
+      }
+      handleSelectTopicAndSection(item.topicId, item.sectionId ?? 'evolution');
+    },
+    [handleSelectTopicAndSection]
+  );
+
+  // Playback timer for Primitives section
   useEffect(() => {
     if (isPlaying) {
       const intervalMs = 2800 / speed;
@@ -328,7 +403,94 @@ export default function App() {
     };
   }, [isPlaying, totalSteps, speed]);
 
-  const isTactile = currentTopic === 'outbox-v2';
+  // Single 5-tier Global Keyboard Arbiter
+  const hasActiveLearnStage =
+    activeView === 'learn' &&
+    (activeSection === 'primitives' ||
+      activeSection === 'sequence_contracts' ||
+      (activeSection === 'evolution' && Boolean(topicData.evolution.evolutionStages?.length)));
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const { action, preventDefault } = resolveGlobalKeyboardAction(
+        {
+          key: e.key,
+          ctrlKey: e.ctrlKey,
+          metaKey: e.metaKey,
+          altKey: e.altKey,
+          shiftKey: e.shiftKey,
+        },
+        {
+          searchOpen,
+          slideModeOpen,
+          stageFullscreen: false,
+          drawerOpen: mobileSidebarOpen,
+          view: activeView,
+          hasActiveStage: hasActiveLearnStage,
+          hasActiveQuiz,
+          isEditableTarget: isEditableEventTarget(e.target),
+        }
+      );
+
+      if (!action) return;
+      if (preventDefault) e.preventDefault();
+
+      if (action.type === 'toggle_search') {
+        setSearchOpen((prev) => !prev);
+        return;
+      }
+      if (action.type === 'escape') {
+        if (searchOpen) setSearchOpen(false);
+        else if (mobileSidebarOpen) setMobileSidebarOpen(false);
+        return;
+      }
+
+      if (activeView === 'practice' && hasActiveQuiz) {
+        if (action.type === 'select_option') {
+          setQuizKeyboardSignal({ seq: Date.now(), kind: 'option', optionIndex: action.index });
+        } else if (action.type === 'prev_step') {
+          setQuizKeyboardSignal({ seq: Date.now(), kind: 'prev' });
+        } else if (action.type === 'next_step') {
+          setQuizKeyboardSignal({ seq: Date.now(), kind: 'next' });
+        }
+        return;
+      }
+
+      if (activeView === 'learn' && activeSection === 'primitives') {
+        if (action.type === 'prev_step') handlePrevStep();
+        else if (action.type === 'next_step') handleNextStep();
+        else if (action.type === 'replay') handleReset();
+        else if (action.type === 'toggle_pause') handleTogglePlay();
+        return;
+      }
+
+      if (
+        activeView === 'learn' &&
+        (activeSection === 'evolution' || activeSection === 'sequence_contracts') &&
+        (action.type === 'prev_step' ||
+          action.type === 'next_step' ||
+          action.type === 'replay' ||
+          action.type === 'toggle_pause')
+      ) {
+        setStageCommand({ seq: Date.now(), type: action.type });
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    searchOpen,
+    slideModeOpen,
+    mobileSidebarOpen,
+    activeView,
+    activeSection,
+    hasActiveLearnStage,
+    hasActiveQuiz,
+    handlePrevStep,
+    handleNextStep,
+    handleReset,
+    handleTogglePlay,
+  ]);
 
   // Full-Focus Slide Presentation Mode
   if (slideModeOpen) {
@@ -342,6 +504,7 @@ export default function App() {
         onExit={() => setSlideModeOpen(false)}
         onJumpToCodeLab={() => {
           setSlideModeOpen(false);
+          setActiveView('learn');
           setActiveSection('code_lab_quiz');
         }}
         simulatedNodes={simulatedNodes}
@@ -359,194 +522,242 @@ export default function App() {
     );
   }
 
+  const isLockedShell = layoutMode !== 'stack';
+  const showDesktopSidebar = activeView === 'learn';
+  const showRightRail = activeView === 'learn' && rightRailConfig !== null;
+
   return (
     <div
-      className={
-        isTactile
-          ? 'tactile-shell min-h-screen bg-[var(--paper)] text-[var(--ink)] flex font-sans selection:bg-[var(--green)] selection:text-[var(--ink)] transition-colors'
-          : 'min-h-screen bg-[#F8FAFC] dark:bg-[#070A12] text-slate-900 dark:text-slate-100 flex font-sans selection:bg-cyan-500/30 selection:text-cyan-700 dark:selection:text-cyan-200 transition-colors'
-      }
+      className={`tactile-shell flex flex-col font-sans selection:bg-[var(--green)] selection:text-[var(--ink)] ${
+        isLockedShell ? 'h-full overflow-hidden' : 'min-h-[100dvh]'
+      }`}
     >
-      {/* Skip to main content link (Accessibility — ui-ux-pro-max) */}
+      {/* Skip to main content link */}
       <a
         href="#main-workspace"
-        className={
-          isTactile
-            ? 'sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-[var(--green)] focus:text-[var(--ink)] focus:border focus:border-[var(--stroke-on)] focus:text-xs focus:font-semibold'
-            : 'sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-cyan-600 focus:text-white focus:text-xs focus:font-semibold'
-        }
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-[var(--green)] focus:text-[var(--ink)] focus:border focus:border-[var(--stroke-on)] focus:text-xs focus:font-semibold"
       >
         Bỏ qua mục lục, tới nội dung chính
       </a>
 
-      {/* 1. Collapsible Left Course Tree Sidebar */}
-      <CourseSidebar
+      {/* Row 1: Fixed 54px Topbar */}
+      <TopBar
         currentTopic={currentTopic}
         activeSection={activeSection}
-        visitedSections={visitedSections}
-        isCollapsed={sidebarCollapsed}
-        isMobileOpen={mobileSidebarOpen}
-        onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
-        onCloseMobile={() => setMobileSidebarOpen(false)}
-        onSelectTopicAndSection={handleSelectTopicAndSection}
+        activeView={activeView}
+        theme={theme}
+        slideCount={totalSlideCount}
+        onSelectView={handleSelectView}
+        onOpenSearch={() => setSearchOpen(true)}
+        onToggleTheme={toggleTheme}
+        onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
         onOpenSlideMode={() => handleOpenSlideAt(0)}
       />
 
-      {/* 2. Right Workspace Column */}
-      <div className="flex-1 min-w-0 flex flex-col min-h-screen">
-        {/* Compact 56px Contextual Header */}
-        <TopBar
+      {/* Row 2: Adaptive Workspace Shell */}
+      <div
+        className={`relative z-10 flex-1 min-h-0 flex ${
+          isLockedShell ? 'flex-row overflow-hidden' : 'flex-col'
+        }`}
+      >
+        {/* Left Sidebar (Desktop 296px in Learn; Slide-in Drawer in Tablet/Stack) */}
+        <CourseSidebar
           currentTopic={currentTopic}
           activeSection={activeSection}
-          theme={theme}
-          onToggleTheme={toggleTheme}
-          onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+          activeView={activeView}
+          visitedSections={visitedSections}
+          isMobileOpen={mobileSidebarOpen}
+          showDesktopAside={showDesktopSidebar}
+          onCloseMobile={() => setMobileSidebarOpen(false)}
+          onSelectTopicAndSection={handleSelectTopicAndSection}
+          onSelectView={handleSelectView}
           onOpenSlideMode={() => handleOpenSlideAt(0)}
         />
 
-        {/* Main MasterLab Cockpit */}
+        {/* Single Active <main> Landmark in DOM at all times */}
         <main
           id="main-workspace"
-          className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6"
+          ref={mainScrollRef}
+          className={`flex-1 min-w-0 ${
+            isLockedShell ? 'overflow-y-auto' : ''
+          } ${showRightRail && !isLockedShell ? 'pb-4' : ''}`}
         >
-          {/* Topic Banner Header */}
-          {isTactile ? (
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-[var(--line-strong)]">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2 mb-2">
-                  <span className="p-1.5 rounded-[var(--radius-sm)] bg-[var(--sand)] border border-[var(--line-strong)] dark:border-[var(--tone-amber)]">
-                    {topicData.icon}
+          {activeView === 'learn' && (
+            <div
+              className={`w-full mx-auto px-3.5 sm:px-5 lg:px-6 py-4 flex flex-col gap-4 ${
+                showRightRail ? 'max-w-[1160px]' : 'max-w-7xl'
+              }`}
+            >
+              {/* Lesson Sheet Header: Breadcrumb + H1 + Tags + Separate Subtitle */}
+              <header className="flex flex-col gap-2 pb-3.5 border-b border-[var(--line-strong)]">
+                <div className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--muted)]">
+                  <span className="font-mono text-[11px] font-bold text-[var(--ink-2)]">
+                    {topicMeta.code}. {topicMeta.shortLabel}
                   </span>
-                  <span className="tactile-tag tactile-tag--sand font-mono">
-                    10 phút
-                  </span>
-                  <span className="tactile-tag tactile-tag--mint font-mono">
-                    10 slides
-                  </span>
-                  <span className="tactile-tag tactile-tag--violet">
-                    7 phân khu
-                  </span>
+                  <span className="text-[var(--muted-2)]">/</span>
+                  <span>{sectionMeta.label}</span>
                 </div>
-                <h1 className="text-xl sm:text-2xl font-extrabold font-display tracking-tight text-[var(--ink)] text-balance leading-[1.22]">
-                  {topicData.name}
-                </h1>
-                <p className="text-xs sm:text-sm text-[var(--muted)] mt-1.5 max-w-3xl leading-[1.65]">
+
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className={`tactile-tile tactile-tile--${topicData.tileTone}`}>
+                      {topicData.icon}
+                    </span>
+                    <h1 className="text-[22px] sm:text-[26px] font-extrabold tracking-[-0.02em] text-[var(--ink)] leading-[1.2] text-balance">
+                      {topicData.name}
+                    </h1>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <span className="tactile-tag tactile-tag--sand font-mono">
+                      {currentTopic === 'outbox-v2' ? '10 phút' : 'Deep Dive'}
+                    </span>
+                    <span className="tactile-tag tactile-tag--mint font-mono">
+                      {totalSlideCount} slides
+                    </span>
+                    <span className="tactile-tag tactile-tag--violet">7 phân khu</span>
+                  </div>
+                </div>
+
+                <p className="subtitle text-[13px] text-[var(--muted)] max-w-3xl leading-[1.65]">
                   {topicData.tagline}
                 </p>
-              </div>
+              </header>
 
-              <div className="shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleOpenSlideAt(0)}
-                  className="tactile-pop inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm cursor-pointer"
-                >
-                  <Presentation className="w-4 h-4 shrink-0" />
-                  <span>Mở Slide Keynote (10 phút)</span>
-                </button>
-              </div>
+              {/* Compact Collapsible Feynman Strip (Collapsed by default for above-the-fold Stage) */}
+              <FeynmanBriefCard guide={feynmanGuide} onOpenSlideAt={handleOpenSlideAt} />
+
+              {/* Dynamic Section Viewport */}
+              {activeSection === 'evolution' && (
+                <EvolutionSection
+                  data={topicData.evolution}
+                  onRightRailChange={setRightRailConfig}
+                  stageCommand={stageCommand}
+                />
+              )}
+
+              {activeSection === 'primitives' && (
+                <PrimitivesSection
+                  topicId={contentTopicId}
+                  nodes={simulatedNodes}
+                  baseNodes={topicData.nodes}
+                  connections={topicData.connections}
+                  scenarios={topicData.scenarios}
+                  selectedScenarioIndex={selectedScenarioIndex}
+                  onSelectScenario={handleSelectScenario}
+                  currentStepIndex={currentStepIndex}
+                  isPlaying={isPlaying}
+                  speed={speed}
+                  selectedNodeId={selectedNodeId}
+                  onSelectNode={(nodeId) => setSelectedNodeId(nodeId)}
+                  onTogglePlay={handleTogglePlay}
+                  onPrevStep={handlePrevStep}
+                  onNextStep={handleNextStep}
+                  onSelectStep={(idx) => {
+                    setIsPlaying(false);
+                    setCurrentStepIndex(idx);
+                  }}
+                  onChangeSpeed={(s) => setSpeed(s)}
+                  isDark={theme === 'dark'}
+                  onRightRailChange={setRightRailConfig}
+                />
+              )}
+
+              {activeSection === 'sequence_contracts' && (
+                <SequenceContractsSection
+                  topicId={contentTopicId}
+                  isDark={theme === 'dark'}
+                  onRightRailChange={setRightRailConfig}
+                  stageCommand={stageCommand}
+                />
+              )}
+
+              {activeSection === 'case_studies' && (
+                <CaseStudiesSection caseStudies={topicData.caseStudies} />
+              )}
+
+              {activeSection === 'glossary' && (
+                <GlossarySection keywords={topicData.glossary} />
+              )}
+
+              {activeSection === 'roadmap' && (
+                <RoadmapSection
+                  levels={topicData.roadmap}
+                  implementationPlan={topicData.implementationPlan}
+                />
+              )}
+
+              {activeSection === 'code_lab_quiz' && (
+                <CodeLabQuizSection
+                  mentalModel={topicData.mentalModel}
+                  codeLab={topicData.codeLab}
+                  quizzes={topicData.quizzes}
+                  labs={topicData.labs}
+                />
+              )}
             </div>
-          ) : (
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800/80">
-              <div>
-                <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                  <span className="p-1.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
-                    {topicData.icon}
-                  </span>
-                  <span className="text-xs font-mono uppercase tracking-wider text-cyan-600 dark:text-cyan-400 font-semibold">
-                    Trụ Cột Kiến Trúc
-                  </span>
-                  <span className="text-slate-400 dark:text-slate-600">·</span>
-                  <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-                    7 Phân Khu &amp; Feynman Slide Lab
-                  </span>
-                </div>
-                <h1 className="text-xl sm:text-2xl font-bold font-display tracking-tight text-slate-900 dark:text-white text-balance">
-                  {topicData.name}
-                </h1>
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-3xl leading-relaxed">
-                  {topicData.tagline}
-                </p>
-              </div>
-            </div>
           )}
 
-          {/* 4-Step Feynman Concept Brief Card */}
-          <FeynmanBriefCard guide={feynmanGuide} onOpenSlideAt={handleOpenSlideAt} />
-
-          {/* Dynamic Section Viewport */}
-          {activeSection === 'evolution' && (
-            <EvolutionSection data={topicData.evolution} />
-          )}
-
-          {activeSection === 'primitives' && (
-            <PrimitivesSection
-              topicId={contentTopicId}
-              nodes={simulatedNodes}
-              baseNodes={topicData.nodes}
-              connections={topicData.connections}
-              scenarios={topicData.scenarios}
-              selectedScenarioIndex={selectedScenarioIndex}
-              onSelectScenario={handleSelectScenario}
-              currentStepIndex={currentStepIndex}
-              isPlaying={isPlaying}
-              speed={speed}
-              selectedNodeId={selectedNodeId}
-              onSelectNode={(nodeId) => setSelectedNodeId(nodeId)}
-              onTogglePlay={handleTogglePlay}
-              onPrevStep={handlePrevStep}
-              onNextStep={handleNextStep}
-              onSelectStep={(idx) => {
-                setIsPlaying(false);
-                setCurrentStepIndex(idx);
-              }}
-              onChangeSpeed={(s) => setSpeed(s)}
-              isDark={theme === 'dark'}
+          {activeView === 'practice' && (
+            <PracticeHub
+              detailId={hubDetailId}
+              onSelectDetail={setHubDetailId}
+              onSeeInLearn={handleSelectTopicAndSection}
+              onQuizStateChange={setHasActiveQuiz}
+              keyboardSignal={quizKeyboardSignal}
             />
           )}
 
-          {activeSection === 'sequence_contracts' && (
-            <SequenceContractsSection topicId={contentTopicId} isDark={theme === 'dark'} />
-          )}
-
-          {activeSection === 'case_studies' && (
-            <CaseStudiesSection caseStudies={topicData.caseStudies} />
-          )}
-
-          {activeSection === 'glossary' && (
-            <GlossarySection keywords={topicData.glossary} />
-          )}
-
-          {activeSection === 'roadmap' && (
-            <RoadmapSection
-              levels={topicData.roadmap}
-              implementationPlan={topicData.implementationPlan}
+          {activeView === 'blueprints' && (
+            <BlueprintsHub
+              detailId={hubDetailId}
+              onSelectDetail={setHubDetailId}
+              onSeeInLearn={handleSelectTopicAndSection}
             />
           )}
 
-          {activeSection === 'code_lab_quiz' && (
-            <CodeLabQuizSection
-              mentalModel={topicData.mentalModel}
-              codeLab={topicData.codeLab}
-              quizzes={topicData.quizzes}
-              labs={topicData.labs}
+          {activeView === 'cheatsheets' && (
+            <CheatsheetsHub
+              detailId={hubDetailId}
+              onSelectDetail={setHubDetailId}
+              onSeeInLearn={handleSelectTopicAndSection}
             />
           )}
+
+          {/* Subtle Footer inside scrollable main */}
+          <footer
+            className={`mt-8 border-t border-[var(--line)] bg-[var(--paper-2)]/70 py-3.5 px-6 text-center text-[11.5px] text-[var(--muted)] ${
+              showRightRail && !isLockedShell ? 'pb-20' : ''
+            }`}
+          >
+            TechMaster Architect · Warm Tactile System Design MasterLab
+          </footer>
         </main>
 
-        {/* Footer */}
-        <footer
-          className={
-            isTactile
-              ? 'border-t border-[var(--line)] bg-[var(--paper-2)] py-4 px-6 text-center text-xs text-[var(--muted)] transition-colors'
-              : 'border-t border-slate-200 dark:border-slate-900 bg-slate-100/70 dark:bg-[#06080E] py-4 px-6 text-center text-xs text-slate-500 transition-colors'
-          }
-        >
-          <p>
-            TechMaster Architect · Production Systems Engineering &amp; Feynman Mental Models
-          </p>
-        </footer>
+        {/* Right Complementary Rail (376px Desktop / 340px Tablet / Stacked below on Mobile) */}
+        {showRightRail && rightRailConfig && (
+          <aside
+            aria-label="Bảng hướng dẫn từng bước và mục tiêu học tập"
+            className={
+              isLockedShell
+                ? 'w-[340px] xl:w-[376px] shrink-0 h-full border-l border-[var(--line-strong)] bg-[var(--paper)] p-3 overflow-hidden'
+                : 'w-full px-3.5 pb-20 pt-1'
+            }
+          >
+            <RightGuideRail
+              {...rightRailConfig}
+              isStackLayout={!isLockedShell}
+            />
+          </aside>
+        )}
       </div>
+
+      {/* Global Command Palette Modal (Ctrl+K / Cmd+K) */}
+      <CommandPalette
+        isOpen={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        onSelectItem={handleSelectSearchItem}
+      />
     </div>
   );
 }

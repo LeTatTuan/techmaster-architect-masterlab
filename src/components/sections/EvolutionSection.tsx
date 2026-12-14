@@ -18,9 +18,13 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { EvolutionInteractiveLadder } from './EvolutionInteractiveLadder';
+import type { RightGuideRailProps } from '../RightGuideRail';
+import type { StageKeyboardCommand } from '../../App';
 
 interface EvolutionSectionProps {
   data: EvolutionData;
+  onRightRailChange?: (config: RightGuideRailProps | null) => void;
+  stageCommand?: StageKeyboardCommand | null;
 }
 
 type DecisionFilter = 'all' | ApprovedDecisionItem['group'];
