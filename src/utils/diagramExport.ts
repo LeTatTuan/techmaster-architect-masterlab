@@ -44,7 +44,7 @@ function prepareCanonicalSvg(svgEl: SVGSVGElement, isDark: boolean): {
   clone.style.cssText = '';
 
   // Ensure canonical background rect sits directly behind all artwork
-  const bgColor = isDark ? '#0B0F19' : '#FFFFFF';
+  const bgColor = isDark ? '#0E1015' : '#FAF3E9';
   const existingBg = clone.querySelector('[data-export-bg="true"]');
   if (!existingBg) {
     const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');

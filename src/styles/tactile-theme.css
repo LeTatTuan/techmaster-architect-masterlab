@@ -1,14 +1,14 @@
 /* ==========================================================================
-   Outbox v2 — Warm Tactile Technical Notebook (Light)
-               & Midnight Phosphor Terminal (Dark)
-   Strictly scoped under html[data-theme-variant="tactile"] so the other 4
-   topics (caching, grpc, saga, outbox) remain 100% untouched.
+   TechMaster Architect MasterLab — Global Design System
+   Aesthetic: Warm Tactile Technical Notebook (Light)
+              & Midnight Phosphor Terminal (Dark)
+   Contract: docs/designed-to-scale-clone/STYLE-CONTRACT.md & COMPONENTS.md
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
-   1. Light Theme Tokens — Warm Tactile Technical Notebook
+   1. Light Theme Tokens — Warm Tactile Technical Notebook (:root default)
    -------------------------------------------------------------------------- */
-html[data-theme-variant="tactile"] {
+:root {
   color-scheme: light;
 
   /* Surfaces & Paper Hierarchy */
@@ -163,7 +163,7 @@ html[data-theme-variant="tactile"] {
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease-rail: cubic-bezier(0.65, 0, 0.35, 1);
 
-  /* Override Legacy App Semantic Variables (Scoped) */
+  /* Semantic Aliases */
   --bg-app: var(--paper);
   --bg-card: var(--card);
   --bg-card-subtle: var(--paper-2);
@@ -175,7 +175,7 @@ html[data-theme-variant="tactile"] {
   --text-muted: var(--muted);
   --border-main: var(--line);
   --border-subtle: var(--line-strong);
-  --grid-line: rgba(168, 145, 111, 0.12);
+  --grid-line: rgba(168, 145, 111, 0.14);
   --scrollbar-bg: var(--paper);
   --scrollbar-thumb: var(--line-strong);
 }
@@ -183,8 +183,8 @@ html[data-theme-variant="tactile"] {
 /* --------------------------------------------------------------------------
    2. Dark Theme Tokens — Midnight Phosphor Terminal
    -------------------------------------------------------------------------- */
-html[data-theme-variant="tactile"].dark,
-html[data-theme-variant="tactile"][data-theme="dark"] {
+:root.dark,
+:root[data-theme="dark"] {
   color-scheme: dark;
 
   --paper: #0b0c11;
@@ -250,7 +250,7 @@ html[data-theme-variant="tactile"][data-theme="dark"] {
   --red-deep: #ff9c93;
   --red-danger: #f0685f;
 
-  /* Dark-specific Tone Pairs (Luminous Border + High-Contrast Text) */
+  /* Dark-specific Luminous Tone Pairs (Border + High-Contrast Text) */
   --tone-red: #ef6a61;
   --tone-red-ink: #ffb1aa;
   --tone-green: #62d26f;
@@ -305,7 +305,7 @@ html[data-theme-variant="tactile"][data-theme="dark"] {
   --a-card-line: #0000001c;
   --a-card-drop: #000000a1;
 
-  /* Override Legacy App Semantic Variables (Scoped Dark) */
+  /* Semantic Aliases */
   --bg-app: var(--paper);
   --bg-card: var(--card);
   --bg-card-subtle: var(--paper-2);
@@ -317,46 +317,87 @@ html[data-theme-variant="tactile"][data-theme="dark"] {
   --text-muted: var(--muted);
   --border-main: var(--line);
   --border-subtle: var(--line-strong);
-  --grid-line: rgba(98, 210, 111, 0.05);
+  --grid-line: rgba(98, 210, 111, 0.06);
   --scrollbar-bg: var(--paper);
   --scrollbar-thumb: var(--line-strong);
 }
 
 /* --------------------------------------------------------------------------
-   3. Scoped Typography & Base Overrides (Be Vietnam Pro + JetBrains Mono)
+   3. Global Typography & Base Rules (Be Vietnam Pro + JetBrains Mono)
    -------------------------------------------------------------------------- */
-html[data-theme-variant="tactile"] body {
+body {
   background-color: var(--paper);
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: 14px;
-  line-height: 1.55;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  overflow-x: hidden;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-html[data-theme-variant="tactile"] h1,
-html[data-theme-variant="tactile"] h2,
-html[data-theme-variant="tactile"] h3,
-html[data-theme-variant="tactile"] h4,
-html[data-theme-variant="tactile"] h5,
-html[data-theme-variant="tactile"] h6,
-html[data-theme-variant="tactile"] .font-display {
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.font-display {
   font-family: var(--font-sans);
   line-height: 1.22;
 }
 
-html[data-theme-variant="tactile"] code,
-html[data-theme-variant="tactile"] kbd,
-html[data-theme-variant="tactile"] pre,
-html[data-theme-variant="tactile"] .font-mono {
+code,
+kbd,
+pre,
+.font-mono,
+.mono {
   font-family: var(--font-mono);
   font-feature-settings: "calt" 0, "liga" 0;
   font-variant-numeric: tabular-nums;
 }
 
+/* View Transitions API smooth theme crossfade */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.24s;
+  animation-timing-function: var(--ease-snappy);
+}
+
 /* --------------------------------------------------------------------------
-   4. Reusable Tactile Primitives (Layered for clean Tailwind composition)
+   4. Responsive Layout Modes (html[data-layout="desktop" | "tablet" | "stack"])
+   -------------------------------------------------------------------------- */
+html[data-layout="desktop"],
+html[data-layout="desktop"] body,
+html[data-layout="desktop"] #root {
+  height: 100vh;
+  overflow: hidden;
+}
+
+html[data-layout="tablet"],
+html[data-layout="tablet"] body,
+html[data-layout="tablet"] #root {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+html[data-layout="stack"],
+html[data-layout="stack"] body,
+html[data-layout="stack"] #root {
+  height: auto;
+  min-height: 100dvh;
+  overflow-y: auto;
+}
+
+@media (hover: none) {
+  .kbd-hint {
+    display: none !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   5. Reusable Tactile Primitives (Layered for Tailwind v4 composition)
    -------------------------------------------------------------------------- */
 @layer components {
   .tactile-shell {
@@ -368,12 +409,19 @@ html[data-theme-variant="tactile"] .font-mono {
 
   .tactile-shell::after {
     content: "";
-    position: absolute;
+    position: fixed;
     inset: 0;
     pointer-events: none;
+    z-index: 1;
     opacity: 0.05;
     mix-blend-mode: multiply;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.25 0 0 0 0 0.18 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  :root.dark .tactile-shell::after,
+  :root[data-theme="dark"] .tactile-shell::after {
+    opacity: 0.025;
+    mix-blend-mode: screen;
   }
 
   /* Primary Pop Button */
@@ -384,7 +432,8 @@ html[data-theme-variant="tactile"] .font-mono {
     box-shadow: inset 0 1px 0 var(--a-inset-top), var(--pop-shadow);
     color: var(--ink);
     font-weight: 700;
-    transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease,
+      border-color 0.15s ease;
   }
 
   .tactile-pop:not(:disabled):hover {
@@ -397,13 +446,13 @@ html[data-theme-variant="tactile"] .font-mono {
     box-shadow: none;
   }
 
-  html[data-theme-variant="tactile"].dark .tactile-pop,
-  html[data-theme-variant="tactile"][data-theme="dark"] .tactile-pop {
+  :root.dark .tactile-pop,
+  :root[data-theme="dark"] .tactile-pop {
     color: var(--green-3);
   }
 
-  html[data-theme-variant="tactile"].dark .tactile-pop:not(:disabled):hover,
-  html[data-theme-variant="tactile"][data-theme="dark"] .tactile-pop:not(:disabled):hover {
+  :root.dark .tactile-pop:not(:disabled):hover,
+  :root[data-theme="dark"] .tactile-pop:not(:disabled):hover {
     background-color: var(--green-done-bg);
   }
 
@@ -415,7 +464,8 @@ html[data-theme-variant="tactile"] .font-mono {
     box-shadow: 0 1.5px 0 var(--drop-2);
     color: var(--ink);
     font-weight: 600;
-    transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease,
+      border-color 0.15s ease;
   }
 
   .tactile-ghost:not(:disabled):hover {
@@ -441,6 +491,26 @@ html[data-theme-variant="tactile"] .font-mono {
     border: 1px solid var(--line);
     border-radius: var(--radius);
     box-shadow: var(--card-shadow);
+  }
+
+  .tactile-card-lift {
+    background-color: var(--paper-2);
+    border: 1.3px solid var(--line-strong);
+    border-radius: var(--radius);
+    box-shadow: var(--card-shadow);
+    transition: transform 0.18s var(--ease-snappy), box-shadow 0.18s var(--ease-snappy),
+      border-color 0.18s var(--ease-snappy);
+  }
+
+  .tactile-card-lift:hover {
+    transform: translate(-1px, -2px);
+    border-color: var(--stroke-hi);
+    box-shadow: 2.5px 3.5px 0 var(--drop);
+  }
+
+  .tactile-card-lift:active {
+    transform: translate(0, 0);
+    box-shadow: none;
   }
 
   .tactile-sheet {
@@ -470,8 +540,8 @@ html[data-theme-variant="tactile"] .font-mono {
     white-space: nowrap;
   }
 
-  html[data-theme-variant="tactile"].dark .tactile-kbd,
-  html[data-theme-variant="tactile"][data-theme="dark"] .tactile-kbd {
+  :root.dark .tactile-kbd,
+  :root[data-theme="dark"] .tactile-kbd {
     background-color: var(--surface-code);
     border-color: var(--line-strong);
     box-shadow: 0 1.5px 0 var(--drop-2);
@@ -486,7 +556,15 @@ html[data-theme-variant="tactile"] .font-mono {
     border-radius: 2px;
   }
 
-  /* Tactile Pill Tags (Hard Shadow in Light -> Luminous Tinted Border in Dark) */
+  /* Brand Highlighter Underline */
+  .tactile-brand-mark {
+    background: linear-gradient(transparent 58%, var(--a-brand-underline) 58%);
+    padding: 0 2px;
+    border-radius: 2px;
+    transition: background 0.15s ease;
+  }
+
+  /* Tactile Pill Tags & Chapter Pills (Hard Shadow Light -> Luminous Border Dark) */
   .tactile-tag {
     display: inline-flex;
     align-items: center;
@@ -528,131 +606,462 @@ html[data-theme-variant="tactile"] .font-mono {
     color: var(--ink);
   }
 
-  html[data-theme-variant="tactile"].dark .tactile-tag,
-  html[data-theme-variant="tactile"][data-theme="dark"] .tactile-tag {
-    box-shadow: none;
-    border-color: var(--line-strong);
-    background-color: var(--surface-elevated);
-    color: var(--ink-2);
+  .tactile-chapter {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 9px;
+    border-radius: 11px;
+    border: 1.3px solid var(--stroke-2);
+    box-shadow: 0 1.5px 0 var(--drop-2);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    white-space: nowrap;
   }
 
-  html[data-theme-variant="tactile"].dark .tactile-tag--sand,
-  html[data-theme-variant="tactile"][data-theme="dark"] .tactile-tag--sand {
+  .tactile-chapter--sand {
     background-color: var(--sand);
+    color: var(--amber-ink);
+  }
+  .tactile-chapter--amber {
+    background-color: var(--amber);
+    color: var(--amber-ink);
+  }
+  .tactile-chapter--red {
+    background-color: var(--red-bg);
+    color: var(--red-ink);
+  }
+  .tactile-chapter--green {
+    background-color: var(--green-tile);
+    color: var(--green-ink);
+  }
+  .tactile-chapter--blue {
+    background-color: var(--blue);
+    color: var(--ink);
+  }
+  .tactile-chapter--violet {
+    background-color: var(--violet);
+    color: var(--ink);
+  }
+  .tactile-chapter--ink {
+    background-color: var(--ink);
+    color: var(--paper);
+  }
+
+  /* Icon Tile (28x28) */
+  .tactile-tile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border: 1.3px solid var(--stroke-2);
+    box-shadow: 1px 1.5px 0 var(--drop-2);
+    flex-shrink: 0;
+  }
+  .tactile-tile--blue {
+    background-color: var(--blue);
+    color: var(--ink);
+  }
+  .tactile-tile--orange {
+    background-color: var(--orange);
+    color: var(--amber-ink);
+  }
+  .tactile-tile--violet {
+    background-color: var(--violet);
+    color: var(--ink);
+  }
+  .tactile-tile--green {
+    background-color: var(--green-tile);
+    color: var(--green-ink);
+  }
+  .tactile-tile--sand {
+    background-color: var(--sand);
+    color: var(--amber-ink);
+  }
+  .tactile-tile--red {
+    background-color: var(--red-bg);
+    color: var(--red-ink);
+  }
+  .tactile-tile--amber {
+    background-color: var(--amber);
+    color: var(--amber-ink);
+  }
+
+  /* Dark Mode Override: drop hard shadows on tags/tiles/chapters -> tinted luminous borders */
+  :root.dark .tactile-tag,
+  :root[data-theme="dark"] .tactile-tag,
+  :root.dark .tactile-chapter,
+  :root[data-theme="dark"] .tactile-chapter,
+  :root.dark .tactile-tile,
+  :root[data-theme="dark"] .tactile-tile {
+    box-shadow: none;
+    border-color: var(--line-strong);
+  }
+
+  :root.dark .tactile-tag--sand,
+  :root[data-theme="dark"] .tactile-tag--sand,
+  :root.dark .tactile-chapter--sand,
+  :root[data-theme="dark"] .tactile-chapter--sand,
+  :root.dark .tactile-chapter--amber,
+  :root[data-theme="dark"] .tactile-chapter--amber,
+  :root.dark .tactile-tile--sand,
+  :root[data-theme="dark"] .tactile-tile--sand,
+  :root.dark .tactile-tile--amber,
+  :root[data-theme="dark"] .tactile-tile--amber {
     border-color: var(--tone-amber);
     color: var(--tone-amber-ink);
   }
 
-  html[data-theme-variant="tactile"].dark .tactile-tag--mint,
-  html[data-theme-variant="tactile"][data-theme="dark"] .tactile-tag--mint {
-    background-color: var(--mint);
+  :root.dark .tactile-tag--mint,
+  :root[data-theme="dark"] .tactile-tag--mint,
+  :root.dark .tactile-chapter--green,
+  :root[data-theme="dark"] .tactile-chapter--green,
+  :root.dark .tactile-tile--green,
+  :root[data-theme="dark"] .tactile-tile--green {
     border-color: var(--tone-green);
     color: var(--tone-green-ink);
   }
 
-  html[data-theme-variant="tactile"].dark .tactile-tag--violet,
-  html[data-theme-variant="tactile"][data-theme="dark"] .tactile-tag--violet {
-    background-color: var(--violet);
+  :root.dark .tactile-tag--violet,
+  :root[data-theme="dark"] .tactile-tag--violet,
+  :root.dark .tactile-chapter--violet,
+  :root[data-theme="dark"] .tactile-chapter--violet,
+  :root.dark .tactile-tile--violet,
+  :root[data-theme="dark"] .tactile-tile--violet {
     border-color: var(--tone-violet);
     color: var(--tone-violet-ink);
   }
 
-  html[data-theme-variant="tactile"].dark .tactile-tag--red,
-  html[data-theme-variant="tactile"][data-theme="dark"] .tactile-tag--red {
-    background-color: var(--red-bg);
+  :root.dark .tactile-tag--red,
+  :root[data-theme="dark"] .tactile-tag--red,
+  :root.dark .tactile-chapter--red,
+  :root[data-theme="dark"] .tactile-chapter--red,
+  :root.dark .tactile-tile--red,
+  :root[data-theme="dark"] .tactile-tile--red {
     border-color: var(--tone-red);
     color: var(--tone-red-ink);
   }
 
-  html[data-theme-variant="tactile"].dark .tactile-tag--blue,
-  html[data-theme-variant="tactile"][data-theme="dark"] .tactile-tag--blue {
-    background-color: var(--blue);
+  :root.dark .tactile-tag--blue,
+  :root[data-theme="dark"] .tactile-tag--blue,
+  :root.dark .tactile-chapter--blue,
+  :root[data-theme="dark"] .tactile-chapter--blue,
+  :root.dark .tactile-tile--blue,
+  :root[data-theme="dark"] .tactile-tile--blue {
     border-color: var(--tone-blue);
     color: var(--tone-blue-ink);
+  }
+
+  :root.dark .tactile-tile--orange,
+  :root[data-theme="dark"] .tactile-tile--orange {
+    border-color: var(--tone-orange);
+    color: var(--tone-orange-ink);
+  }
+
+  /* Callout Boxes (insight / tip / warn / next) */
+  .tactile-callout {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    padding: 11px 12px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background-color: var(--surface-elevated);
+  }
+
+  .tactile-callout--insight {
+    background-color: var(--violet-tile);
+    border-color: var(--violet-tile-line);
+  }
+
+  .tactile-callout--tip {
+    background-color: var(--green-tile);
+    border-color: var(--green-tile-line);
+  }
+
+  .tactile-callout--warn {
+    background-color: var(--red-tint);
+    border-color: var(--red-border);
+  }
+
+  .tactile-callout--next {
+    background-color: var(--sand);
+    border-color: var(--line-strong);
+  }
+
+  /* WHAT CHANGED Diff Badges */
+  .tactile-chg {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 17px;
+    height: 17px;
+    border-radius: 4px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+
+  .tactile-chg--add {
+    background-color: #dcefd2;
+    color: #24521c;
+  }
+  .tactile-chg--del {
+    background-color: var(--red-bg);
+    color: var(--red-ink);
+  }
+  .tactile-chg--mod {
+    background-color: var(--amber);
+    color: var(--amber-ink);
+  }
+
+  :root.dark .tactile-chg--add,
+  :root[data-theme="dark"] .tactile-chg--add {
+    background-color: var(--green-tile);
+    color: var(--tone-green-ink);
+  }
+
+  /* 3-State Checklist Box (empty / partial 50-50 / completed) */
+  .tactile-check {
+    width: 16px;
+    height: 16px;
+    border-radius: 3.5px;
+    border: 1.3px solid var(--line-input-hover);
+    background-color: var(--surface-elevated);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+  }
+
+  .tactile-check.is-part {
+    background: linear-gradient(90deg, var(--green-done-bg) 50%, var(--surface-elevated) 50%);
+    border-color: var(--green-ink);
+  }
+
+  .tactile-check.is-on {
+    background-color: var(--green-check-bg);
+    border-color: var(--green-check-border);
+    color: var(--green-check-ink);
+  }
+
+  .tactile-check.is-on svg {
+    animation: check-pop 0.28s var(--ease-spring);
+  }
+
+  /* Cross-Link "See it ▶" Micro Pill */
+  .tactile-see {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 22px;
+    padding: 0 9px;
+    border-radius: 11px;
+    border: 1px solid var(--line-strong);
+    background-color: var(--surface-elevated);
+    color: var(--ink-2);
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .tactile-see:hover {
+    background-color: var(--surface-selected);
+    border-color: var(--stroke-on);
+    color: var(--ink);
+  }
+
+  /* Cheatsheet Dotted Leader Key-Value Rows (.cs-kv) */
+  .cs-kv {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .cs-kv__row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .cs-kv__key {
+    font-weight: 600;
+    color: var(--ink);
+    flex-shrink: 0;
+  }
+
+  .cs-kv__dots {
+    flex: 1;
+    border-bottom: 1.5px dotted var(--line-strong);
+    min-width: 16px;
+    transform: translateY(-3px);
+  }
+
+  .cs-kv__val {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-2);
+    text-align: right;
+  }
+
+  /* Cheatsheet Comparison Table (.cs-table--vs) */
+  .cs-table--vs {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+
+  .cs-table--vs th,
+  .cs-table--vs td {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .cs-table--vs thead th {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    background-color: var(--paper-2);
+    color: var(--ink);
+  }
+
+  .cs-table--vs thead th:nth-child(2) {
+    background-color: var(--violet-tile);
+  }
+
+  .cs-table--vs thead th:nth-child(3) {
+    background-color: var(--green-tile);
+  }
+
+  @media (max-width: 639px) {
+    .cs-table--vs thead {
+      display: none;
+    }
+    .cs-table--vs tbody,
+    .cs-table--vs tr,
+    .cs-table--vs td {
+      display: block;
+      width: 100%;
+    }
+    .cs-table--vs tr {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      margin-bottom: 10px;
+      padding: 8px 10px;
+      background-color: var(--card);
+    }
+    .cs-table--vs td {
+      border-bottom: 1px dashed var(--line-soft);
+      padding: 5px 0;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .cs-table--vs td:last-child {
+      border-bottom: 0;
+    }
+    .cs-table--vs td[data-label]::before {
+      content: attr(data-label);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+  }
+
+  /* Blueprint Scale Dots Indicator (.bp-tile__range) */
+  .bp-tile__range {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .bp-tile__dot {
+    border-radius: 999px;
+    background-color: var(--green-2);
+    border: 1px solid var(--stroke-2);
+    display: inline-block;
   }
 }
 
 /* --------------------------------------------------------------------------
-   5. Scoped Warm Surface Harmonization for #main-workspace & .tactile-shell
-      Re-skins neutral slate cards/tables/DiagramViewport inside outbox-v2
-      without modifying shared section TSX files or leaking to other topics.
-      Explicitly excludes <pre> and [data-code-surface="dark"] to preserve
-      high-contrast dark code/terminal/wire surfaces in Light mode.
+   6. Global Warm Surface Harmonization & High-Contrast Code Protection
+      Protects <pre>, [data-code-surface="dark"], and .bg-slate-950 in both modes.
    -------------------------------------------------------------------------- */
-html[data-theme-variant="tactile"]:not(.dark):not([data-theme="dark"]) :is(#main-workspace, .tactile-shell) .bg-white:not(pre):not([data-code-surface="dark"]) {
+:root:not(.dark):not([data-theme="dark"]) .bg-white:not(pre):not([data-code-surface="dark"]) {
   background-color: var(--card);
 }
 
-html[data-theme-variant="tactile"]:not(.dark):not([data-theme="dark"]) :is(#main-workspace, .tactile-shell) :is(.bg-slate-50, [class~="bg-slate-50/90"], [class~="bg-slate-50/80"], [class~="bg-slate-50/70"]):not(pre):not([data-code-surface="dark"]) {
+:root:not(.dark):not([data-theme="dark"]) :is(.bg-slate-50, [class~="bg-slate-50/90"], [class~="bg-slate-50/80"], [class~="bg-slate-50/70"]):not(pre):not([data-code-surface="dark"]) {
   background-color: var(--paper-2);
 }
 
-html[data-theme-variant="tactile"]:not(.dark):not([data-theme="dark"]) :is(#main-workspace, .tactile-shell) .bg-slate-100:not(pre):not([data-code-surface="dark"]) {
+:root:not(.dark):not([data-theme="dark"]) .bg-slate-100:not(pre):not([data-code-surface="dark"]) {
   background-color: var(--surface-code);
 }
 
-html[data-theme-variant="tactile"]:not(.dark):not([data-theme="dark"]) :is(#main-workspace, .tactile-shell) .tactile-sheet .bg-white:not(pre):not([data-code-surface="dark"]) {
+:root:not(.dark):not([data-theme="dark"]) .tactile-sheet .bg-white:not(pre):not([data-code-surface="dark"]) {
   background-color: var(--stage-bg);
 }
 
-html[data-theme-variant="tactile"]:not(.dark):not([data-theme="dark"]) :is(#main-workspace, .tactile-shell) :is(.border-slate-200, [class~="border-slate-200/80"], [class~="border-slate-200/90"]):not(pre):not([data-code-surface="dark"]) {
+:root:not(.dark):not([data-theme="dark"]) :is(.border-slate-200, [class~="border-slate-200/80"], [class~="border-slate-200/90"]):not(pre):not([data-code-surface="dark"]) {
   border-color: var(--line);
 }
 
-html[data-theme-variant="tactile"]:not(.dark):not([data-theme="dark"]) :is(#main-workspace, .tactile-shell) .border-slate-300:not(pre):not([data-code-surface="dark"]) {
+:root:not(.dark):not([data-theme="dark"]) .border-slate-300:not(pre):not([data-code-surface="dark"]) {
   border-color: var(--line-strong);
 }
 
-html[data-theme-variant="tactile"]:not(.dark):not([data-theme="dark"]) :is(#main-workspace, .tactile-shell) table {
-  border-color: var(--line);
-}
-
-html[data-theme-variant="tactile"]:not(.dark):not([data-theme="dark"]) :is(#main-workspace, .tactile-shell) thead tr {
-  background-color: var(--paper-2);
-  border-color: var(--line-strong);
-}
-
-html[data-theme-variant="tactile"]:not(.dark):not([data-theme="dark"]) :is(#main-workspace, .tactile-shell) tbody tr {
-  border-color: var(--line-soft);
-}
-
-/* Dark Mode Neutral Card & DiagramViewport Harmonization */
-html[data-theme-variant="tactile"].dark :is(#main-workspace, .tactile-shell) :is([class~="dark:bg-[#0B101D]"], [class~="dark:bg-[#0D1220]"], [class~="dark:bg-[#0D1322]"], [class~="dark:bg-[#0B0F19]"], [class~="dark:bg-[#090D18]"], [class~="dark:bg-[#0F1627]"], [class~="dark:bg-[#0B0F19]/90"]):not(pre):not([data-code-surface="dark"]),
-html[data-theme-variant="tactile"][data-theme="dark"] :is(#main-workspace, .tactile-shell) :is([class~="dark:bg-[#0B101D]"], [class~="dark:bg-[#0D1220]"], [class~="dark:bg-[#0D1322]"], [class~="dark:bg-[#0B0F19]"], [class~="dark:bg-[#090D18]"], [class~="dark:bg-[#0F1627]"], [class~="dark:bg-[#0B0F19]/90"]):not(pre):not([data-code-surface="dark"]) {
+:root.dark :is([class~="dark:bg-[#0B101D]"], [class~="dark:bg-[#0D1220]"], [class~="dark:bg-[#0D1322]"], [class~="dark:bg-[#0B0F19]"], [class~="dark:bg-[#090D18]"], [class~="dark:bg-[#0F1627]"], [class~="dark:bg-[#0B0F19]/90"]):not(pre):not([data-code-surface="dark"]),
+:root[data-theme="dark"] :is([class~="dark:bg-[#0B101D]"], [class~="dark:bg-[#0D1220]"], [class~="dark:bg-[#0D1322]"], [class~="dark:bg-[#0B0F19]"], [class~="dark:bg-[#090D18]"], [class~="dark:bg-[#0F1627]"], [class~="dark:bg-[#0B0F19]/90"]):not(pre):not([data-code-surface="dark"]) {
   background-color: var(--card);
 }
 
-html[data-theme-variant="tactile"].dark :is(#main-workspace, .tactile-shell) :is([class~="dark:bg-[#080C15]"], [class~="dark:bg-[#080C15]/80"], [class~="dark:bg-[#080C16]"]):not(pre):not([data-code-surface="dark"]),
-html[data-theme-variant="tactile"][data-theme="dark"] :is(#main-workspace, .tactile-shell) :is([class~="dark:bg-[#080C15]"], [class~="dark:bg-[#080C15]/80"], [class~="dark:bg-[#080C16]"]):not(pre):not([data-code-surface="dark"]) {
+:root.dark :is([class~="dark:bg-[#080C15]"], [class~="dark:bg-[#080C15]/80"], [class~="dark:bg-[#080C16]"]):not(pre):not([data-code-surface="dark"]),
+:root[data-theme="dark"] :is([class~="dark:bg-[#080C15]"], [class~="dark:bg-[#080C15]/80"], [class~="dark:bg-[#080C16]"]):not(pre):not([data-code-surface="dark"]) {
   background-color: var(--stage-bg);
 }
 
-html[data-theme-variant="tactile"].dark :is(#main-workspace, .tactile-shell) :is([class~="dark:border-slate-800"], [class~="dark:border-slate-800/80"], [class~="dark:border-slate-800/90"]):not(pre):not([data-code-surface="dark"]),
-html[data-theme-variant="tactile"][data-theme="dark"] :is(#main-workspace, .tactile-shell) :is([class~="dark:border-slate-800"], [class~="dark:border-slate-800/80"], [class~="dark:border-slate-800/90"]):not(pre):not([data-code-surface="dark"]) {
+:root.dark :is([class~="dark:border-slate-800"], [class~="dark:border-slate-800/80"], [class~="dark:border-slate-800/90"]):not(pre):not([data-code-surface="dark"]),
+:root[data-theme="dark"] :is([class~="dark:border-slate-800"], [class~="dark:border-slate-800/80"], [class~="dark:border-slate-800/90"]):not(pre):not([data-code-surface="dark"]) {
   border-color: var(--line);
 }
 
-/* --------------------------------------------------------------------------
-   6. High-Contrast Code / Terminal / Wire Inspector Protection (Both Modes)
-   -------------------------------------------------------------------------- */
-html[data-theme-variant="tactile"] :is(#main-workspace, .tactile-shell) pre,
-html[data-theme-variant="tactile"] :is(#main-workspace, .tactile-shell) [data-code-surface="dark"],
-html[data-theme-variant="tactile"] :is(#main-workspace, .tactile-shell) .bg-slate-950 {
-  background-color: #0f1015;
-  color: #e5e7eb;
-  border-color: #23262d;
+/* High-Contrast Code / Terminal / Wire Inspector Protection (Both Modes) */
+pre,
+[data-code-surface="dark"],
+.bg-slate-950 {
+  background-color: #0f1015 !important;
+  color: #e5e7eb !important;
+  border-color: #23262d !important;
 }
 
-html[data-theme-variant="tactile"] :is(#main-workspace, .tactile-shell) pre code,
-html[data-theme-variant="tactile"] :is(#main-workspace, .tactile-shell) [data-code-surface="dark"] code {
-  background-color: transparent;
-  border: 0;
-  padding: 0;
-  color: inherit;
+pre code,
+[data-code-surface="dark"] code {
+  background-color: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  color: inherit !important;
 }
 
 /* --------------------------------------------------------------------------
-   7. Tactile Micro-Motion Keyframes
+   7. Tactile Micro-Motion Keyframes & Interactive Stage Primitives
    -------------------------------------------------------------------------- */
 @keyframes fresh-in {
   0% {
@@ -665,6 +1074,17 @@ html[data-theme-variant="tactile"] :is(#main-workspace, .tactile-shell) [data-co
   0% {
     opacity: 0;
     transform: translateY(4px);
+  }
+}
+
+@keyframes check-pop {
+  0% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
   }
 }
 
@@ -693,10 +1113,6 @@ html[data-theme-variant="tactile"] :is(#main-workspace, .tactile-shell) [data-co
   }
 }
 
-/* --------------------------------------------------------------------------
-   8. Designed-to-Scale Interactive Stage & Isometric 2.5D Primitives
-      Works seamlessly in tactile mode AND with sensible warm/slate fallbacks.
-   -------------------------------------------------------------------------- */
 .iso-pulse {
   animation: iso-alert-pulse 1.3s ease-in-out infinite;
 }
@@ -715,14 +1131,9 @@ html[data-theme-variant="tactile"] :is(#main-workspace, .tactile-shell) [data-co
   min-width: 112px;
   padding: 6px 11px 7px 14px;
   border-radius: 9px;
-  border: 1px solid var(--line-strong, #c6bbac);
-  background: var(--a-hud-bg, rgba(251, 247, 241, 0.92));
+  border: 1px solid var(--line-strong);
+  background: var(--a-hud-bg);
   transition: border-color 0.2s ease, transform 0.2s ease;
-}
-
-.dark .dts-chip {
-  border-color: var(--line-strong, #343740);
-  background: var(--a-hud-bg, rgba(22, 24, 30, 0.92));
 }
 
 .dts-chip::before {
@@ -733,7 +1144,7 @@ html[data-theme-variant="tactile"] :is(#main-workspace, .tactile-shell) [data-co
   bottom: 8px;
   width: 3px;
   border-radius: 2px;
-  background: var(--line-strong, #c6bbac);
+  background: var(--line-strong);
 }
 
 .dts-chip[data-level="good"]::before {
@@ -753,11 +1164,11 @@ html[data-theme-variant="tactile"] :is(#main-workspace, .tactile-shell) [data-co
 }
 
 .dts-chip__value.is-swap {
-  animation: value-in 0.38s var(--ease-snappy, cubic-bezier(0.2, 0.7, 0.2, 1));
+  animation: value-in 0.38s var(--ease-snappy);
 }
 
 .dts-timeline-rail-fill {
-  transition: width 0.65s var(--ease-rail, cubic-bezier(0.65, 0, 0.35, 1));
+  transition: width 0.65s var(--ease-rail);
 }
 
 .dts-stage-full {
@@ -770,10 +1181,12 @@ html[data-theme-variant="tactile"] :is(#main-workspace, .tactile-shell) [data-co
 @media (prefers-reduced-motion: reduce) {
   .iso-pulse,
   .dts-chip.is-changed,
-  .dts-chip__value.is-swap {
+  .dts-chip__value.is-swap,
+  .tactile-check.is-on svg {
     animation: none;
   }
-  .dts-timeline-rail-fill {
+  .dts-timeline-rail-fill,
+  .tactile-card-lift {
     transition: none;
   }
 }
