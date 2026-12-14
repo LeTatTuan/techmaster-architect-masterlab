@@ -2,25 +2,37 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  *
- * Interactive Causal Evolution Stepper + Whiteboard Fault Simulator Workbench.
- * Lets learners step through GĐ 0 → GĐ 5, trigger typical production faults,
- * observe 4-beat event timelines (with optional Auto-Play), and jump straight
- * to the next evolutionary stage that fixes each failure mode.
+ * Upgraded Interactive Causal Evolution Workbench (GĐ 0 → GĐ 5) modeled after designed-to-scale:
+ *   - Left: True Isometric 2:1 Stage + Top-Left HUD Chips (3px semantic bar + flash) +
+ *     Stage Tools (Replay R / Pause Space / Fullscreen) + Click-to-Inspect Node Card +
+ *     Packet Legend + Horizontal Evolution Scale Rail (GĐ 0 → GĐ 5).
+ *   - Right (Full mode): Complementary Guide Rail with Chapter Pill, 4-Beat Interactive Timeline,
+ *     Callout Box (Watch Out / Key Idea), WHAT CHANGED diff list, and Back/Next navigation.
+ *   - Compact mode (inside Slides 04, 05, 06 demos): Clean single-column Isometric 2.5D workbench.
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EvolutionStageItem } from '../../types/architecture';
-import { SketchIcon } from '../icons/SketchArchIcons';
+import { DiagramViewport } from '../diagrams/DiagramViewport';
+import { getTalkDiagramPalette } from '../slides/talk-diagram-palette';
 import {
-  ArrowRight,
+  IsoHudStrip,
+  IsoPacketLegend,
+  IsoPlaybackControls,
+} from '../slides/isometric-svg-primitives';
+import { EvolutionIsometricCanvas } from '../slides/evolution-isometric-canvas';
+import {
   AlertTriangle,
-  Play,
-  Pause,
-  RotateCcw,
+  ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   Compass,
-  Zap,
+  Info,
+  Pause,
+  Play,
   Sparkles,
+  X,
+  Zap,
 } from 'lucide-react';
 
 interface EvolutionInteractiveLadderProps {
@@ -29,7 +41,7 @@ interface EvolutionInteractiveLadderProps {
   visibleStageCodes?: string[];
   /** Open this scenario on mount instead of the first scenario of the first stage. */
   initialScenarioId?: string;
-  /** Slide layout: hides the causal explanation column and shrinks the stage stepper. */
+  /** Slide layout: hides the right guide rail and shrinks the stage stepper. */
   compact?: boolean;
 }
 
@@ -42,8 +54,90 @@ function findScenarioPosition(stages: EvolutionStageItem[], scenarioId?: string)
   return null;
 }
 
-const WHITEBOARD_SURFACE =
-  'bg-slate-50/90 dark:bg-[#070B14] bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] dark:bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:16px_16px]';
+function useDocumentDarkMode(): boolean {
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    if (typeof document === 'undefined') return false;
+    return (
+      document.documentElement.classList.contains('dark') ||
+      document.documentElement.dataset.theme === 'dark'
+    );
+  });
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const sync = () => {
+      setIsDark(
+        document.documentElement.classList.contains('dark') ||
+          document.documentElement.dataset.theme === 'dark'
+      );
+    };
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'data-theme'],
+    });
+    return () => observer.disconnect();
+  }, []);
+
+  return isDark;
+}
+
+interface StageDiffItem {
+  kind: 'add' | 'mod' | 'del';
+  text: string;
+}
+
+function getStageDiffs(stage: EvolutionStageItem): StageDiffItem[] {
+  switch (stage.stageNumber) {
+    case 0:
+      return [
+        { kind: 'add', text: '1 PostgreSQL chung → local ACID BEGIN..COMMIT' },
+        { kind: 'mod', text: 'Không cần Message Broker hay bảng Outbox' },
+      ];
+    case 1:
+      return [
+        { kind: 'add', text: 'Tách Order DB & Inventory DB + thêm Message Broker' },
+        { kind: 'del', text: 'Mất ranh giới local ACID giữa 2 hệ thống độc lập' },
+      ];
+    case 2:
+      return [
+        { kind: 'mod', text: 'Đưa nats.publish() vào bên trong DB transaction' },
+        { kind: 'del', text: 'Giữ DB connection chờ mạng → cạn pool & vẫn Phantom' },
+      ];
+    case 3:
+      return [
+        { kind: 'add', text: 'Thêm bảng outbox_events ghi chung 1 ACID TX với orders' },
+        { kind: 'add', text: 'Tách Network I/O sang background Polling Worker' },
+        { kind: 'mod', text: 'Chưa có SKIP LOCKED / Fencing nên scale bị race' },
+      ];
+    case 4:
+      return [
+        { kind: 'add', text: 'Nâng Publisher: FOR UPDATE SKIP LOCKED + Lease 30s + Fencing' },
+        { kind: 'del', text: 'Còn thiếu Consumer Inbox (processed_events) & Quarantine' },
+      ];
+    case 5:
+      return [
+        { kind: 'add', text: 'Consumer Inbox (90d) chặn trừ kép khi crash / replay' },
+        { kind: 'add', text: 'Durable Quarantine trước msg.term() + Per-Aggregate lanes' },
+        { kind: 'add', text: 'Dọn bảng bằng DETACH / DROP PARTITION (O(1))' },
+      ];
+    default:
+      return [{ kind: 'mod', text: stage.evolutionTriggerLabel }];
+  }
+}
+
+function getChapterBadge(stage: EvolutionStageItem): { label: string; className: string } {
+  if (stage.isTargetArchitecture) {
+    return { label: 'PRODUCTION', className: 'tactile-tag tactile-tag--mint' };
+  }
+  if (stage.stageNumber === 0) {
+    return { label: 'BASELINE', className: 'tactile-tag tactile-tag--blue' };
+  }
+  if (stage.stageNumber <= 2) {
+    return { label: 'PROBLEM', className: 'tactile-tag tactile-tag--red' };
+  }
+  return { label: 'EVOLVING', className: 'tactile-tag tactile-tag--sand' };
+}
 
 export const EvolutionInteractiveLadder: React.FC<EvolutionInteractiveLadderProps> = ({
   stages: allStages,
@@ -58,89 +152,160 @@ export const EvolutionInteractiveLadder: React.FC<EvolutionInteractiveLadderProp
         : allStages,
     [allStages, visibleStageCodes]
   );
+
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const isDark = useDocumentDarkMode();
+  const palette = useMemo(() => getTalkDiagramPalette(isDark), [isDark]);
+
   const [stageIdx, setStageIdx] = useState<number>(0);
   const [scenarioIdx, setScenarioIdx] = useState<number>(0);
-  const [activeBeatIdx, setActiveBeatIdx] = useState<number>(0);
+  const [activeBeatIdx, setActiveBeatIdx] = useState<number | null>(null);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [isAutoPlaying, setIsAutoPlaying] = useState<boolean>(false);
+  const [isPacketPaused, setIsPacketPaused] = useState<boolean>(false);
+  const [replayTick, setReplayTick] = useState<number>(0);
+  const [focusLens, setFocusLens] = useState<boolean>(false);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
 
-  // Start at the requested scenario, otherwise at the first stage so the story flows chronologically
   useEffect(() => {
     const position = findScenarioPosition(stages, initialScenarioId);
     setStageIdx(position?.stageIdx ?? 0);
     setScenarioIdx(position?.scenarioIdx ?? 0);
-    setActiveBeatIdx(0);
+    setActiveBeatIdx(null);
+    setSelectedNodeId(null);
     setIsAutoPlaying(false);
+    setIsPacketPaused(false);
+    setReplayTick((t) => t + 1);
   }, [stages, initialScenarioId]);
 
   const activeStage = stages[stageIdx] || stages[0];
   const activeScenario = activeStage?.scenarios[scenarioIdx] || activeStage?.scenarios[0];
   const timeline = activeScenario?.timeline || [];
-  const activeBeat = timeline[activeBeatIdx] || timeline[timeline.length - 1];
+  const activeBeat = activeBeatIdx !== null ? timeline[activeBeatIdx] ?? null : null;
+  const inspectedNode =
+    selectedNodeId ? activeScenario?.nodes.find((n) => n.id === selectedNodeId) ?? null : null;
 
-  // Auto-play step-by-step beats (t1 -> t2 -> t3 -> t4)
   useEffect(() => {
     if (!isAutoPlaying || timeline.length === 0) return;
-    const timer = setInterval(() => {
+    const timer = window.setInterval(() => {
       setActiveBeatIdx((prev) => {
+        if (prev === null) return 0;
         if (prev >= timeline.length - 1) {
           setIsAutoPlaying(false);
           return prev;
         }
         return prev + 1;
       });
-    }, 1150);
-    return () => clearInterval(timer);
+    }, 1350);
+    return () => window.clearInterval(timer);
   }, [isAutoPlaying, timeline.length]);
 
-  if (!activeStage || !activeScenario) return null;
+  const handleSelectStage = useCallback(
+    (nextIdx: number) => {
+      const safeIdx = Math.max(0, Math.min(stages.length - 1, nextIdx));
+      const targetStage = stages[safeIdx];
+      if (!targetStage) return;
+      const defaultFaultIdx = targetStage.scenarios.findIndex((s) => s.kind === 'fault');
+      const chosenScenarioIdx = safeIdx === 0 ? 0 : defaultFaultIdx >= 0 ? defaultFaultIdx : 0;
 
-  const handleSelectStage = (nextIdx: number) => {
-    const safeIdx = Math.max(0, Math.min(stages.length - 1, nextIdx));
-    const targetStage = stages[safeIdx];
-    // Prefer first fault scenario on stages 1-4 so learner immediately sees the motivating failure, or index 0
-    const defaultFaultIdx = targetStage.scenarios.findIndex((s) => s.kind === 'fault');
-    const chosenScenarioIdx =
-      safeIdx === 0 ? 0 : defaultFaultIdx >= 0 ? defaultFaultIdx : 0;
-
-    setStageIdx(safeIdx);
-    setScenarioIdx(chosenScenarioIdx);
-    setActiveBeatIdx(
-      Math.max(0, (targetStage.scenarios[chosenScenarioIdx]?.timeline.length ?? 1) - 1)
-    );
-    setIsAutoPlaying(false);
-  };
+      setStageIdx(safeIdx);
+      setScenarioIdx(chosenScenarioIdx);
+      setActiveBeatIdx(null);
+      setSelectedNodeId(null);
+      setIsAutoPlaying(false);
+      setIsPacketPaused(false);
+      setReplayTick((t) => t + 1);
+    },
+    [stages]
+  );
 
   const handleSelectScenario = (nextScenarioIdx: number) => {
     setScenarioIdx(nextScenarioIdx);
     setActiveBeatIdx(0);
+    setSelectedNodeId(null);
     setIsAutoPlaying(true);
+    setIsPacketPaused(false);
+    setReplayTick((t) => t + 1);
   };
 
-  const handleTogglePlay = () => {
-    if (isAutoPlaying) {
+  const handleReplay = useCallback(() => {
+    setIsPacketPaused(false);
+    setActiveBeatIdx(0);
+    setIsAutoPlaying(true);
+    setReplayTick((t) => t + 1);
+  }, []);
+
+  const handleTogglePause = useCallback(() => {
+    if (isAutoPlaying || !isPacketPaused) {
       setIsAutoPlaying(false);
+      setIsPacketPaused(true);
     } else {
-      if (activeBeatIdx >= timeline.length - 1) {
+      setIsPacketPaused(false);
+      if (activeBeatIdx === null || activeBeatIdx >= timeline.length - 1) {
         setActiveBeatIdx(0);
       }
       setIsAutoPlaying(true);
     }
-  };
+  }, [isAutoPlaying, isPacketPaused, activeBeatIdx, timeline.length]);
 
-  const handleResetBeats = () => {
-    setIsAutoPlaying(false);
-    setActiveBeatIdx(0);
-  };
+  // Keyboard shortcuts (R replay, Space pause/play, Esc exit fullscreen, Left/Right when not compact)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
 
+      if (e.key === 'Escape' && isFullscreen) {
+        e.preventDefault();
+        setIsFullscreen(false);
+      } else if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        handleReplay();
+      } else if (e.code === 'Space' && tag !== 'BUTTON' && tag !== 'A') {
+        e.preventDefault();
+        handleTogglePause();
+      } else if (!compact && e.key === 'ArrowRight') {
+        if (stageIdx < stages.length - 1) {
+          e.preventDefault();
+          handleSelectStage(stageIdx + 1);
+        }
+      } else if (!compact && e.key === 'ArrowLeft') {
+        if (stageIdx > 0) {
+          e.preventDefault();
+          handleSelectStage(stageIdx - 1);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isFullscreen, compact, stageIdx, stages.length, handleReplay, handleTogglePause, handleSelectStage]);
+
+  if (!activeStage || !activeScenario) return null;
+
+  const isTargetHealthy = Boolean(activeStage.isTargetArchitecture);
   const nextStage = stageIdx < stages.length - 1 ? stages[stageIdx + 1] : null;
+  const prevStage = stageIdx > 0 ? stages[stageIdx - 1] : null;
+  const railPercent = stages.length > 1 ? (stageIdx / (stages.length - 1)) * 100 : 100;
+  const chapter = getChapterBadge(activeStage);
+  const diffs = getStageDiffs(activeStage);
 
-  const renderSimulator = () => (
+  const inspectedRelatedBeats = inspectedNode
+    ? timeline.filter((b) => b.activeNodeIds.includes(inspectedNode.id))
+    : [];
+
+  const renderStageCard = () => (
     <div
-      className={`rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col justify-between shadow-sm ${WHITEBOARD_SURFACE}`}
+      className={`tactile-card rounded-2xl border border-[var(--line-strong,#c6bbac)] dark:border-[var(--line-strong,#343740)] bg-[var(--stage-bg,#faf3e9)] dark:bg-[var(--stage-bg,#0e1015)] p-3.5 sm:p-4 flex flex-col gap-3 transition-all ${
+        isFullscreen ? 'dts-stage-full overflow-y-auto' : ''
+      }`}
     >
-      {/* Simulator Top Controls Bar */}
-      <div className="px-4 py-3 bg-white/95 dark:bg-[#0B101D]/95 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Top Row: Scenario Tabs + Replay / Pause / Fullscreen Tools */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
           {activeStage.scenarios.map((sc, idx) => {
             const isSelected = idx === scenarioIdx;
             const isFault = sc.kind === 'fault';
@@ -148,245 +313,189 @@ export const EvolutionInteractiveLadder: React.FC<EvolutionInteractiveLadderProp
               <button
                 key={sc.id}
                 type="button"
+                aria-pressed={isSelected}
                 onClick={() => handleSelectScenario(idx)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
-                  isSelected
-                    ? isFault
-                      ? activeStage.isTargetArchitecture
-                        ? 'bg-emerald-600 text-white border-emerald-600'
-                        : 'bg-rose-600 text-white border-rose-600'
-                      : 'bg-cyan-600 text-white border-cyan-600'
-                    : isFault
-                    ? 'bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800/70 hover:bg-rose-50 dark:hover:bg-rose-950/30'
-                    : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                className={`px-2.5 py-1.5 text-xs inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] ${
+                  isSelected ? 'tactile-pop' : 'tactile-ghost'
                 }`}
               >
-                {isFault && <Zap className="w-3.5 h-3.5 shrink-0" />}
+                {isFault ? (
+                  <Zap
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      isTargetHealthy ? 'text-[var(--green-ink,#2f8a43)]' : 'text-[var(--red-danger,#c0392b)]'
+                    }`}
+                  />
+                ) : (
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-[var(--green-ink,#2f8a43)]" />
+                )}
                 <span>{sc.label}</span>
               </button>
             );
           })}
         </div>
 
-        {/* Playback Controls */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={handleTogglePlay}
-            className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
-          >
-            {isAutoPlaying ? (
-              <>
-                <Pause className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                <span>Tạm dừng</span>
-              </>
-            ) : (
-              <>
-                <Play className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
-                <span>Tự chạy</span>
-              </>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={handleResetBeats}
-            aria-label="Chạy lại từ nhịp đầu tiên"
-            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        <IsoPlaybackControls
+          isPaused={isPacketPaused}
+          onReplay={handleReplay}
+          onTogglePause={handleTogglePause}
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={() => setIsFullscreen((f) => !f)}
+        />
       </div>
 
-      {/* Main Whiteboard Canvas */}
-      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
-        {/* Sketch Node Flow Cards */}
-        <div
-          className={`grid grid-cols-1 gap-3 items-stretch ${
-            activeScenario.nodes.length === 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'
-          }`}
-        >
-          {activeScenario.nodes.map((node) => {
-            const isNodeActiveNow = activeBeat?.activeNodeIds.includes(node.id);
-            const toneClasses =
-              node.status === 'error'
-                ? isNodeActiveNow
-                  ? 'border-rose-500 dark:border-rose-400 bg-rose-50/75 dark:bg-rose-950/35 ring-2 ring-rose-500/20'
-                  : 'border-rose-300/80 dark:border-rose-900/60 bg-white/95 dark:bg-[#0B101D]/95'
-                : node.status === 'warning'
-                ? isNodeActiveNow
-                  ? 'border-amber-500 dark:border-amber-400 bg-amber-50/75 dark:bg-amber-950/30 ring-2 ring-amber-500/20'
-                  : 'border-amber-300/80 dark:border-amber-900/50 bg-white/95 dark:bg-[#0B101D]/95'
-                : node.status === 'success'
-                ? isNodeActiveNow
-                  ? 'border-emerald-500 dark:border-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/30 ring-2 ring-emerald-500/20'
-                  : 'border-emerald-300/70 dark:border-emerald-900/50 bg-white/95 dark:bg-[#0B101D]/95'
-                : isNodeActiveNow
-                ? 'border-cyan-500 dark:border-cyan-400 bg-cyan-50/70 dark:bg-cyan-950/30 ring-2 ring-cyan-500/20'
-                : 'border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#0B101D]/95';
+      {/* Metrics HUD Strip (3px left semantic bar + flash on change) */}
+      <IsoHudStrip
+        metrics={activeScenario.metrics}
+        changeKey={`${activeStage.stageCode}-${activeScenario.id}`}
+        compact={compact}
+      />
 
-            const iconColor =
-              node.status === 'error'
-                ? 'text-rose-600 dark:text-rose-400'
-                : node.status === 'warning'
-                ? 'text-amber-700 dark:text-amber-400'
-                : node.status === 'success'
-                ? 'text-emerald-700 dark:text-emerald-400'
-                : 'text-cyan-700 dark:text-cyan-400';
+      {/* True Isometric 2:1 Interactive Stage */}
+      <DiagramViewport
+        title={`${activeStage.stageCode} · ${activeStage.shortTitle}`}
+        subtitle={activeScenario.label}
+        exportSlug={`evo-iso-${activeStage.stageNumber}-${activeScenario.id}`}
+        isDark={isDark}
+        focusLens={focusLens}
+        onToggleFocusLens={() => setFocusLens((v) => !v)}
+        svgRef={svgRef}
+        minHeightClass={compact ? 'min-h-[210px]' : 'min-h-[260px]'}
+        footerLeft="Bấm trực tiếp từng khối 2.5D để soi vai trò · Cuộn Ctrl+Wheel để zoom"
+        footerRight={activeBeat ? `${activeBeat.timeTag} · ${activeBeat.label}` : activeStage.evolutionTriggerLabel}
+      >
+        <EvolutionIsometricCanvas
+          svgRef={svgRef}
+          idPrefix={`ladder-${compact ? 'c' : 'f'}`}
+          stage={activeStage}
+          scenario={activeScenario}
+          activeBeat={activeBeat}
+          activeBeatIdx={activeBeatIdx}
+          selectedNodeId={selectedNodeId}
+          onSelectNode={setSelectedNodeId}
+          palette={palette}
+          isDark={isDark}
+          isPaused={isPacketPaused}
+          isPlaying={isAutoPlaying}
+          replayTick={replayTick}
+          focusLens={focusLens}
+          maxHeightStyle={
+            isFullscreen
+              ? 'calc(100vh - 280px)'
+              : compact
+              ? 'max(200px, calc(100vh - 460px))'
+              : '320px'
+          }
+        />
+      </DiagramViewport>
 
-            return (
-              <div
-                key={node.id}
-                className={`rounded-xl p-3.5 border transition-all duration-200 flex flex-col justify-between gap-2.5 ${toneClasses}`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className={iconColor}>
-                    <SketchIcon name={node.icon} size={30} />
-                  </div>
-                  <span
-                    className={`text-[10px] font-mono font-bold tracking-tight ${iconColor}`}
-                  >
-                    {node.badgeText}
-                  </span>
-                </div>
-
-                <div>
-                  <p className="text-xs font-bold text-slate-900 dark:text-slate-100 leading-snug">
-                    {node.title}
-                  </p>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 leading-snug">
-                    {node.subtitle}
-                  </p>
-                </div>
+      {/* Node Inspector Card (.bp-part style, revealed on clicking any Isometric node) */}
+      {inspectedNode && (
+        <div className="rounded-xl px-3.5 py-2.5 bg-[var(--green-tile,#e8efd9)] dark:bg-[var(--green-tile,#13231a)] border border-[var(--green-tile-line,#c9d6b3)] dark:border-[var(--green-tile-line,#2c5334)] flex items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="tactile-tag tactile-tag--mint font-mono text-[10px] uppercase">
+                INSPECT · {inspectedNode.badgeText}
+              </span>
+              <span className="text-[13px] font-extrabold text-[var(--ink,#1d1b18)] dark:text-[var(--ink,#f2f3f5)]">
+                {inspectedNode.title}
+              </span>
+              <span className="text-xs text-[var(--muted,#6f6961)] dark:text-[var(--muted,#9699a3)]">
+                — {inspectedNode.subtitle}
+              </span>
+            </div>
+            {inspectedRelatedBeats.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                {inspectedRelatedBeats.map((beat) => {
+                  const beatIndex = timeline.findIndex((b) => b.timeTag === beat.timeTag);
+                  return (
+                    <button
+                      key={beat.timeTag}
+                      type="button"
+                      onClick={() => {
+                        setIsAutoPlaying(false);
+                        setActiveBeatIdx(beatIndex);
+                      }}
+                      className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-[var(--surface-elevated,#fbf7f1)] dark:bg-[var(--surface-elevated,#16181e)] border border-[var(--line-strong,#c6bbac)] dark:border-[var(--line-strong,#343740)] text-[var(--ink,#1d1b18)] dark:text-[var(--ink,#f2f3f5)] hover:border-[var(--stroke-on,#1d1b18)] cursor-pointer"
+                    >
+                      ▶ {beat.timeTag}: {beat.label}
+                    </button>
+                  );
+                })}
               </div>
-            );
-          })}
-        </div>
-
-        {/* Interactive 4-Beat Event Timeline (t1 → t2 → t3 → t4) */}
-        <div className="rounded-xl bg-white/95 dark:bg-[#0B101D]/95 border border-slate-200 dark:border-slate-800 p-3.5 space-y-3">
-          <div className="flex items-center justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400">
-            <span>Diễn biến sự cố theo từng nhịp (bấm để soi từng bước)</span>
-            <span className="tabular-nums font-semibold text-cyan-700 dark:text-cyan-400">
-              Nhịp {activeBeatIdx + 1} / {timeline.length}
-            </span>
+            )}
           </div>
+          <button
+            type="button"
+            onClick={() => setSelectedNodeId(null)}
+            aria-label="Đóng bảng soi khối"
+            className="tactile-ghost p-1 shrink-0 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-            {timeline.map((beat, bIdx) => {
-              const isCurrent = bIdx === activeBeatIdx;
-              const isPassed = bIdx < activeBeatIdx;
-              const beatTone =
+      {/* Bottom Packet Legend + Compact 4-Beat Strip (when compact) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+        <IsoPacketLegend isDark={isDark} />
+        <span className="text-[11px] font-mono text-[var(--muted,#6f6961)] dark:text-[var(--muted,#9699a3)] hidden sm:inline">
+          Click node để soi · <kbd className="tactile-kbd">R</kbd> replay · <kbd className="tactile-kbd">Space</kbd> pause
+        </span>
+      </div>
+
+      {compact && (
+        <div className="space-y-2 pt-1 border-t border-[var(--line,#ddd3c5)] dark:border-[var(--line,#23262d)]">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5">
+            {timeline.map((beat, idx) => {
+              const isCurrent = activeBeatIdx === idx;
+              const dotClass =
                 beat.severity === 'error'
-                  ? isCurrent
-                    ? 'border-rose-500 bg-rose-50/80 dark:bg-rose-950/35 text-rose-900 dark:text-rose-200'
-                    : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-rose-300 dark:hover:border-rose-800'
+                  ? 'bg-[#e5534b]'
                   : beat.severity === 'warning'
-                  ? isCurrent
-                    ? 'border-amber-500 bg-amber-50/80 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200'
-                    : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-300 dark:hover:border-amber-800'
+                  ? 'bg-[#e8a33a]'
                   : beat.severity === 'success'
-                  ? isCurrent
-                    ? 'border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200'
-                    : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-emerald-300 dark:hover:border-emerald-800'
-                  : isCurrent
-                  ? 'border-cyan-500 bg-cyan-50/80 dark:bg-cyan-950/30 text-cyan-900 dark:text-cyan-200'
-                  : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-cyan-300 dark:hover:border-cyan-800';
-
+                  ? 'bg-[#2f8a43]'
+                  : 'bg-[#2f86ce]';
               return (
                 <button
                   key={beat.timeTag}
                   type="button"
+                  aria-pressed={isCurrent}
                   onClick={() => {
                     setIsAutoPlaying(false);
-                    setActiveBeatIdx(bIdx);
+                    setActiveBeatIdx((prev) => (prev === idx ? null : idx));
                   }}
-                  className={`text-left rounded-lg p-2.5 border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${beatTone} ${
-                    !isCurrent && !isPassed ? 'opacity-70' : ''
+                  className={`px-2.5 py-1.5 text-left cursor-pointer ${
+                    isCurrent ? 'tactile-pop' : 'tactile-ghost'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1 text-[10.5px] font-mono mb-0.5">
-                    <span className="font-bold uppercase tabular-nums">{beat.timeTag}</span>
-                    <span className="text-[10px]">
-                      {beat.severity === 'error'
-                        ? 'LỖI'
-                        : beat.severity === 'warning'
-                        ? 'CẢNH BÁO'
-                        : beat.severity === 'success'
-                        ? 'AN TOÀN'
-                        : 'BƯỚC'}
-                    </span>
+                  <div className="flex items-center gap-1.5 text-xs truncate">
+                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`} />
+                    <span className="font-mono text-[10.5px] font-bold uppercase opacity-80">{beat.timeTag}</span>
+                    <span className="font-semibold truncate">{beat.label}</span>
                   </div>
-                  <p className="text-xs font-semibold leading-snug line-clamp-2">
-                    {beat.label}
-                  </p>
                 </button>
               );
             })}
           </div>
-
-          {/* Active Beat Detail Callout */}
           {activeBeat && (
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 text-xs text-slate-700 dark:text-slate-200 leading-relaxed flex items-start gap-2">
-              <span className="font-mono font-bold text-cyan-700 dark:text-cyan-400 shrink-0 uppercase">
+            <div className="rounded-lg px-3 py-2 bg-[var(--paper-2,#f7efe4)] dark:bg-[var(--paper-2,#101116)] border border-[var(--line,#ddd3c5)] dark:border-[var(--line,#23262d)] text-xs text-[var(--ink-2,#34302b)] dark:text-[var(--ink-2,#d3d6dc)] leading-relaxed">
+              <strong className="font-mono uppercase mr-1.5 text-[var(--ink,#1d1b18)] dark:text-[var(--green-3,#62d26f)]">
                 [{activeBeat.timeTag}]
-              </span>
-              <span>{activeBeat.detail}</span>
+              </strong>
+              {activeBeat.detail}
             </div>
           )}
         </div>
-
-        {/* Scenario Summary + Live Telemetry Strip */}
-        <div className="space-y-2.5">
-          <div
-            className={`rounded-lg px-3.5 py-2.5 border text-xs leading-relaxed ${
-              activeScenario.kind === 'fault' && !activeStage.isTargetArchitecture
-                ? 'bg-rose-50/90 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/50 text-rose-900 dark:text-rose-200'
-                : activeStage.isTargetArchitecture
-                ? 'bg-emerald-50/90 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/50 text-emerald-900 dark:text-emerald-200'
-                : 'bg-white/95 dark:bg-[#0B101D]/95 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
-            }`}
-          >
-            {activeScenario.summary}
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-            {activeScenario.metrics.map((metric, mIdx) => {
-              const valColor =
-                metric.tone === 'bad'
-                  ? 'text-rose-600 dark:text-rose-400'
-                  : metric.tone === 'warn'
-                  ? 'text-amber-700 dark:text-amber-300'
-                  : metric.tone === 'good'
-                  ? 'text-emerald-700 dark:text-emerald-400'
-                  : 'text-slate-800 dark:text-slate-200';
-              return (
-                <div
-                  key={mIdx}
-                  className="rounded-lg px-3 py-2.5 bg-white/95 dark:bg-[#0B101D]/95 border border-slate-200 dark:border-slate-800"
-                >
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">
-                    {metric.label}
-                  </span>
-                  <span
-                    className={`text-xs font-mono font-bold tabular-nums mt-0.5 block truncate ${valColor}`}
-                  >
-                    {metric.value}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
+      )}
     </div>
   );
 
   if (compact) {
     return (
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2.5">
         {stages.length > 1 && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {stages.map((st, idx) => {
               const isSelected = idx === stageIdx;
               return (
@@ -395,10 +504,8 @@ export const EvolutionInteractiveLadder: React.FC<EvolutionInteractiveLadderProp
                   type="button"
                   onClick={() => handleSelectStage(idx)}
                   aria-current={isSelected ? 'step' : undefined}
-                  className={`px-3 py-1.5 rounded-lg text-xs border transition-colors inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
-                    isSelected
-                      ? 'bg-cyan-50 dark:bg-cyan-950/40 border-cyan-500 dark:border-cyan-400 text-cyan-900 dark:text-cyan-100'
-                      : 'bg-slate-50 dark:bg-[#0F1627] border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700'
+                  className={`px-2.5 py-1 text-xs inline-flex items-center gap-1.5 cursor-pointer ${
+                    isSelected ? 'tactile-pop' : 'tactile-ghost'
                   }`}
                 >
                   <span className="font-mono font-bold">{st.stageCode}</span>
@@ -408,225 +515,307 @@ export const EvolutionInteractiveLadder: React.FC<EvolutionInteractiveLadderProp
             })}
           </div>
         )}
-        {renderSimulator()}
+        {renderStageCard()}
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      {/* Row 1: Causal Evolution Chain Stepper (GĐ 0 → GĐ 5) */}
-      <div className="rounded-2xl bg-white dark:bg-[#0B101D] border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <span className="text-xs font-mono font-semibold text-slate-700 dark:text-slate-300">
-            Chuỗi Tiến Hóa Nhân Quả ({stages.length} Giai Đoạn · Lỗi bước trước tạo ra bước sau)
-          </span>
-          <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
-            Đang xem: {activeStage.stageCode} / GĐ {stages.length - 1}
-          </span>
-        </div>
+    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_376px] gap-4 items-start">
+      {/* LEFT COLUMN: Interactive 2.5D Stage + Horizontal Evolution Scale Rail */}
+      <div className="flex flex-col gap-3 min-w-0">
+        {renderStageCard()}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5">
-          {stages.map((st, idx) => {
-            const isSelected = idx === stageIdx;
-            const isTarget = Boolean(st.isTargetArchitecture);
-            return (
+        {/* Horizontal Evolution Scale Rail (designed-to-scale `.timeline` + `.bp-scale`) */}
+        <div className="tactile-card rounded-2xl border border-[var(--line-strong,#c6bbac)] dark:border-[var(--line-strong,#343740)] bg-[var(--card,#f8f0e6)] dark:bg-[var(--card,#121419)] px-4 py-3.5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="text-[11.5px] font-extrabold uppercase tracking-[0.06em] text-[var(--ink,#1d1b18)] dark:text-[var(--ink,#f2f3f5)]">
+                Thang Tiến Hóa Kiến Trúc
+              </span>
+              <span className="text-[11px] font-mono text-[var(--muted,#6f6961)] dark:text-[var(--muted,#9699a3)] tabular-nums">
+                {activeStage.stageCode} / GĐ {stages.length - 1}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
               <button
-                key={st.stageCode}
                 type="button"
-                onClick={() => handleSelectStage(idx)}
-                aria-current={isSelected ? 'step' : undefined}
-                className={`text-left rounded-xl p-3 border transition-colors flex flex-col justify-between gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
-                  isSelected
-                    ? isTarget
-                      ? 'bg-emerald-50/90 dark:bg-emerald-950/35 border-emerald-500 dark:border-emerald-400 shadow-sm'
-                      : 'bg-cyan-50/90 dark:bg-cyan-950/35 border-cyan-500 dark:border-cyan-400 shadow-sm'
-                    : 'bg-slate-50/75 dark:bg-[#0F1627] border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
-                }`}
+                disabled={!prevStage}
+                onClick={() => handleSelectStage(stageIdx - 1)}
+                aria-label="Giai đoạn trước"
+                className="tactile-ghost w-8 h-8 inline-flex items-center justify-center cursor-pointer"
               >
-                <div>
-                  <div className="flex items-center justify-between gap-1 text-[11px] font-mono">
+                <ArrowLeft className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                disabled={!nextStage}
+                onClick={() => handleSelectStage(stageIdx + 1)}
+                aria-label="Giai đoạn tiếp theo"
+                className="tactile-ghost w-8 h-8 inline-flex items-center justify-center cursor-pointer"
+              >
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="relative pt-1">
+            {/* Rail track centered on dots */}
+            <div
+              className="absolute top-[17px] h-[2px] bg-[var(--line-rail,#b9b0a3)] dark:bg-[var(--line-rail,#343740)] rounded-full"
+              style={{
+                left: `calc(100% / ${stages.length} / 2)`,
+                right: `calc(100% / ${stages.length} / 2)`,
+              }}
+            >
+              <div
+                className="dts-timeline-rail-fill h-full bg-[var(--ink,#1d1b18)] dark:bg-[var(--green-3,#62d26f)] rounded-full"
+                style={{ width: `${railPercent}%` }}
+              />
+            </div>
+
+            <div
+              className="grid gap-1 relative z-10"
+              style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(0, 1fr))` }}
+            >
+              {stages.map((st, idx) => {
+                const isCurrent = idx === stageIdx;
+                const isDone = idx < stageIdx;
+                const isTarget = Boolean(st.isTargetArchitecture);
+                return (
+                  <button
+                    key={st.stageCode}
+                    type="button"
+                    onClick={() => handleSelectStage(idx)}
+                    aria-current={isCurrent ? 'step' : undefined}
+                    className="group flex flex-col items-center text-center gap-1.5 cursor-pointer focus-visible:outline-none"
+                  >
                     <span
-                      className={`font-bold tabular-nums ${
-                        isTarget
-                          ? 'text-emerald-700 dark:text-emerald-400'
-                          : isSelected
-                          ? 'text-cyan-700 dark:text-cyan-400'
-                          : 'text-slate-500 dark:text-slate-400'
+                      className={`w-7 h-7 rounded-full font-mono text-[11px] font-bold tabular-nums inline-flex items-center justify-center transition-transform ${
+                        isCurrent
+                          ? 'bg-[var(--green,#cfe3b2)] dark:bg-[var(--green,#1a3320)] border-[1.6px] border-[var(--stroke-on,#1d1b18)] dark:border-[var(--stroke-on,#62d26f)] text-[var(--ink,#1d1b18)] dark:text-[var(--green-3,#62d26f)] shadow-[1px_1.5px_0_var(--drop,#1d1b18)] dark:shadow-none scale-110'
+                          : isDone
+                          ? 'bg-[var(--green-done-bg,#e7efd9)] dark:bg-[var(--green-done-bg,#15281c)] border border-[var(--stroke-2,#34302b)] dark:border-[var(--tone-green,#62d26f)] text-[var(--ink,#1d1b18)] dark:text-[var(--tone-green-ink,#b6edba)]'
+                          : 'bg-[var(--card,#f8f0e6)] dark:bg-[var(--card,#121419)] border border-[var(--line-strong,#5f584f)] dark:border-[var(--line-strong,#343740)] text-[var(--muted,#6f6961)] dark:text-[var(--muted,#9699a3)] group-hover:border-[var(--stroke,#1d1b18)]'
                       }`}
                     >
-                      {st.stageCode}
+                      {isTarget ? '✓' : idx}
                     </span>
-                    {idx < stages.length - 1 && (
-                      <ArrowRight className="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0" />
-                    )}
-                    {isTarget && (
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    )}
-                  </div>
-                  <p className="text-xs font-bold text-slate-900 dark:text-slate-100 mt-1 leading-snug">
-                    {st.shortTitle}
-                  </p>
-                </div>
-
-                <div className="pt-1.5 border-t border-slate-200/70 dark:border-slate-800/80 text-[10.5px] font-mono leading-tight">
-                  <span
-                    className={
-                      isTarget
-                        ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
-                        : 'text-rose-700 dark:text-rose-400'
-                    }
-                  >
-                    {isTarget ? '✓ ' : '⚡ '}
-                    {st.evolutionTriggerLabel}
-                  </span>
-                </div>
-              </button>
-            );
-          })}
+                    <span
+                      className={`text-[11px] leading-tight line-clamp-2 px-0.5 ${
+                        isCurrent
+                          ? 'font-extrabold text-[var(--ink,#1d1b18)] dark:text-[var(--ink,#f2f3f5)]'
+                          : 'font-medium text-[var(--muted,#6f6961)] dark:text-[var(--muted,#9699a3)] group-hover:text-[var(--ink,#1d1b18)]'
+                      }`}
+                    >
+                      {st.shortTitle}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Row 2: 2-Column Stage Workbench (Causal Explanation + Interactive Whiteboard Simulator) */}
-      <div className="grid grid-cols-1 xl:grid-cols-[360px_1fr] gap-5 items-stretch">
-        {/* Left Column: Stage Causal Breakdown */}
-        <div className="rounded-2xl bg-white dark:bg-[#0B101D] border border-slate-200 dark:border-slate-800 p-5 flex flex-col justify-between gap-4 shadow-sm">
-          <div className="space-y-4">
-            {/* Stage Header */}
-            <div className="pb-3 border-b border-slate-200 dark:border-slate-800">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono">
-                <span
-                  className={`font-bold ${
-                    activeStage.isTargetArchitecture
-                      ? 'text-emerald-700 dark:text-emerald-400'
-                      : 'text-cyan-700 dark:text-cyan-400'
-                  }`}
-                >
-                  {activeStage.stageCode}
-                </span>
-                {activeStage.decisionRefs && activeStage.decisionRefs.length > 0 && (
-                  <>
-                    <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
-                      ·
-                    </span>
-                    <span className="text-slate-500 dark:text-slate-400">
-                      {activeStage.decisionRefs.join(' · ')}
-                    </span>
-                  </>
-                )}
-              </div>
-              <h4 className="text-base font-bold font-display text-slate-900 dark:text-slate-100 mt-1 leading-snug">
-                {activeStage.fullTitle}
-              </h4>
-            </div>
+      {/* RIGHT COLUMN: Complementary Guide Rail (designed-to-scale `.guide.card`) */}
+      <aside className="tactile-card rounded-2xl border border-[var(--line-strong,#c6bbac)] dark:border-[var(--line-strong,#343740)] bg-[var(--paper-2,#f7efe4)] dark:bg-[var(--paper-2,#101116)] p-4 flex flex-col gap-3.5">
+        {/* Guide Meta Header */}
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-mono text-[11.5px] font-extrabold uppercase tracking-[0.06em] text-[var(--muted,#6f6961)] dark:text-[var(--muted,#9699a3)] tabular-nums">
+            GIAI ĐOẠN {stageIdx + 1} / {stages.length}
+          </span>
+          <span className={`${chapter.className} font-mono text-[10px] font-extrabold uppercase tracking-[0.06em]`}>
+            {chapter.label}
+          </span>
+        </div>
 
-            {/* 1. Architecture Summary */}
-            <div className="space-y-1">
-              <span className="text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400 block">
-                1. Kiến trúc ở giai đoạn này
-              </span>
-              <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                {activeStage.architectureSummary}
-              </p>
-            </div>
+        {/* Guide Title & Summary */}
+        <div>
+          <h3 className="text-[18px] font-extrabold leading-[1.28] tracking-[-0.015em] text-[var(--ink,#1d1b18)] dark:text-[var(--ink,#f2f3f5)]">
+            {activeStage.fullTitle}
+          </h3>
+          <p className="text-[13px] text-[var(--ink-2,#34302b)] dark:text-[var(--ink-2,#d3d6dc)] leading-[1.65] mt-2">
+            {activeStage.architectureSummary}
+          </p>
+        </div>
 
-            {/* 2. Critical Issue */}
-            <div
-              className={`rounded-xl p-3.5 border space-y-1 ${
-                activeStage.isTargetArchitecture
-                  ? 'bg-amber-50/70 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/40'
-                  : 'bg-rose-50/70 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/40'
-              }`}
+        {/* Interactive 4-Beat Stepper inside Guide Rail */}
+        <div className="rounded-xl border border-[var(--line,#ddd3c5)] dark:border-[var(--line,#23262d)] bg-[var(--card,#f8f0e6)] dark:bg-[var(--card,#121419)] p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10.5px] font-mono font-bold uppercase tracking-[0.06em] text-[var(--muted,#6f6961)] dark:text-[var(--muted,#9699a3)]">
+              Diễn biến 4 nhịp (t1 → t4)
+            </span>
+            <button
+              type="button"
+              onClick={handleTogglePause}
+              className="tactile-ghost px-2 py-0.5 text-[11px] inline-flex items-center gap-1 cursor-pointer"
             >
-              <div
-                className={`flex items-center gap-1.5 text-[11px] font-mono font-semibold ${
-                  activeStage.isTargetArchitecture
-                    ? 'text-amber-800 dark:text-amber-300'
-                    : 'text-rose-700 dark:text-rose-300'
-                }`}
-              >
-                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                <span>
-                  {activeStage.isTargetArchitecture
-                    ? '2. Đánh đổi còn lại'
-                    : '2. Issue chí mạng phát sinh'}
-                </span>
-              </div>
-              <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-snug">
-                {activeStage.typicalIssueTitle}
-              </p>
-              <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                {activeStage.typicalIssueDetail}
-              </p>
-            </div>
-
-            {/* 3. Next Evolution Driver */}
-            <div className="space-y-1">
-              <div className="flex items-center gap-1.5 text-[11px] font-mono font-semibold text-cyan-700 dark:text-cyan-400">
-                <Compass className="w-3.5 h-3.5 shrink-0" />
-                <span>
-                  {nextStage
-                    ? `3. Vì sao phải tiến hóa sang ${nextStage.stageCode}?`
-                    : '3. Ý nghĩa của Baseline Production'}
-                </span>
-              </div>
-              <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                {activeStage.nextEvolutionDriver}
-              </p>
-            </div>
-
-            {/* Optional Next Horizon (e.g., CDC / Debezium WAL on GĐ 5) */}
-            {activeStage.optionalNextHorizon && (
-              <div className="rounded-xl p-3.5 bg-slate-50 dark:bg-[#0F1627] border border-slate-200 dark:border-slate-800 space-y-1">
-                <div className="flex items-center gap-1.5 text-[11px] font-mono font-semibold text-violet-700 dark:text-violet-400">
-                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                  <span>{activeStage.optionalNextHorizon.title}</span>
-                </div>
-                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  {activeStage.optionalNextHorizon.detail}
-                </p>
-              </div>
-            )}
+              {isAutoPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+              <span>{isAutoPlaying ? 'Dừng' : 'Tự chạy'}</span>
+            </button>
           </div>
 
-          {/* Bottom Causal Jump Action */}
-          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-            {stageIdx > 0 ? (
-              <button
-                type="button"
-                onClick={() => handleSelectStage(stageIdx - 1)}
-                className="px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
-              >
-                ← Quay lại {stages[stageIdx - 1].stageCode}
-              </button>
-            ) : (
-              <span className="text-[11px] font-mono text-slate-400">Điểm xuất phát</span>
-            )}
+          <div className="space-y-1.5">
+            {timeline.map((beat, idx) => {
+              const isCurrent = activeBeatIdx === idx;
+              const dotClass =
+                beat.severity === 'error'
+                  ? 'bg-[#e5534b]'
+                  : beat.severity === 'warning'
+                  ? 'bg-[#e8a33a]'
+                  : beat.severity === 'success'
+                  ? 'bg-[#2f8a43]'
+                  : 'bg-[#2f86ce]';
+              return (
+                <button
+                  key={beat.timeTag}
+                  type="button"
+                  aria-pressed={isCurrent}
+                  onClick={() => {
+                    setIsAutoPlaying(false);
+                    setActiveBeatIdx((prev) => (prev === idx ? null : idx));
+                  }}
+                  className={`w-full text-left rounded-lg px-2.5 py-2 border transition-colors cursor-pointer ${
+                    isCurrent
+                      ? 'bg-[var(--surface-selected,#eef3e2)] dark:bg-[var(--surface-selected,#16271b)] border-[var(--stroke-on,#1d1b18)] dark:border-[var(--stroke-on,#62d26f)]'
+                      : 'bg-[var(--surface-elevated,#fbf7f1)] dark:bg-[var(--surface-elevated,#16181e)] border-[var(--line,#ddd3c5)] dark:border-[var(--line,#23262d)] hover:border-[var(--line-strong,#c6bbac)]'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${dotClass}`} />
+                    <span className="font-mono text-[10.5px] font-bold uppercase text-[var(--muted,#6f6961)] dark:text-[var(--muted,#9699a3)]">
+                      {beat.timeTag}
+                    </span>
+                    <span className="font-bold text-[var(--ink,#1d1b18)] dark:text-[var(--ink,#f2f3f5)] truncate">
+                      {beat.label}
+                    </span>
+                  </div>
+                  {isCurrent && (
+                    <p className="text-[12px] text-[var(--ink-2,#34302b)] dark:text-[var(--ink-2,#d3d6dc)] leading-[1.58] mt-1.5 pl-4">
+                      {beat.detail}
+                    </p>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
+        {/* Callout Box (WATCH OUT or KEY IDEA matching designed-to-scale `.callout`) */}
+        <div
+          className={`rounded-xl p-3 border flex items-start gap-2.5 ${
+            isTargetHealthy
+              ? 'bg-[var(--green-tile,#e8efd9)] dark:bg-[var(--green-tile,#13231a)] border-[var(--green-tile-line,#c9d6b3)] dark:border-[var(--green-tile-line,#2c5334)]'
+              : 'bg-[var(--red-tint,#fbebe7)] dark:bg-[var(--red-tint,#27161a)] border-[var(--red-border,#ebbcb3)] dark:border-[var(--red-border,#ef6a61)]'
+          }`}
+        >
+          <span
+            className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${
+              isTargetHealthy
+                ? 'bg-[var(--green,#cfe3b2)] dark:bg-[var(--green,#1a3320)] border-[var(--green-tile-line,#c9d6b3)] text-[var(--green-ink,#2f8a43)] dark:text-[var(--green-3,#62d26f)]'
+                : 'bg-[var(--red-icon-bg,#f6cfc7)] dark:bg-[#3a1c20] border-[var(--red-border,#ebbcb3)] text-[var(--red-ink,#8f2a22)] dark:text-[var(--tone-red-ink,#ffb1aa)]'
+            }`}
+          >
+            {isTargetHealthy ? <Sparkles className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}
+          </span>
+          <div className="min-w-0">
+            <span
+              className={`block text-[10px] font-extrabold uppercase tracking-[0.07em] ${
+                isTargetHealthy
+                  ? 'text-[var(--green-ink,#2f8a43)] dark:text-[var(--green-3,#62d26f)]'
+                  : 'text-[var(--red-ink,#8f2a22)] dark:text-[var(--tone-red-ink,#ffb1aa)]'
+              }`}
+            >
+              {isTargetHealthy ? 'KEY IDEA · BASELINE ĐẠT CHUẨN' : 'WATCH OUT · ĐIỂM GÃY CỐT TỬ'}
+            </span>
+            <p className="text-[12.5px] font-bold text-[var(--ink,#1d1b18)] dark:text-[var(--ink,#f2f3f5)] leading-snug mt-0.5">
+              {activeStage.typicalIssueTitle}
+            </p>
+            <p className="text-[12px] text-[var(--ink-2,#34302b)] dark:text-[var(--ink-2,#d3d6dc)] leading-[1.58] mt-1">
+              {activeStage.typicalIssueDetail}
+            </p>
+          </div>
+        </div>
+
+        {/* WHAT CHANGED Diff List (matching designed-to-scale `.changes`) */}
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.07em] text-[var(--muted,#6f6961)] dark:text-[var(--muted,#9699a3)]">
+            <Info className="w-3 h-3" />
+            <span>What Changed Ở {activeStage.stageCode}</span>
+          </div>
+          <ul className="space-y-1.5">
+            {diffs.map((item) => {
+              const badgeStyle =
+                item.kind === 'add'
+                  ? 'bg-[#dcefd2] text-[#24521c] dark:bg-[#1a3320] dark:text-[#b6edba]'
+                  : item.kind === 'del'
+                  ? 'bg-[#f8d5cf] text-[#8f2a22] dark:bg-[#3a1c20] dark:text-[#ffb1aa]'
+                  : 'bg-[#fbe5bd] text-[#6d4a0c] dark:bg-[#2b2313] dark:text-[#f6d58f]';
+              const symbol = item.kind === 'add' ? '+' : item.kind === 'del' ? '−' : '~';
+              return (
+                <li
+                  key={item.text}
+                  className="flex items-start gap-2 text-[12px] text-[var(--ink-2,#34302b)] dark:text-[var(--ink-2,#d3d6dc)] leading-[1.5]"
+                >
+                  <span
+                    className={`w-4 h-4 rounded-[4px] font-mono text-[11px] font-extrabold flex items-center justify-center shrink-0 mt-0.5 ${badgeStyle}`}
+                  >
+                    {symbol}
+                  </span>
+                  <span>{item.text}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+
+        {/* Next Evolution Driver / Optional Horizon */}
+        <div className="rounded-xl p-2.5 bg-[var(--violet-tile,#ebe3f1)] dark:bg-[var(--violet-tile,#1b192b)] border border-[var(--violet-tile-line,#d5c8e2)] dark:border-[var(--tone-violet,#9d88e2)] text-[12px] text-[var(--ink-2,#34302b)] dark:text-[var(--tone-violet-ink,#d5caff)] leading-[1.55] flex items-start gap-2">
+          <Compass className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+          <span>{activeStage.nextEvolutionDriver}</span>
+        </div>
+
+        {/* Guide Navigation Footer */}
+        <div className="pt-1 space-y-2">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={!prevStage}
+              onClick={() => handleSelectStage(stageIdx - 1)}
+              className="tactile-ghost h-9 px-3 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Lùi</span>
+            </button>
             {nextStage ? (
               <button
                 type="button"
                 onClick={() => handleSelectStage(stageIdx + 1)}
-                className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 hover:bg-cyan-500 dark:hover:bg-cyan-400 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+                className="tactile-pop flex-1 h-9 px-3.5 text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <span>Khắc phục ở {nextStage.stageCode}</span>
+                <span className="truncate">
+                  Tiếp: {nextStage.stageCode} · {nextStage.shortTitle}
+                </span>
                 <ArrowRight className="w-3.5 h-3.5 shrink-0" />
               </button>
             ) : (
               <button
                 type="button"
-                onClick={() => handleSelectStage(1)}
-                className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950 hover:bg-emerald-500 dark:hover:bg-emerald-400 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                onClick={() => handleSelectStage(0)}
+                className="tactile-pop flex-1 h-9 px-3.5 text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <span>So lại GĐ 1 (Dual-Write)</span>
+                <span>Xem lại từ GĐ 0</span>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
               </button>
             )}
           </div>
+          <p className="text-[10.5px] font-mono text-center text-[var(--muted-2,#8b847a)] dark:text-[var(--muted-2,#777a85)] hidden sm:block">
+            <kbd className="tactile-kbd">←</kbd> <kbd className="tactile-kbd">→</kbd> giai đoạn ·{' '}
+            <kbd className="tactile-kbd">R</kbd> replay · <kbd className="tactile-kbd">Space</kbd> pause
+          </p>
         </div>
-
-        {/* Right Column: Interactive Whiteboard Fault Simulator */}
-        {renderSimulator()}
-      </div>
+      </aside>
     </div>
   );
 };

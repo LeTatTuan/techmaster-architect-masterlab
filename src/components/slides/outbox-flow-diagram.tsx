@@ -2,42 +2,53 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  *
- * Transactional Outbox data-flow diagram for the talk deck, drawn to diagram-design rules
- * (.skills/diagram-design/references/primitives-core.md): orthogonal r=8 connectors drawn before
- * nodes, fanned ports, masked caps labels, dashed transaction zones, one italic editorial callout.
+ * Slide 04 (Outbox v2): True Isometric 2:1 Transactional Outbox 3-step flow diagram.
+ * Pure SVG (zero <foreignObject>), IsoHexBlock + IsoCylinder25D, Floating Pills,
+ * Mini Load Gauges, Click-to-Inspect detail bar, requestAnimationFrame packets (R / Space).
  */
 
 import React, { useMemo, useRef, useState } from 'react';
+import { X } from 'lucide-react';
 import { DiagramViewport } from '../diagrams/DiagramViewport';
 import {
   DiagramToneKey,
   MONO_FONT,
   SANS_FONT,
   getTalkDiagramPalette,
-  monoTextWidth,
 } from './talk-diagram-palette';
 import { TactileSvgStageBackdrop } from './tactile-svg-stage-backdrop';
+import {
+  IsoCylinder25D,
+  IsoFloatingPill,
+  IsoGlyphKind,
+  IsoHexBlock,
+  IsoMiniGauge,
+  IsoPacketKind,
+  IsoPacketLegend,
+  IsoPlaybackControls,
+  IsometricPacket,
+  IsometricSvgDefs,
+  useIsoPlayback,
+} from './isometric-svg-primitives';
 
 export type OutboxFlowStep = 0 | 1 | 2 | 3;
 
 const CANVAS_WIDTH = 960;
-const CANVAS_HEIGHT = 440;
-const LEGEND_Y = 408;
-const ARROW_LABEL_SIZE = 9;
+const CANVAS_HEIGHT = 468;
+const LEGEND_Y = 434;
 const SLUG = 'talk-outbox-flow';
 
-interface FlowNode {
+interface FlowNodeSpec {
   id: string;
   step: Exclude<OutboxFlowStep, 0>;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  tag: string;
+  cx: number;
+  cy: number;
+  shape: 'hex' | 'cylinder';
+  glyph?: IsoGlyphKind;
   title: string;
   subtitle: string;
   toneKey: DiagramToneKey;
-  subtitleIsProse?: boolean;
+  inspectNote: string;
 }
 
 interface FlowEdge {
@@ -45,9 +56,9 @@ interface FlowEdge {
   step: Exclude<OutboxFlowStep, 0>;
   d: string;
   dashed?: boolean;
-  /** Carries a flow token while its step is active. */
-  token?: boolean;
-  label?: { text: string; x: number; y: number };
+  packetKind?: IsoPacketKind;
+  delayRatio?: number;
+  pill?: { text: string; x: number; y: number; variant?: 'neutral' | 'info' | 'success' | 'warn' };
 }
 
 interface FlowZone {
@@ -60,117 +71,102 @@ interface FlowZone {
 }
 
 const ZONES: FlowZone[] = [
-  { step: 1, x: 200, y: 20, w: 232, h: 200, label: '1 TRANSACTION · ORDER DB' },
-  {
-    step: 3,
-    x: 456,
-    y: 222,
-    w: 228,
-    h: 170,
-    label: '1 TRANSACTION · INVENTORY DB',
-  },
+  { step: 1, x: 204, y: 18, w: 214, h: 218, label: '1 TRANSACTION · ORDER DB' },
+  { step: 3, x: 446, y: 232, w: 222, h: 192, label: '1 TRANSACTION · INVENTORY DB' },
 ];
 
-const NODES: FlowNode[] = [
+const NODES: FlowNodeSpec[] = [
   {
     id: 'order',
     step: 1,
-    x: 32,
-    y: 100,
-    w: 136,
-    h: 56,
-    tag: 'SVC',
-    title: 'Order Service',
-    subtitle: 'POST /orders #8842',
+    cx: 96,
+    cy: 126,
+    shape: 'hex',
+    glyph: 'server',
+    title: 'Order Svc',
+    subtitle: 'POST #8842',
     toneKey: 'blue',
+    inspectNote: 'Nhận request đặt đơn #8842 và ghi cả orders + outbox trong 1 ACID TX ngắn (không gọi Broker).',
   },
   {
     id: 'orders',
     step: 1,
-    x: 236,
-    y: 58,
-    w: 168,
-    h: 52,
-    tag: 'TABLE',
+    cx: 312,
+    cy: 86,
+    shape: 'cylinder',
     title: 'orders',
-    subtitle: 'INSERT đơn #8842',
+    subtitle: 'INSERT #8842',
     toneKey: 'purple',
+    inspectNote: 'Bảng nghiệp vụ chính lưu đơn hàng #8842, commit nguyên tử cùng bảng outbox.',
   },
   {
     id: 'outbox',
     step: 1,
-    x: 236,
-    y: 146,
-    w: 168,
-    h: 52,
-    tag: 'TABLE',
+    cx: 312,
+    cy: 182,
+    shape: 'cylinder',
     title: 'outbox',
-    subtitle: 'OrderCreated · PENDING',
+    subtitle: 'PENDING',
     toneKey: 'purple',
+    inspectNote: 'Hàng đợi bền trên đĩa nằm chung DB; giữ ý định phát OrderCreated kể cả khi Broker sập.',
   },
   {
     id: 'relay',
     step: 2,
-    x: 500,
-    y: 144,
-    w: 136,
-    h: 56,
-    tag: 'WORKER',
+    cx: 564,
+    cy: 162,
+    shape: 'hex',
+    glyph: 'relay',
     title: 'Relay',
-    subtitle: 'tiến trình riêng',
+    subtitle: 'SKIP LOCKED',
     toneKey: 'yellow',
-    subtitleIsProse: true,
+    inspectNote: 'Worker đọc outbox bằng transaction claim rất ngắn, publish ngoài DB TX rồi mới đánh dấu PUBLISHED.',
   },
   {
     id: 'broker',
     step: 2,
-    x: 716,
-    y: 144,
-    w: 136,
-    h: 56,
-    tag: 'BROKER',
-    title: 'Message Broker',
-    subtitle: 'lưu bền · gửi lại',
+    cx: 794,
+    cy: 162,
+    shape: 'hex',
+    glyph: 'broker',
+    title: 'Broker',
+    subtitle: 'JetStream',
     toneKey: 'orange',
-    subtitleIsProse: true,
+    inspectNote: 'Lưu bền sự kiện (khử trùng nóng bằng Nats-Msg-Id) và giao at-least-once tới Inventory.',
   },
   {
     id: 'inventory',
     step: 3,
-    x: 716,
-    y: 286,
-    w: 136,
-    h: 56,
-    tag: 'SVC',
-    title: 'Inventory Service',
-    subtitle: 'ghi xong mới ACK',
+    cx: 794,
+    cy: 330,
+    shape: 'hex',
+    glyph: 'consumer',
+    title: 'Inventory',
+    subtitle: 'ACK sau COMMIT',
     toneKey: 'green',
-    subtitleIsProse: true,
+    inspectNote: 'Chỉ gửi AckExplicit về Broker sau khi đã COMMIT cả processed_events và trừ tồn kho.',
   },
   {
     id: 'processed',
     step: 3,
-    x: 480,
-    y: 250,
-    w: 168,
-    h: 52,
-    tag: 'TABLE',
+    cx: 558,
+    cy: 292,
+    shape: 'cylinder',
     title: 'processed_events',
-    subtitle: 'ON CONFLICT DO NOTHING',
+    subtitle: 'UNIQUE id',
     toneKey: 'green',
+    inspectNote: 'INSERT ... ON CONFLICT DO NOTHING trong cùng TX nghiệp vụ → chặn mọi duplicate / replay.',
   },
   {
     id: 'stock',
     step: 3,
-    x: 480,
-    y: 326,
-    w: 168,
-    h: 52,
-    tag: 'TABLE',
+    cx: 558,
+    cy: 376,
+    shape: 'cylinder',
     title: 'inventory',
-    subtitle: 'giữ hàng #8842',
+    subtitle: 'giữ hàng 1x',
     toneKey: 'green',
-    subtitleIsProse: true,
+    inspectNote: 'Cập nhật tồn kho chính xác đúng 1 lần cho đơn #8842 dù message đến hơn 1 lần.',
   },
 ];
 
@@ -178,64 +174,66 @@ const EDGES: FlowEdge[] = [
   {
     id: 'write-orders',
     step: 1,
-    d: 'M168,116 H208 Q216,116 216,108 V92 Q216,84 224,84 H235',
-    token: true,
+    d: 'M158,118 H188 Q196,118 196,110 V94 Q196,86 204,86 H262',
+    packetKind: 'write',
+    delayRatio: 0,
   },
   {
     id: 'write-outbox',
     step: 1,
-    d: 'M168,140 H208 Q216,140 216,148 V164 Q216,172 224,172 H235',
-    token: true,
+    d: 'M158,142 H188 Q196,142 196,150 V174 Q196,182 204,182 H262',
+    packetKind: 'write',
+    delayRatio: 0.12,
   },
   {
     id: 'poll',
     step: 2,
-    d: 'M404,160 H499',
-    token: true,
-    label: { text: 'POLL PENDING', x: 452, y: 150 },
+    d: 'M362,168 H500',
+    packetKind: 'message',
+    delayRatio: 0.25,
+    pill: { text: 'POLL PENDING', x: 432, y: 152, variant: 'info' },
   },
   {
     id: 'mark',
     step: 2,
-    d: 'M500,184 H405',
+    d: 'M500,192 H364',
     dashed: true,
-    label: { text: 'MARK PUBLISHED', x: 452, y: 202 },
+    pill: { text: 'MARK PUBLISHED', x: 432, y: 212, variant: 'neutral' },
   },
   {
     id: 'publish',
     step: 2,
-    d: 'M636,172 H715',
-    token: true,
-    label: { text: 'PUBLISH', x: 676, y: 162 },
+    d: 'M628,170 H730',
+    packetKind: 'request',
+    delayRatio: 0.5,
+    pill: { text: 'PUBLISH', x: 679, y: 154, variant: 'warn' },
   },
   {
     id: 'deliver',
     step: 3,
-    d: 'M784,200 V285',
-    token: true,
-    label: { text: 'AT-LEAST-ONCE', x: 836, y: 246 },
+    d: 'M794,218 V292',
+    packetKind: 'response',
+    delayRatio: 0.72,
+    pill: { text: 'AT-LEAST-ONCE', x: 860, y: 256, variant: 'success' },
   },
   {
     id: 'consume-dedupe',
     step: 3,
-    d: 'M716,302 H672 Q664,302 664,294 V284 Q664,276 656,276 H649',
-    token: true,
+    d: 'M730,322 H684 Q676,322 676,314 V300 Q676,292 668,292 H610',
+    packetKind: 'response',
+    delayRatio: 0.85,
   },
   {
     id: 'consume-stock',
     step: 3,
-    d: 'M716,326 H672 Q664,326 664,334 V344 Q664,352 656,352 H649',
+    d: 'M730,344 H684 Q676,344 676,352 V368 Q676,376 668,376 H610',
   },
 ];
 
-const STEP_BADGES: {
-  step: Exclude<OutboxFlowStep, 0>;
-  cx: number;
-  cy: number;
-}[] = [
-  { step: 1, cx: 214, cy: 29 },
-  { step: 2, cx: 622, cy: 158 },
-  { step: 3, cx: 470, cy: 231 },
+const STEP_BADGES: { step: Exclude<OutboxFlowStep, 0>; cx: number; cy: number }[] = [
+  { step: 1, cx: 218, cy: 30 },
+  { step: 2, cx: 626, cy: 132 },
+  { step: 3, cx: 460, cy: 244 },
 ];
 
 const CALLOUT_LINES = [
@@ -251,7 +249,11 @@ export const OutboxFlowDiagram: React.FC<{
 }> = ({ isDark, activeStep, onSelectStep }) => {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [focusLens, setFocusLens] = useState(false);
+  const [inspectedId, setInspectedId] = useState<string | null>(null);
   const palette = useMemo(() => getTalkDiagramPalette(isDark), [isDark]);
+  const { isPaused, replayTick, replay, togglePause } = useIsoPlayback(activeStep);
+
+  const inspected = inspectedId ? NODES.find((n) => n.id === inspectedId) ?? null : null;
 
   const isActive = (step: OutboxFlowStep) => activeStep === step;
   const opacityFor = (step: OutboxFlowStep) => {
@@ -265,338 +267,293 @@ export const OutboxFlowDiagram: React.FC<{
   });
 
   const marker = (id: string, color: string) => (
-    <marker id={`${SLUG}-${id}`} markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
-      <polygon points="0 0, 8 3, 0 6" fill={color} />
+    <marker id={`${SLUG}-${id}`} markerWidth="7" markerHeight="6" refX="6" refY="3" orient="auto">
+      <polygon points="0 0, 7 3, 0 6" fill={color} />
     </marker>
   );
 
   return (
-    <DiagramViewport
-      title="Transactional Outbox · 3 bước"
-      subtitle="1 ghi chung · 2 relay · 3 consumer idempotent"
-      exportSlug={SLUG}
-      isDark={isDark}
-      focusLens={focusLens}
-      onToggleFocusLens={() => setFocusLens((on) => !on)}
-      svgRef={svgRef}
-      minHeightClass="min-h-[280px]"
-      footerLeft="Bấm vào một bước trên sơ đồ để làm nổi bật · Ctrl+Cuộn để thu phóng"
-      footerRight={activeStep === 0 ? 'Toàn cảnh' : `Bước ${activeStep} / 3`}
-    >
-      <svg
-        ref={svgRef}
-        viewBox={`0 0 ${CANVAS_WIDTH} ${CANVAS_HEIGHT}`}
-        role="img"
-        aria-labelledby={`${SLUG}-title ${SLUG}-desc`}
-        className="w-full max-w-[980px] h-auto block"
-        style={{ maxHeight: 'max(300px, calc(100vh - 480px))' }}
+    <div className="flex-1 min-h-0 flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <IsoPacketLegend isDark={isDark} />
+        <IsoPlaybackControls isPaused={isPaused} onReplay={replay} onTogglePause={togglePause} />
+      </div>
+
+      <DiagramViewport
+        title="Transactional Outbox 2.5D · 3 bước"
+        subtitle="1 ghi chung · 2 relay · 3 consumer idempotent · Bấm vào khối để soi chi tiết"
+        exportSlug={SLUG}
+        isDark={isDark}
+        focusLens={focusLens}
+        onToggleFocusLens={() => setFocusLens((on) => !on)}
+        svgRef={svgRef}
+        minHeightClass="min-h-[275px]"
+        footerLeft="Bấm vào từng khối Isometric để soi vai trò & chọn bước · Phím R phát lại, Space tạm dừng"
+        footerRight={activeStep === 0 ? 'Toàn cảnh' : `Bước ${activeStep} / 3`}
       >
-        <title id={`${SLUG}-title`}>Transactional Outbox: đơn #8842 đi từ Order DB tới Inventory</title>
-        <desc id={`${SLUG}-desc`}>
-          Order Service ghi bảng orders và outbox trong một transaction; Relay đọc outbox, publish lên Message Broker
-          rồi đánh dấu đã gửi; Inventory Service ghi processed_events và trừ tồn kho trong một transaction rồi mới ACK.
-        </desc>
-        <defs>
-          {marker('arrow-ink', palette.inkStroke)}
-          {marker('arrow-link', palette.link)}
-        </defs>
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${CANVAS_WIDTH} ${CANVAS_HEIGHT}`}
+          role="img"
+          aria-labelledby={`${SLUG}-title ${SLUG}-desc`}
+          className="w-full max-w-[980px] h-auto block"
+          style={{ maxHeight: 'max(295px, calc(100vh - 465px))' }}
+        >
+          <title id={`${SLUG}-title`}>Transactional Outbox 2.5D: đơn #8842 đi từ Order DB tới Inventory</title>
+          <desc id={`${SLUG}-desc`}>
+            Order Service ghi bảng orders và outbox trong một transaction; Relay đọc outbox, publish lên Message Broker
+            rồi đánh dấu đã gửi; Inventory Service ghi processed_events và trừ tồn kho trong một transaction rồi mới ACK.
+          </desc>
+          <defs>
+            <IsometricSvgDefs idPrefix="obflow" isDark={isDark} />
+            {marker('arrow-ink', palette.inkStroke)}
+            {marker('arrow-link', palette.link)}
+          </defs>
 
-        <g data-export-bg="true">
-          <TactileSvgStageBackdrop idPrefix="obflow" width={CANVAS_WIDTH} height={CANVAS_HEIGHT} palette={palette} />
-        </g>
+          <g data-export-bg="true" onClick={() => setInspectedId(null)}>
+            <TactileSvgStageBackdrop idPrefix="obflow" width={CANVAS_WIDTH} height={CANVAS_HEIGHT} palette={palette} />
+          </g>
 
-        {ZONES.map((zone) => {
-          const active = isActive(zone.step);
-          return (
-            <g key={zone.label} opacity={opacityFor(zone.step)} {...selectableProps(zone.step)}>
-              <rect
-                x={zone.x}
-                y={zone.y}
-                width={zone.w}
-                height={zone.h}
-                rx="10"
-                fill={active ? palette.successWash : palette.frameFill}
-                fillOpacity={active ? 0.86 : 0.52}
-                stroke={palette.success}
-                strokeOpacity={active ? 1 : 0.72}
-                strokeWidth={active ? 1.8 : 1.3}
-                strokeDasharray="6 4"
-              />
-              <text
-                x={zone.x + 28}
-                y={zone.y + 13}
-                fill={palette.success}
-                fontSize="8.5"
-                fontWeight="700"
-                fontFamily={MONO_FONT}
-                letterSpacing="0.1em"
-              >
-                {zone.label}
-              </text>
-            </g>
-          );
-        })}
-
-        {EDGES.map((edge) => {
-          const active = isActive(edge.step);
-          const color = active ? palette.link : palette.inkStroke;
-          return (
-            <g key={edge.id} opacity={opacityFor(edge.step)} {...selectableProps(edge.step)}>
-              <path
-                d={edge.d}
-                fill="none"
-                stroke={color}
-                strokeWidth={active ? 2.1 : 1.5}
-                strokeDasharray={edge.dashed ? '5 4' : undefined}
-                markerEnd={`url(#${SLUG}-arrow-${active ? 'link' : 'ink'})`}
-              />
-              {active && edge.token && (
-                <circle
-                  r="4"
-                  fill={palette.link}
-                  stroke={palette.paper}
-                  strokeWidth="1.2"
-                  aria-hidden="true"
-                  className="motion-reduce:hidden"
+          {ZONES.map((zone) => {
+            const active = isActive(zone.step);
+            return (
+              <g key={zone.label} opacity={opacityFor(zone.step)} {...selectableProps(zone.step)}>
+                <rect
+                  x={zone.x}
+                  y={zone.y}
+                  width={zone.w}
+                  height={zone.h}
+                  rx="10"
+                  fill={active ? palette.successWash : palette.frameFill}
+                  fillOpacity={active ? 0.86 : 0.52}
+                  stroke={palette.success}
+                  strokeOpacity={active ? 1 : 0.72}
+                  strokeWidth={active ? 1.8 : 1.3}
+                  strokeDasharray="6 4"
+                />
+                <text
+                  x={zone.x + 28}
+                  y={zone.y + 15}
+                  fill={palette.success}
+                  fontSize="8.3"
+                  fontWeight="700"
+                  fontFamily={MONO_FONT}
+                  letterSpacing="0.09em"
                 >
-                  <animateMotion dur="1.6s" repeatCount="indefinite" path={edge.d} />
-                </circle>
-              )}
-              {edge.label && (
-                <>
-                  <rect
-                    x={edge.label.x - (monoTextWidth(edge.label.text, ARROW_LABEL_SIZE) + 12) / 2}
-                    y={edge.label.y - 10.5}
-                    width={monoTextWidth(edge.label.text, ARROW_LABEL_SIZE) + 12}
-                    height="14.5"
-                    rx="3"
-                    fill={palette.paper}
-                    stroke={palette.rule}
-                    strokeWidth="0.7"
+                  {zone.label}
+                </text>
+              </g>
+            );
+          })}
+
+          {EDGES.map((edge) => {
+            const active = isActive(edge.step);
+            const showPacket = Boolean(edge.packetKind) && (activeStep === 0 || active);
+            const color = active ? palette.link : palette.inkStroke;
+            return (
+              <g key={edge.id} opacity={opacityFor(edge.step)} {...selectableProps(edge.step)}>
+                <path
+                  d={edge.d}
+                  fill="none"
+                  stroke={color}
+                  strokeWidth={active ? 2.2 : 1.7}
+                  strokeDasharray={edge.dashed ? '5 4' : undefined}
+                  markerEnd={`url(#${SLUG}-arrow-${active ? 'link' : 'ink'})`}
+                />
+                {showPacket && edge.packetKind && (
+                  <IsometricPacket
+                    path={edge.d}
+                    kind={edge.packetKind}
+                    durationMs={active ? 1400 : 2050}
+                    delayRatio={edge.delayRatio ?? 0}
+                    isPaused={isPaused}
+                    replayTick={replayTick}
+                    isDark={isDark}
                   />
-                  <text
-                    x={edge.label.x}
-                    y={edge.label.y}
-                    textAnchor="middle"
-                    fill={active ? palette.link : palette.ink}
-                    fontSize={ARROW_LABEL_SIZE}
-                    fontWeight="700"
-                    fontFamily={MONO_FONT}
-                    letterSpacing="0.04em"
-                  >
-                    {edge.label.text}
-                  </text>
-                </>
-              )}
-            </g>
-          );
-        })}
+                )}
+                {edge.pill && (
+                  <IsoFloatingPill
+                    x={edge.pill.x}
+                    y={edge.pill.y}
+                    text={edge.pill.text}
+                    variant={edge.pill.variant ?? 'neutral'}
+                    palette={palette}
+                    isDark={isDark}
+                  />
+                )}
+              </g>
+            );
+          })}
 
-        <g opacity={activeStep === 0 || activeStep === 2 || activeStep === 3 ? 1 : 0.3} aria-hidden="true">
-          <rect
-            x="194"
-            y="278"
-            width="240"
-            height="74"
-            rx="8"
-            transform="translate(2 3)"
-            fill={palette.dropShadow}
-            opacity={palette.dropShadowOpacity * 0.75}
-          />
-          <rect
-            x="194"
-            y="278"
-            width="240"
-            height="74"
-            rx="8"
-            fill={palette.tones.yellow.fill}
-            stroke={palette.tones.yellow.stroke}
-            strokeWidth="1.4"
-            strokeDasharray="5 3"
-          />
-          {CALLOUT_LINES.map((line, idx) => (
-            <text
-              key={line}
-              x="422"
-              y={300 + idx * 18}
-              textAnchor="end"
-              fill={palette.ink}
-              fontSize="11.5"
-              fontStyle="italic"
-              fontWeight="500"
-              fontFamily={SANS_FONT}
-            >
-              {line}
-            </text>
-          ))}
-          <path
-            d="M434,296 Q450,292 452,216"
-            fill="none"
-            stroke={palette.inkStroke}
-            strokeOpacity="0.65"
-            strokeWidth="1.2"
-            strokeDasharray="4 3"
-          />
-          <circle cx="452" cy="214" r="2.5" fill={palette.inkStroke} />
-        </g>
-
-        {NODES.map((node) => {
-          const active = isActive(node.step);
-          const centerX = node.x + node.w / 2;
-          const tagWidth = monoTextWidth(node.tag, 7) + 10;
-          const tone = palette.tones[node.toneKey];
-          return (
-            <g key={node.id} opacity={opacityFor(node.step)} {...selectableProps(node.step)}>
-              <rect
-                x={node.x}
-                y={node.y}
-                width={node.w}
-                height={node.h}
-                rx="6"
-                transform="translate(2 3)"
-                fill={palette.dropShadow}
-                opacity={palette.dropShadowOpacity}
-              />
-              <rect
-                x={node.x}
-                y={node.y}
-                width={node.w}
-                height={node.h}
-                rx="6"
-                fill={tone.fill}
-                stroke={active ? palette.inkStrokeOn : tone.stroke}
-                strokeWidth={active ? 2.1 : 1.8}
-              />
-              <rect
-                x={node.x + 8}
-                y={node.y + 6}
-                width={tagWidth}
-                height="13"
-                rx="3"
-                fill={tone.badgeBg}
-                stroke={tone.stroke}
-                strokeOpacity="0.35"
-                strokeWidth="0.9"
-              />
+          {/* Editorial Callout Note */}
+          <g opacity={activeStep === 0 || activeStep === 2 || activeStep === 3 ? 1 : 0.3} aria-hidden="true">
+            <rect
+              x="166"
+              y="294"
+              width="246"
+              height="74"
+              rx="8"
+              transform="translate(2 3)"
+              fill={palette.dropShadow}
+              opacity={palette.dropShadowOpacity * 0.75}
+            />
+            <rect
+              x="166"
+              y="294"
+              width="246"
+              height="74"
+              rx="8"
+              fill={palette.tones.yellow.fill}
+              stroke={palette.tones.yellow.stroke}
+              strokeWidth="1.4"
+              strokeDasharray="5 3"
+            />
+            {CALLOUT_LINES.map((line, idx) => (
               <text
-                x={node.x + 8 + tagWidth / 2}
-                y={node.y + 15}
-                textAnchor="middle"
-                fill={tone.ink}
-                fontSize="7"
-                fontWeight="700"
-                fontFamily={MONO_FONT}
-                letterSpacing="0.08em"
-              >
-                {node.tag}
-              </text>
-              <text
-                x={centerX}
-                y={node.y + node.h - 21}
-                textAnchor="middle"
+                key={line}
+                x="400"
+                y={316 + idx * 18}
+                textAnchor="end"
                 fill={palette.ink}
-                fontSize="12.5"
-                fontWeight="700"
+                fontSize="11.2"
+                fontStyle="italic"
+                fontWeight="500"
                 fontFamily={SANS_FONT}
               >
-                {node.title}
+                {line}
               </text>
-              <text
-                x={centerX}
-                y={node.y + node.h - 7.5}
-                textAnchor="middle"
-                fill={tone.ink}
-                fontSize="9"
-                fontWeight="600"
-                fontFamily={node.subtitleIsProse ? SANS_FONT : MONO_FONT}
-              >
-                {node.subtitle}
-              </text>
-            </g>
-          );
-        })}
+            ))}
+            <path
+              d="M412,310 Q432,304 432,226"
+              fill="none"
+              stroke={palette.inkStroke}
+              strokeOpacity="0.65"
+              strokeWidth="1.2"
+              strokeDasharray="4 3"
+            />
+            <circle cx="432" cy="224" r="2.5" fill={palette.inkStroke} />
+          </g>
 
-        {STEP_BADGES.map((badge) => {
-          const active = isActive(badge.step);
-          return (
-            <g key={badge.step} opacity={opacityFor(badge.step)} {...selectableProps(badge.step)}>
-              <circle
-                cx={badge.cx + 1.5}
-                cy={badge.cy + 2}
-                r="9.5"
-                fill={palette.dropShadow}
-                opacity={palette.dropShadowOpacity}
-              />
-              <circle
-                cx={badge.cx}
-                cy={badge.cy}
-                r="9.5"
-                fill={active ? palette.tones.green.badgeBg : palette.paper}
-                stroke={active ? palette.inkStrokeOn : palette.inkStroke}
-                strokeWidth="1.6"
-              />
-              <text
-                x={badge.cx}
-                y={badge.cy + 3.5}
-                textAnchor="middle"
-                fill={active ? palette.tones.green.ink : palette.ink}
-                fontSize="10"
-                fontWeight="700"
-                fontFamily={MONO_FONT}
-              >
-                {badge.step}
-              </text>
-            </g>
-          );
-        })}
+          {/* True Isometric 2:1 Nodes */}
+          {NODES.map((node) => {
+            const active = isActive(node.step);
+            const selected = inspectedId === node.id;
+            const handleNodeClick = () => {
+              setInspectedId((prev) => (prev === node.id ? null : node.id));
+              onSelectStep(node.step);
+            };
+            return (
+              <g key={node.id} opacity={opacityFor(node.step)} style={{ transition: 'opacity 180ms ease' }}>
+                {node.shape === 'cylinder' ? (
+                  <IsoCylinder25D
+                    idPrefix="obflow"
+                    cx={node.cx}
+                    cy={node.cy}
+                    rx={52}
+                    ry={14}
+                    bodyH={40}
+                    toneKey={node.toneKey}
+                    palette={palette}
+                    isDark={isDark}
+                    title={node.title}
+                    subtitle={node.subtitle}
+                    active={active}
+                    selected={selected}
+                    onClick={handleNodeClick}
+                  />
+                ) : (
+                  <IsoHexBlock
+                    idPrefix="obflow"
+                    cx={node.cx}
+                    cy={node.cy}
+                    rx={62}
+                    ry={35}
+                    depth={19}
+                    toneKey={node.toneKey}
+                    palette={palette}
+                    isDark={isDark}
+                    glyph={node.glyph}
+                    title={node.title}
+                    subtitle={node.subtitle}
+                    active={active}
+                    selected={selected}
+                    onClick={handleNodeClick}
+                  />
+                )}
+              </g>
+            );
+          })}
 
-        <g transform={`translate(0, ${LEGEND_Y})`}>
-          <rect x="0" y="0" width={CANVAS_WIDTH} height="32" fill={palette.paper} fillOpacity="0.86" />
-          <line x1="24" y1="0" x2={CANVAS_WIDTH - 24} y2="0" stroke={palette.rule} strokeWidth="0.9" />
-          <text x="28" y="22" fill={palette.muted} fontSize="8.5" fontWeight="700" fontFamily={MONO_FONT} letterSpacing="0.14em">
-            CHÚ GIẢI
-          </text>
-          <line
-            x1="112"
-            y1="19"
-            x2="144"
-            y2="19"
-            stroke={palette.inkStroke}
-            strokeWidth="1.6"
-            markerEnd={`url(#${SLUG}-arrow-ink)`}
-          />
-          <text x="154" y="22.5" fill={palette.muted} fontSize="10.5" fontFamily={SANS_FONT}>
-            Dữ liệu đi
-          </text>
-          <line
-            x1="280"
-            y1="19"
-            x2="312"
-            y2="19"
-            stroke={palette.inkStroke}
-            strokeWidth="1.6"
-            strokeDasharray="5 4"
-            markerEnd={`url(#${SLUG}-arrow-ink)`}
-          />
-          <text x="322" y="22.5" fill={palette.muted} fontSize="10.5" fontFamily={SANS_FONT}>
-            Cập nhật trạng thái
-          </text>
-          <rect
-            x="496"
-            y="11"
-            width="32"
-            height="16"
-            rx="4"
-            fill={palette.successWash}
-            stroke={palette.success}
-            strokeWidth="1.3"
-            strokeDasharray="6 4"
-          />
-          <text x="538" y="22.5" fill={palette.muted} fontSize="10.5" fontFamily={SANS_FONT}>
-            Cùng commit hoặc cùng rollback
-          </text>
-        </g>
-      </svg>
-    </DiagramViewport>
+          {/* Mini Pressure / Health Gauges */}
+          <g opacity={opacityFor(2)}>
+            <IsoMiniGauge x={552} y={104} percent={28} label="TX 0ms" level="good" palette={palette} isDark={isDark} />
+          </g>
+          <g opacity={opacityFor(3)}>
+            <IsoMiniGauge x={794} y={398} percent={16} label="0× dup" level="good" palette={palette} isDark={isDark} />
+          </g>
+
+          {STEP_BADGES.map((badge) => {
+            const active = isActive(badge.step);
+            return (
+              <g key={badge.step} opacity={opacityFor(badge.step)} {...selectableProps(badge.step)}>
+                <circle cx={badge.cx + 1.5} cy={badge.cy + 2} r="9.5" fill={palette.dropShadow} opacity={palette.dropShadowOpacity} />
+                <circle
+                  cx={badge.cx}
+                  cy={badge.cy}
+                  r="9.5"
+                  fill={active ? palette.tones.green.badgeBg : palette.paper}
+                  stroke={active ? palette.inkStrokeOn : palette.inkStroke}
+                  strokeWidth="1.6"
+                />
+                <text
+                  x={badge.cx}
+                  y={badge.cy + 3.5}
+                  textAnchor="middle"
+                  fill={active ? palette.tones.green.ink : palette.ink}
+                  fontSize="10"
+                  fontWeight="700"
+                  fontFamily={MONO_FONT}
+                >
+                  {badge.step}
+                </text>
+              </g>
+            );
+          })}
+
+          <g transform={`translate(0, ${LEGEND_Y})`}>
+            <rect x="0" y="0" width={CANVAS_WIDTH} height="34" fill={palette.paper} fillOpacity="0.9" />
+            <line x1="24" y1="0" x2={CANVAS_WIDTH - 24} y2="0" stroke={palette.rule} strokeWidth="0.9" />
+            <text x="28" y="22" fill={palette.muted} fontSize="8.5" fontWeight="700" fontFamily={MONO_FONT} letterSpacing="0.14em">
+              CHÚ GIẢI
+            </text>
+            <line x1="112" y1="19" x2="144" y2="19" stroke={palette.inkStroke} strokeWidth="1.6" markerEnd={`url(#${SLUG}-arrow-ink)`} />
+            <text x="154" y="22.5" fill={palette.muted} fontSize="10.5" fontFamily={SANS_FONT}>
+              Dữ liệu đi
+            </text>
+            <line x1="280" y1="19" x2="312" y2="19" stroke={palette.inkStroke} strokeWidth="1.6" strokeDasharray="5 4" markerEnd={`url(#${SLUG}-arrow-ink)`} />
+            <text x="322" y="22.5" fill={palette.muted} fontSize="10.5" fontFamily={SANS_FONT}>
+              Cập nhật trạng thái
+            </text>
+            <rect x="496" y="11" width="32" height="16" rx="4" fill={palette.successWash} stroke={palette.success} strokeWidth="1.3" strokeDasharray="6 4" />
+            <text x="538" y="22.5" fill={palette.muted} fontSize="10.5" fontFamily={SANS_FONT}>
+              Cùng commit hoặc cùng rollback
+            </text>
+          </g>
+        </svg>
+      </DiagramViewport>
+
+      {inspected && (
+        <div className="shrink-0 rounded-xl px-3.5 py-2 bg-[var(--green-tile)] border border-[var(--green-tile-line)] flex items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className="tactile-tag tactile-tag--mint font-mono text-[10px]">BƯỚC {inspected.step}</span>
+            <strong className="text-[var(--ink)]">{inspected.title}:</strong>
+            <span className="text-[var(--ink-2)]">{inspected.inspectNote}</span>
+          </div>
+          <button type="button" onClick={() => setInspectedId(null)} aria-label="Đóng" className="tactile-ghost p-1 cursor-pointer">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+    </div>
   );
 };

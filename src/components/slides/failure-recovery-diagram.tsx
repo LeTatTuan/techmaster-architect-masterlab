@@ -2,31 +2,39 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  *
- * Slide 06 (Outbox v2): Minimal-text interactive SVG diagram for Failure & Recovery.
- * Tactile 2D Editorial SVG topology showing 5 real-world fault scenarios:
- *   1. Crash (Relay crash -> Lease expiry -> Reclaim)
- *   2. Timeout (Publish/ACK timeout -> Bounded deadline, API DB pool isolated)
- *   3. Broker Down (Broker offline -> Outbox DB buffers safely -> Auto-drain)
- *   4. Poison (Invalid schema -> Durable Quarantine BEFORE msg.term())
- *   5. Replay (Archive Replay day 45 -> Consumer Inbox blocks 2x side-effect)
+ * Slide 06 (Outbox v2): True Isometric 2:1 interactive SVG diagram for Failure & Recovery.
+ * Pure SVG (zero <foreignObject>) showing 5 real-world fault scenarios:
+ *   1. Crash · 2. Timeout · 3. Broker Down · 4. Poison · 5. Replay
+ * Features IsoHexBlock + IsoCylinder25D, Floating Pills, dynamic Mini Load Gauges,
+ * Click-to-Inspect node detail bar, and requestAnimationFrame packets (R / Space).
  */
 
 import React, { useMemo, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Eye, EyeOff, PlayCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Eye, EyeOff, PlayCircle, X } from 'lucide-react';
 import { DiagramViewport } from '../diagrams/DiagramViewport';
 import { TactileSvgStageBackdrop } from './tactile-svg-stage-backdrop';
 import {
   DiagramToneKey,
   MONO_FONT,
-  SANS_FONT,
   getTalkDiagramPalette,
-  monoTextWidth,
 } from './talk-diagram-palette';
+import {
+  IsoCylinder25D,
+  IsoFloatingPill,
+  IsoGlyphKind,
+  IsoHexBlock,
+  IsoMiniGauge,
+  IsoPacketLegend,
+  IsoPlaybackControls,
+  IsometricPacket,
+  IsometricSvgDefs,
+  useIsoPlayback,
+} from './isometric-svg-primitives';
 
 export type FailureScenarioKey = 'crash' | 'timeout' | 'broker_down' | 'poison' | 'replay';
 
 const CANVAS_WIDTH = 960;
-const CANVAS_HEIGHT = 336;
+const CANVAS_HEIGHT = 382;
 const SLUG = 'talk-outbox-recovery';
 
 interface ScenarioConfig {
@@ -51,8 +59,8 @@ const SCENARIOS: Record<FailureScenarioKey, ScenarioConfig> = {
     activeNodeIds: ['outbox', 'relay', 'standby', 'broker'],
     badgeOverrides: {
       relay: '✕ OOM / KILLED',
-      standby: '✓ RECLAIM (30s)',
-      outbox: 'GIỮ BỀN TRÊN ĐĨA',
+      standby: '✓ RECLAIM 30s',
+      outbox: 'DURABLE',
     },
   },
   timeout: {
@@ -63,9 +71,9 @@ const SCENARIOS: Record<FailureScenarioKey, ScenarioConfig> = {
     dangerNodeIds: ['broker'],
     activeNodeIds: ['api', 'outbox', 'relay', 'standby', 'broker'],
     badgeOverrides: {
-      api: '✓ 200 OK (TÁCH BIỆT)',
+      api: '✓ 200 OK',
       broker: '⚠ LAG / TIMEOUT',
-      standby: 'RETRY + BACKOFF',
+      standby: 'BACKOFF RETRY',
     },
     demoScenarioId: 'gd2_pool_exhaust',
     demoTitle: 'So sánh: Cạn DB Pool khi publish nằm trong TX',
@@ -78,9 +86,9 @@ const SCENARIOS: Record<FailureScenarioKey, ScenarioConfig> = {
     dangerNodeIds: ['broker'],
     activeNodeIds: ['api', 'outbox', 'relay', 'broker'],
     badgeOverrides: {
-      api: '✓ VẪN NHẬN ĐƠN',
+      api: '✓ NHẬN ĐƠN',
       outbox: 'BUFFER BACKLOG',
-      relay: 'CHỜ BROKER HỒI',
+      relay: 'CHỜ BROKER',
       broker: '✕ OFFLINE',
     },
     demoScenarioId: 'gd5_stress_all',
@@ -94,8 +102,8 @@ const SCENARIOS: Record<FailureScenarioKey, ScenarioConfig> = {
     dangerNodeIds: ['consumer'],
     activeNodeIds: ['broker', 'consumer', 'quarantine'],
     badgeOverrides: {
-      consumer: '✕ INVALID SCHEMA',
-      quarantine: '✓ LƯU TRƯỚC TERM()',
+      consumer: '✕ BAD SCHEMA',
+      quarantine: '✓ TRƯỚC TERM()',
     },
     demoScenarioId: 'gd4_poison',
     demoTitle: 'Poison Event gây tắc hàng đợi / mất dữ liệu',
@@ -108,9 +116,9 @@ const SCENARIOS: Record<FailureScenarioKey, ScenarioConfig> = {
     dangerNodeIds: [],
     activeNodeIds: ['archive', 'broker', 'consumer', 'inbox'],
     badgeOverrides: {
-      archive: 'REPLAY NGÀY 45',
-      broker: 'GỬI LẠI EVENT CŨ',
-      inbox: '✓ ĐÃ XỬ LÝ (0x)',
+      archive: 'REPLAY D+45',
+      broker: 'REDELIVER',
+      inbox: '✓ SKIP (0x)',
     },
     demoScenarioId: 'gd4_double_charge',
     demoTitle: 'Replay / Redeliver gây trừ tiền kép nếu thiếu Inbox',
@@ -119,29 +127,29 @@ const SCENARIOS: Record<FailureScenarioKey, ScenarioConfig> = {
 
 interface RecoveryNodeSpec {
   id: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  tag: string;
+  cx: number;
+  cy: number;
+  shape: 'hex' | 'cylinder';
+  glyph?: IsoGlyphKind;
   title: string;
   defaultSub: string;
   roleTone: DiagramToneKey;
+  inspectNote: string;
 }
 
 const TOP_NODES: readonly RecoveryNodeSpec[] = [
-  { id: 'api', x: 24, y: 72, w: 132, h: 64, tag: 'API', title: 'Order API', defaultSub: 'POST /orders', roleTone: 'blue' },
-  { id: 'outbox', x: 204, y: 72, w: 140, h: 64, tag: 'DB', title: 'Outbox DB', defaultSub: 'orders + outbox', roleTone: 'purple' },
-  { id: 'relay', x: 392, y: 72, w: 136, h: 64, tag: 'WORKER', title: 'Relay', defaultSub: 'publish ngoài TX', roleTone: 'yellow' },
-  { id: 'broker', x: 576, y: 72, w: 140, h: 64, tag: 'BROKER', title: 'Broker', defaultSub: 'NATS / Kafka', roleTone: 'orange' },
-  { id: 'consumer', x: 764, y: 72, w: 172, h: 64, tag: 'CONSUMER', title: 'Consumer', defaultSub: 'Inventory / Billing', roleTone: 'green' },
+  { id: 'api', cx: 88, cy: 108, shape: 'hex', glyph: 'server', title: 'Order API', defaultSub: 'POST /orders', roleTone: 'blue', inspectNote: 'Ghi orders + outbox cục bộ, không gọi mạng tới Broker nên luôn tách biệt khỏi lag/down.' },
+  { id: 'outbox', cx: 266, cy: 112, shape: 'cylinder', title: 'Outbox DB', defaultSub: 'orders + outbox', roleTone: 'purple', inspectNote: 'Vùng đệm bền trên đĩa — giữ backlog khi Broker sập hoặc Relay chết.' },
+  { id: 'relay', cx: 454, cy: 108, shape: 'hex', glyph: 'relay', title: 'Relay', defaultSub: 'outside TX', roleTone: 'yellow', inspectNote: 'Claim dòng outbox bằng SKIP LOCKED + Lease 30s + claim_generation rồi mới publish.' },
+  { id: 'broker', cx: 644, cy: 108, shape: 'hex', glyph: 'broker', title: 'Broker', defaultSub: 'NATS / Kafka', roleTone: 'orange', inspectNote: 'Nhận message kèm Nats-Msg-Id và phát at-least-once sang Consumer.' },
+  { id: 'consumer', cx: 846, cy: 108, shape: 'hex', glyph: 'consumer', title: 'Consumer', defaultSub: 'Inv / Billing', roleTone: 'green', inspectNote: 'Phân loại lỗi 5 nhóm, ghi Inbox cùng TX nghiệp vụ và chỉ ACK sau khi COMMIT.' },
 ];
 
 const BOTTOM_NODES: readonly RecoveryNodeSpec[] = [
-  { id: 'standby', x: 392, y: 224, w: 136, h: 60, tag: 'RECOVERY', title: 'Standby / Retry', defaultSub: 'Lease 30s · Backoff', roleTone: 'yellow' },
-  { id: 'archive', x: 576, y: 224, w: 140, h: 60, tag: 'ARCHIVE', title: 'Archive Store', defaultSub: 'Replay 90 ngày', roleTone: 'purple' },
-  { id: 'inbox', x: 728, y: 224, w: 104, h: 60, tag: 'INBOX', title: 'Inbox', defaultSub: 'UNIQUE id', roleTone: 'green' },
-  { id: 'quarantine', x: 844, y: 224, w: 104, h: 60, tag: 'DLQ', title: 'Quarantine', defaultSub: 'trước Term()', roleTone: 'purple' },
+  { id: 'standby', cx: 454, cy: 282, shape: 'hex', glyph: 'shield', title: 'Standby', defaultSub: 'Lease 30s', roleTone: 'yellow', inspectNote: 'Tự động reclaim các dòng quá hạn locked_until với claim_generation mới hoặc retry có backoff.' },
+  { id: 'archive', cx: 644, cy: 286, shape: 'cylinder', title: 'Archive', defaultSub: 'Replay 90d', roleTone: 'purple', inspectNote: 'Kho lưu trữ dài hạn cho phép vận hành Replay lại sự kiện lịch sử trong 90 ngày.' },
+  { id: 'inbox', cx: 786, cy: 286, shape: 'cylinder', title: 'Inbox', defaultSub: 'UNIQUE id', roleTone: 'green', inspectNote: 'processed_events giữ tối thiểu 90 ngày (≥ Replay Horizon) để chặn trừ tiền/trừ kho kép.' },
+  { id: 'quarantine', cx: 896, cy: 286, shape: 'cylinder', title: 'Quarantine', defaultSub: 'before Term', roleTone: 'purple', inspectNote: 'Lưu bền payload lỗi vĩnh viễn (idempotent) TRƯỚC khi gọi msg.term() để mở tắc hàng đợi.' },
 ];
 
 export const FailureRecoveryDiagram: React.FC<{
@@ -152,64 +160,31 @@ export const FailureRecoveryDiagram: React.FC<{
   const [scenario, setScenario] = useState<FailureScenarioKey>('crash');
   const [focusLens, setFocusLens] = useState(false);
   const [showCue, setShowCue] = useState(false);
+  const [inspectedId, setInspectedId] = useState<string | null>(null);
 
   const palette = useMemo(() => getTalkDiagramPalette(isDark), [isDark]);
   const cfg = SCENARIOS[scenario];
+  const { isPaused, replayTick, replay, togglePause } = useIsoPlayback(scenario);
+
+  const inspected = inspectedId
+    ? [...TOP_NODES, ...BOTTOM_NODES].find((n) => n.id === inspectedId) ?? null
+    : null;
 
   const marker = (id: string, color: string) => (
-    <marker id={`${SLUG}-${id}`} markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
-      <polygon points="0 0, 8 3, 0 6" fill={color} />
+    <marker id={`${SLUG}-${id}`} markerWidth="7" markerHeight="6" refX="6" refY="3" orient="auto">
+      <polygon points="0 0, 7 3, 0 6" fill={color} />
     </marker>
   );
 
-  const renderEdgeLabel = (text: string, x: number, y: number, color: string) => {
-    const w = monoTextWidth(text, 8.5) + 12;
-    return (
-      <g>
-        <rect
-          x={x - w / 2}
-          y={y - 10}
-          width={w}
-          height="14"
-          rx="3"
-          fill={palette.paper}
-          stroke={palette.rule}
-          strokeWidth="0.7"
-        />
-        <text
-          x={x}
-          y={y}
-          textAnchor="middle"
-          fill={color}
-          fontSize="8.5"
-          fontWeight="700"
-          fontFamily={MONO_FONT}
-        >
-          {text}
-        </text>
-      </g>
-    );
-  };
-
-  const renderBox = (node: RecoveryNodeSpec) => {
+  const renderNode = (node: RecoveryNodeSpec) => {
     const isDanger = cfg.dangerNodeIds.includes(node.id);
     const isActive = cfg.activeNodeIds.includes(node.id);
-    const dimmed = !isActive;
+    const isSelected = inspectedId === node.id;
+    const dimmed = !isActive && !isSelected;
     const opacity = dimmed ? (focusLens ? 0.16 : 0.36) : 1;
 
     const toneKey: DiagramToneKey = isDanger ? 'red' : isActive ? node.roleTone : 'slab';
-    const tone = palette.tones[toneKey];
-    const stroke = isDanger ? palette.danger : isActive ? tone.stroke : palette.rule;
     const sub = cfg.badgeOverrides[node.id] ?? node.defaultSub;
-    const subColor = isDanger
-      ? palette.tones.red.ink
-      : cfg.badgeOverrides[node.id]
-      ? palette.tones.green.ink
-      : isActive
-      ? tone.ink
-      : palette.muted;
-    const cx = node.x + node.w / 2;
-    const tagW = monoTextWidth(node.tag, 7) + 10;
 
     return (
       <g
@@ -218,102 +193,55 @@ export const FailureRecoveryDiagram: React.FC<{
         data-focus-dim={dimmed ? 'true' : undefined}
         style={{ transition: 'opacity 180ms ease' }}
       >
-        {/* Hard-offset tactile shadow */}
-        <rect
-          x={node.x}
-          y={node.y}
-          width={node.w}
-          height={node.h}
-          rx="7"
-          transform="translate(2 3)"
-          fill={palette.dropShadow}
-          opacity={dimmed ? palette.dropShadowOpacity * 0.45 : palette.dropShadowOpacity}
-        />
-
-        {/* Pastel node body */}
-        <rect
-          x={node.x}
-          y={node.y}
-          width={node.w}
-          height={node.h}
-          rx="7"
-          fill={tone.fill}
-          stroke={stroke}
-          strokeWidth={isDanger || isActive ? 1.8 : 1.2}
-          strokeDasharray={isDanger ? '5 3' : undefined}
-        />
-
-        {/* Role tag pill */}
-        <rect
-          x={node.x + 8}
-          y={node.y + 6}
-          width={tagW}
-          height="13"
-          rx="2.5"
-          fill={tone.badgeBg}
-          stroke={tone.stroke}
-          strokeOpacity="0.45"
-          strokeWidth="0.8"
-        />
-        <text
-          x={node.x + 8 + tagW / 2}
-          y={node.y + 15}
-          textAnchor="middle"
-          fill={tone.ink}
-          fontSize="7"
-          fontWeight="700"
-          fontFamily={MONO_FONT}
-          letterSpacing="0.06em"
-        >
-          {node.tag}
-        </text>
-
-        {/* Title (Be Vietnam Pro) */}
-        <text
-          x={cx}
-          y={node.y + node.h - 21}
-          textAnchor="middle"
-          fill={palette.ink}
-          fontSize="12"
-          fontWeight="700"
-          fontFamily={SANS_FONT}
-        >
-          {node.title}
-        </text>
-
-        {/* Status / Technical subtitle (JetBrains Mono) */}
-        <text
-          x={cx}
-          y={node.y + node.h - 7}
-          textAnchor="middle"
-          fill={subColor}
-          fontSize="8.5"
-          fontWeight="700"
-          fontFamily={MONO_FONT}
-        >
-          {sub}
-        </text>
+        {node.shape === 'cylinder' ? (
+          <IsoCylinder25D
+            idPrefix="frd"
+            cx={node.cx}
+            cy={node.cy}
+            rx={42}
+            ry={13}
+            bodyH={38}
+            toneKey={toneKey}
+            palette={palette}
+            isDark={isDark}
+            title={node.title}
+            subtitle={sub}
+            alert={isDanger}
+            active={isActive && !isDanger}
+            selected={isSelected}
+            dimmed={dimmed}
+            dashed={isDanger}
+            onClick={() => setInspectedId((prev) => (prev === node.id ? null : node.id))}
+          />
+        ) : (
+          <IsoHexBlock
+            idPrefix="frd"
+            cx={node.cx}
+            cy={node.cy}
+            rx={60}
+            ry={34}
+            depth={18}
+            toneKey={toneKey}
+            palette={palette}
+            isDark={isDark}
+            glyph={node.glyph}
+            title={node.title}
+            subtitle={sub}
+            alert={isDanger}
+            active={isActive && !isDanger}
+            selected={isSelected}
+            dimmed={dimmed}
+            dashed={isDanger}
+            onClick={() => setInspectedId((prev) => (prev === node.id ? null : node.id))}
+          />
+        )}
       </g>
     );
   };
 
-  const renderAnimatedDot = (path: string, color: string) => (
-    <circle
-      r="3.8"
-      fill={color}
-      stroke={palette.paper}
-      strokeWidth="1.2"
-      aria-hidden="true"
-      data-viewer-only="true"
-      className="motion-reduce:hidden"
-    >
-      <animateMotion dur="1.7s" repeatCount="indefinite" path={path} />
-    </circle>
-  );
-
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2.5">
-      {/* Top 5-Scenario Selector */}
+    <div className="flex-1 min-h-0 flex flex-col gap-2">
+      {/* Top 5-Scenario Selector + Playback Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div role="tablist" aria-label="5 kịch bản sự cố và phục hồi" className="flex flex-wrap items-center gap-1.5">
           {(['crash', 'timeout', 'broker_down', 'poison', 'replay'] as const).map((key) => {
@@ -325,8 +253,11 @@ export const FailureRecoveryDiagram: React.FC<{
                 type="button"
                 role="tab"
                 aria-selected={isSelected}
-                onClick={() => setScenario(key)}
-                className={`px-3 py-1.5 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] ${
+                onClick={() => {
+                  setScenario(key);
+                  setInspectedId(null);
+                }}
+                className={`px-3 py-1.5 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] ${
                   isSelected ? 'tactile-pop' : 'tactile-ghost'
                 }`}
               >
@@ -342,12 +273,13 @@ export const FailureRecoveryDiagram: React.FC<{
           })}
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <IsoPlaybackControls isPaused={isPaused} onReplay={replay} onTogglePause={togglePause} />
           {cfg.demoScenarioId && cfg.demoTitle && onOpenDemo && (
             <button
               type="button"
               onClick={() => onOpenDemo(cfg.demoScenarioId!, cfg.demoTitle!)}
-              className="tactile-ghost px-2.5 py-1.5 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)]"
+              className="tactile-ghost px-2.5 py-1 text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)]"
             >
               <PlayCircle className="w-3.5 h-3.5 text-[var(--green-ink)]" />
               <span>Xem mô phỏng</span>
@@ -357,7 +289,7 @@ export const FailureRecoveryDiagram: React.FC<{
             type="button"
             onClick={() => setShowCue((v) => !v)}
             aria-pressed={showCue}
-            className={`px-2.5 py-1.5 text-xs inline-flex items-center gap-1 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] ${
+            className={`px-2.5 py-1 text-xs inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] ${
               showCue ? 'tactile-pop' : 'tactile-ghost'
             }`}
           >
@@ -367,18 +299,18 @@ export const FailureRecoveryDiagram: React.FC<{
         </div>
       </div>
 
-      {/* Main End-to-End SVG Recovery Topology */}
+      {/* Main End-to-End True Isometric 2:1 SVG Recovery Topology */}
       <div className="flex-1 min-h-0 flex flex-col">
         <DiagramViewport
           title={cfg.title}
-          subtitle="Sơ đồ phục hồi tự động theo 5 kịch bản sự cố"
+          subtitle="Sơ đồ 2.5D tự phục hồi · Bấm vào bất kỳ khối nào để soi vai trò"
           exportSlug={`${SLUG}-${scenario}`}
           isDark={isDark}
           focusLens={focusLens}
           onToggleFocusLens={() => setFocusLens((on) => !on)}
           svgRef={svgRef}
-          minHeightClass="min-h-[240px]"
-          footerLeft="Bấm 1–5 phía trên để xem luồng lỗi (đỏ) và đường tự hồi phục (xanh)"
+          minHeightClass="min-h-[250px]"
+          footerLeft="Bấm 1–5 phía trên để xem luồng lỗi (đỏ) & tự phục hồi (xanh) · Phím R phát lại, Space tạm dừng"
           footerRight={cfg.tabLabel}
         >
           <svg
@@ -387,12 +319,13 @@ export const FailureRecoveryDiagram: React.FC<{
             role="img"
             aria-labelledby={`${SLUG}-title ${SLUG}-desc`}
             className="w-full max-w-[960px] h-auto block"
-            style={{ maxHeight: 'max(255px, calc(100vh - 375px))' }}
+            style={{ maxHeight: 'max(265px, calc(100vh - 385px))' }}
           >
             <title id={`${SLUG}-title`}>{cfg.title}</title>
             <desc id={`${SLUG}-desc`}>{cfg.verdict}</desc>
 
             <defs>
+              <IsometricSvgDefs idPrefix="frd" isDark={isDark} />
               {marker('arrow-muted', palette.muted)}
               {marker('arrow-link', palette.link)}
               {marker('arrow-success', palette.success)}
@@ -400,28 +333,23 @@ export const FailureRecoveryDiagram: React.FC<{
               {marker('arrow-amber', palette.amber)}
             </defs>
 
-            <g data-export-bg="true">
-              <TactileSvgStageBackdrop
-                idPrefix="frd"
-                width={CANVAS_WIDTH}
-                height={CANVAS_HEIGHT}
-                palette={palette}
-              />
+            <g data-export-bg="true" onClick={() => setInspectedId(null)}>
+              <TactileSvgStageBackdrop idPrefix="frd" width={CANVAS_WIDTH} height={CANVAS_HEIGHT} palette={palette} />
             </g>
 
-            {/* Subtle Base Backbone Edges */}
+            {/* Base Backbone Edges */}
             {[
-              { id: 'e1', x1: 156, x2: 200 },
-              { id: 'e2', x1: 344, x2: 388 },
-              { id: 'e3', x1: 528, x2: 572 },
-              { id: 'e4', x1: 716, x2: 760 },
+              { id: 'e1', x1: 146, x2: 220 },
+              { id: 'e2', x1: 312, x2: 394 },
+              { id: 'e3', x1: 514, x2: 584 },
+              { id: 'e4', x1: 704, x2: 786 },
             ].map((edge) => (
               <line
                 key={edge.id}
                 x1={edge.x1}
-                y1="104"
+                y1="112"
                 x2={edge.x2}
-                y2="104"
+                y2="112"
                 stroke={palette.rule}
                 strokeWidth="1.5"
                 markerEnd={`url(#${SLUG}-arrow-muted)`}
@@ -431,228 +359,126 @@ export const FailureRecoveryDiagram: React.FC<{
             {/* ================= SCENARIO-SPECIFIC FLOW OVERLAYS ================= */}
             {scenario === 'crash' && (
               <g>
-                {/* Broken path through dead relay */}
-                <line
-                  x1="344"
-                  y1="104"
-                  x2="388"
-                  y2="104"
-                  stroke={palette.danger}
-                  strokeWidth="2.1"
-                  strokeDasharray="5 4"
-                  markerEnd={`url(#${SLUG}-arrow-danger)`}
-                />
-                {/* Recovery path: Outbox -> Standby -> Broker */}
-                <path
-                  d="M274,136 V246 Q274,254 282,254 H388"
-                  fill="none"
-                  stroke={palette.success}
-                  strokeWidth="2.2"
-                  markerEnd={`url(#${SLUG}-arrow-success)`}
-                />
-                {renderAnimatedDot('M274,136 V246 Q274,254 282,254 H388', palette.success)}
-                {renderEdgeLabel('HẾT LEASE 30s', 320, 240, palette.tones.green.ink)}
+                <line x1="312" y1="112" x2="394" y2="112" stroke={palette.danger} strokeWidth="2.1" strokeDasharray="5 4" markerEnd={`url(#${SLUG}-arrow-danger)`} />
+                <path d="M266,158 V276 Q266,284 274,284 H392" fill="none" stroke={palette.success} strokeWidth="2.2" markerEnd={`url(#${SLUG}-arrow-success)`} />
+                <IsometricPacket path="M266,158 V276 Q266,284 274,284 H392" kind="message" durationMs={1650} isPaused={isPaused} replayTick={replayTick} isDark={isDark} />
+                <IsoFloatingPill x={324} y={266} text="HẾT LEASE 30s" variant="success" palette={palette} isDark={isDark} />
 
-                <path
-                  d="M528,254 H544 Q552,254 552,246 V128 Q552,120 560,120 H572"
-                  fill="none"
-                  stroke={palette.success}
-                  strokeWidth="2.2"
-                  markerEnd={`url(#${SLUG}-arrow-success)`}
-                />
-                {renderAnimatedDot('M528,254 H544 Q552,254 552,246 V128 Q552,120 560,120 H572', palette.success)}
-                {renderEdgeLabel('GỬI LẠI AN TOÀN', 550, 184, palette.tones.green.ink)}
+                <path d="M514,284 H544 Q552,284 552,276 V134 Q552,126 560,126 H584" fill="none" stroke={palette.success} strokeWidth="2.2" markerEnd={`url(#${SLUG}-arrow-success)`} />
+                <IsometricPacket path="M514,284 H544 Q552,284 552,276 V134 Q552,126 560,126 H584" kind="response" durationMs={1650} delayRatio={0.45} isPaused={isPaused} replayTick={replayTick} isDark={isDark} />
+                <IsoFloatingPill x={552} y={204} text="RECLAIM + PUBLISH" variant="success" palette={palette} isDark={isDark} />
               </g>
             )}
 
             {scenario === 'timeout' && (
               <g>
-                {/* Healthy API -> Outbox */}
-                <line
-                  x1="156"
-                  y1="104"
-                  x2="200"
-                  y2="104"
-                  stroke={palette.success}
-                  strokeWidth="2.2"
-                  markerEnd={`url(#${SLUG}-arrow-success)`}
-                />
-                {renderEdgeLabel('1 ACID TX', 178, 90, palette.tones.green.ink)}
-                {/* Slow / Timed out call Relay -> Broker */}
-                <line
-                  x1="528"
-                  y1="104"
-                  x2="572"
-                  y2="104"
-                  stroke={palette.danger}
-                  strokeWidth="2.2"
-                  strokeDasharray="5 4"
-                  markerEnd={`url(#${SLUG}-arrow-danger)`}
-                />
-                {renderEdgeLabel('TIMEOUT', 550, 88, palette.tones.red.ink)}
-                {/* Retry loop Relay <-> Standby */}
-                <path
-                  d="M444,136 V220"
-                  fill="none"
-                  stroke={palette.amber}
-                  strokeWidth="2"
-                  markerEnd={`url(#${SLUG}-arrow-amber)`}
-                />
-                <path
-                  d="M476,224 V140"
-                  fill="none"
-                  stroke={palette.link}
-                  strokeWidth="2"
-                  markerEnd={`url(#${SLUG}-arrow-link)`}
-                />
-                {renderAnimatedDot('M476,224 V140', palette.link)}
-                {renderEdgeLabel('BACKOFF RETRY', 460, 184, palette.amberInk)}
+                <line x1="146" y1="112" x2="220" y2="112" stroke={palette.success} strokeWidth="2.2" markerEnd={`url(#${SLUG}-arrow-success)`} />
+                <IsometricPacket path="M146,112 L220,112" kind="write" durationMs={1250} isPaused={isPaused} replayTick={replayTick} isDark={isDark} />
+                <IsoFloatingPill x={182} y={88} text="1 ACID TX" variant="success" palette={palette} isDark={isDark} />
+
+                <line x1="514" y1="112" x2="584" y2="112" stroke={palette.danger} strokeWidth="2.2" strokeDasharray="5 4" markerEnd={`url(#${SLUG}-arrow-danger)`} />
+                <IsoFloatingPill x={549} y={88} text="TIMEOUT" variant="danger" palette={palette} isDark={isDark} />
+
+                <path d="M438,158 V244" fill="none" stroke={palette.amber} strokeWidth="2" markerEnd={`url(#${SLUG}-arrow-amber)`} />
+                <path d="M470,248 V160" fill="none" stroke={palette.link} strokeWidth="2" markerEnd={`url(#${SLUG}-arrow-link)`} />
+                <IsometricPacket path="M470,248 V160" kind="message" durationMs={1500} isPaused={isPaused} replayTick={replayTick} isDark={isDark} />
+                <IsoFloatingPill x={454} y={204} text="BACKOFF RETRY" variant="warn" palette={palette} isDark={isDark} />
               </g>
             )}
 
             {scenario === 'broker_down' && (
               <g>
-                {/* Healthy API -> Outbox */}
-                <line
-                  x1="156"
-                  y1="104"
-                  x2="200"
-                  y2="104"
-                  stroke={palette.success}
-                  strokeWidth="2.4"
-                  markerEnd={`url(#${SLUG}-arrow-success)`}
-                />
-                {renderAnimatedDot('M156,104 L200,104', palette.success)}
-                {renderEdgeLabel('200 OK', 178, 90, palette.tones.green.ink)}
+                <line x1="146" y1="112" x2="220" y2="112" stroke={palette.success} strokeWidth="2.4" markerEnd={`url(#${SLUG}-arrow-success)`} />
+                <IsometricPacket path="M146,112 L220,112" kind="write" durationMs={1250} isPaused={isPaused} replayTick={replayTick} isDark={isDark} />
+                <IsoFloatingPill x={182} y={88} text="200 OK" variant="success" palette={palette} isDark={isDark} />
 
-                {/* Outbox -> Relay waiting */}
-                <line
-                  x1="344"
-                  y1="104"
-                  x2="388"
-                  y2="104"
-                  stroke={palette.link}
-                  strokeWidth="2"
-                  markerEnd={`url(#${SLUG}-arrow-link)`}
-                />
-
-                {/* Blocked Relay -> Broker */}
-                <line
-                  x1="528"
-                  y1="104"
-                  x2="572"
-                  y2="104"
-                  stroke={palette.danger}
-                  strokeWidth="2"
-                  strokeDasharray="4 4"
-                />
-                <circle cx="550" cy="104" r="10" fill={palette.paper} stroke={palette.danger} strokeWidth="1.8" />
-                <path
-                  d="M546,100 L554,108 M554,100 L546,108"
-                  stroke={palette.danger}
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-                {renderEdgeLabel('TỰ XẢ KHI HỒI', 550, 134, palette.tones.blue.ink)}
+                <line x1="312" y1="112" x2="394" y2="112" stroke={palette.link} strokeWidth="2" markerEnd={`url(#${SLUG}-arrow-link)`} />
+                <line x1="514" y1="112" x2="584" y2="112" stroke={palette.danger} strokeWidth="2" strokeDasharray="4 4" />
+                <circle cx="549" cy="112" r="10" fill={palette.paper} stroke={palette.danger} strokeWidth="1.8" />
+                <path d="M545,108 L553,116 M553,108 L545,116" stroke={palette.danger} strokeWidth="2" strokeLinecap="round" />
+                <IsoFloatingPill x={549} y={144} text="TỰ XẢ KHI HỒI" variant="info" palette={palette} isDark={isDark} />
               </g>
             )}
 
             {scenario === 'poison' && (
               <g>
-                {/* Poison event Broker -> Consumer */}
-                <line
-                  x1="716"
-                  y1="104"
-                  x2="760"
-                  y2="104"
-                  stroke={palette.danger}
-                  strokeWidth="2.2"
-                  markerEnd={`url(#${SLUG}-arrow-danger)`}
-                />
-                {renderEdgeLabel('POISON', 738, 90, palette.tones.red.ink)}
+                <line x1="704" y1="112" x2="786" y2="112" stroke={palette.danger} strokeWidth="2.2" markerEnd={`url(#${SLUG}-arrow-danger)`} />
+                <IsometricPacket path="M704,112 L786,112" kind="fail" durationMs={1400} isPaused={isPaused} replayTick={replayTick} isDark={isDark} />
+                <IsoFloatingPill x={745} y={88} text="POISON" variant="danger" palette={palette} isDark={isDark} />
 
-                {/* Consumer -> Quarantine (Durable write BEFORE Term) */}
-                <path
-                  d="M896,136 V220"
-                  fill="none"
-                  stroke={palette.success}
-                  strokeWidth="2.4"
-                  markerEnd={`url(#${SLUG}-arrow-success)`}
-                />
-                {renderAnimatedDot('M896,136 V220', palette.success)}
-                {renderEdgeLabel('1 · GHI BỀN', 896, 174, palette.tones.green.ink)}
+                <path d="M896,154 V242" fill="none" stroke={palette.success} strokeWidth="2.4" markerEnd={`url(#${SLUG}-arrow-success)`} />
+                <IsometricPacket path="M896,154 V242" kind="write" durationMs={1500} delayRatio={0.35} isPaused={isPaused} replayTick={replayTick} isDark={isDark} />
+                <IsoFloatingPill x={896} y={200} text="1 · GHI BỀN" variant="success" palette={palette} isDark={isDark} />
 
-                {/* Return Term() signal back to Broker */}
                 <path
-                  d="M844,254 H790 Q782,254 782,246 V176 Q782,168 774,168 H654 Q646,168 646,160 V140"
+                  d="M852,286 H764 Q756,286 756,278 V194 Q756,186 748,186 H652 Q644,186 644,178 V158"
                   fill="none"
                   stroke={palette.link}
                   strokeWidth="1.9"
                   strokeDasharray="5 4"
                   markerEnd={`url(#${SLUG}-arrow-link)`}
                 />
-                {renderEdgeLabel('2 · msg.term() SAU KHI LƯU', 714, 168, palette.tones.blue.ink)}
+                <IsoFloatingPill x={718} y={186} text="2 · msg.term() SAU KHI LƯU" variant="info" palette={palette} isDark={isDark} />
               </g>
             )}
 
             {scenario === 'replay' && (
               <g>
-                {/* Archive -> Broker (Day 45 Replay) */}
-                <path
-                  d="M646,224 V140"
-                  fill="none"
-                  stroke={palette.link}
-                  strokeWidth="2.2"
-                  markerEnd={`url(#${SLUG}-arrow-link)`}
-                />
-                {renderAnimatedDot('M646,224 V140', palette.link)}
-                {renderEdgeLabel('REPLAY NGÀY 45', 646, 184, palette.tones.blue.ink)}
+                <path d="M644,244 V158" fill="none" stroke={palette.link} strokeWidth="2.2" markerEnd={`url(#${SLUG}-arrow-link)`} />
+                <IsometricPacket path="M644,244 V158" kind="message" durationMs={1550} isPaused={isPaused} replayTick={replayTick} isDark={isDark} />
+                <IsoFloatingPill x={644} y={202} text="REPLAY NGÀY 45" variant="info" palette={palette} isDark={isDark} />
 
-                {/* Broker -> Consumer */}
-                <line
-                  x1="716"
-                  y1="104"
-                  x2="760"
-                  y2="104"
-                  stroke={palette.link}
-                  strokeWidth="2.2"
-                  markerEnd={`url(#${SLUG}-arrow-link)`}
-                />
-
-                {/* Consumer -> Inbox check */}
-                <path
-                  d="M780,136 V220"
-                  fill="none"
-                  stroke={palette.success}
-                  strokeWidth="2.4"
-                  markerEnd={`url(#${SLUG}-arrow-success)`}
-                />
-                {renderAnimatedDot('M780,136 V220', palette.success)}
-                {renderEdgeLabel('CHECK UNIQUE ✓', 780, 184, palette.tones.green.ink)}
+                <line x1="704" y1="112" x2="786" y2="112" stroke={palette.link} strokeWidth="2.2" markerEnd={`url(#${SLUG}-arrow-link)`} />
+                <path d="M786,154 V242" fill="none" stroke={palette.success} strokeWidth="2.4" markerEnd={`url(#${SLUG}-arrow-success)`} />
+                <IsometricPacket path="M786,154 V242" kind="response" durationMs={1550} delayRatio={0.5} isPaused={isPaused} replayTick={replayTick} isDark={isDark} />
+                <IsoFloatingPill x={786} y={202} text="CHECK UNIQUE ✓" variant="success" palette={palette} isDark={isDark} />
               </g>
             )}
 
-            {/* Draw All Nodes AFTER Edges */}
-            {TOP_NODES.map(renderBox)}
-            {BOTTOM_NODES.map(renderBox)}
+            {/* Draw All True Isometric 2:1 Nodes AFTER Edges */}
+            {TOP_NODES.map(renderNode)}
+            {BOTTOM_NODES.map(renderNode)}
+
+            {/* Dynamic Mini Gauges per Scenario */}
+            {scenario === 'timeout' && (
+              <>
+                <IsoMiniGauge x={88} y={56} percent={22} label="Pool 22%" level="good" palette={palette} isDark={isDark} />
+                <IsoMiniGauge x={644} y={56} percent={92} label="Lag 500ms" level="bad" palette={palette} isDark={isDark} />
+              </>
+            )}
+            {scenario === 'broker_down' && (
+              <>
+                <IsoMiniGauge x={88} y={56} percent={25} label="200 OK" level="good" palette={palette} isDark={isDark} />
+                <IsoMiniGauge x={266} y={56} percent={72} label="Buffered" level="warn" palette={palette} isDark={isDark} />
+              </>
+            )}
+            {scenario === 'replay' && (
+              <IsoMiniGauge x={786} y={356} percent={12} label="0× dup" level="good" palette={palette} isDark={isDark} />
+            )}
 
             {/* Top Legend Line */}
-            <text
-              x="24"
-              y="32"
-              fill={palette.muted}
-              fontSize="9"
-              fontWeight="700"
-              fontFamily={MONO_FONT}
-              letterSpacing="0.12em"
-            >
+            <text x="24" y="28" fill={palette.muted} fontSize="9" fontWeight="700" fontFamily={MONO_FONT} letterSpacing="0.12em">
               LUỒNG PHỤC HỒI · {cfg.tabLabel.toUpperCase()}
             </text>
           </svg>
         </DiagramViewport>
       </div>
 
-      {/* Optional Collapsible Presenter Cue (Hidden by default) */}
+      {/* Inline Click-to-Inspect Node Card */}
+      {inspected && (
+        <div className="shrink-0 rounded-xl px-3.5 py-2 bg-[var(--green-tile)] border border-[var(--green-tile-line)] flex items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className="tactile-tag tactile-tag--mint font-mono text-[10px]">INSPECT</span>
+            <strong className="text-[var(--ink)]">{inspected.title}:</strong>
+            <span className="text-[var(--ink-2)]">{inspected.inspectNote}</span>
+          </div>
+          <button type="button" onClick={() => setInspectedId(null)} aria-label="Đóng" className="tactile-ghost p-1 cursor-pointer">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Optional Collapsible Presenter Cue */}
       {showCue && (
         <div className="shrink-0 rounded-lg px-3.5 py-2 bg-[var(--amber)] border border-[var(--amber-mark-line)] text-xs text-[var(--amber-ink)] leading-snug">
           <strong className="font-mono uppercase text-[10.5px] mr-1.5">Lời dẫn:</strong>
@@ -660,20 +486,25 @@ export const FailureRecoveryDiagram: React.FC<{
         </div>
       )}
 
-      {/* Slim Bottom 1-Line Verdict */}
+      {/* Slim Bottom Verdict + Packet Legend */}
       <div
-        className={`shrink-0 rounded-xl px-3.5 py-2 border flex items-center gap-2 text-xs sm:text-[13px] ${
+        className={`shrink-0 rounded-xl px-3.5 py-2 border flex flex-wrap items-center justify-between gap-2 text-xs sm:text-[13px] ${
           scenario === 'replay'
             ? 'bg-[var(--green-tile)] border-[var(--green-tile-line)] text-[var(--ink)]'
-            : 'bg-[var(--red-tint)] border-[var(--red-border)] text-[var(--red-ink)]'
+            : 'bg-[var(--surface-elevated)] border-[var(--line-strong)] text-[var(--ink)]'
         }`}
       >
-        {scenario === 'replay' ? (
-          <CheckCircle2 className="w-4 h-4 text-[var(--green-ink)] shrink-0" />
-        ) : (
-          <AlertTriangle className="w-4 h-4 text-[var(--red-danger)] shrink-0" />
-        )}
-        <span className="font-semibold truncate">{cfg.verdict}</span>
+        <div className="flex items-center gap-2 min-w-0">
+          {scenario === 'replay' ? (
+            <CheckCircle2 className="w-4 h-4 text-[var(--green-ink)] shrink-0" />
+          ) : (
+            <AlertTriangle className="w-4 h-4 text-[var(--amber-ink)] shrink-0" />
+          )}
+          <span className="font-semibold truncate">{cfg.verdict}</span>
+        </div>
+        <div className="hidden xl:block shrink-0">
+          <IsoPacketLegend isDark={isDark} />
+        </div>
       </div>
     </div>
   );
