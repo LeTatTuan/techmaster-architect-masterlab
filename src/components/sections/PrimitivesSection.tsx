@@ -1085,63 +1085,40 @@ export const PrimitivesSection: React.FC<PrimitivesSectionProps> = ({
   return (
     <div className="flex flex-col gap-4">
       {/* Unified Mode & Scenario Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 tactile-card bg-[var(--paper-2)] p-3 transition-colors">
-        {/* Mode Switcher: Guided Stepper vs Live Sandbox */}
-        <div className="flex items-center gap-1.5 self-start">
-          <button
-            type="button"
-            onClick={() => {
-              setWorkspaceMode('guided');
-              onSelectNode(null);
-            }}
-            className={`px-3 py-1.5 text-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-              workspaceMode === 'guided' ? 'tactile-pop' : 'tactile-ghost'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>Kịch bản từng bước</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setWorkspaceMode('sandbox');
-              onSelectNode(null);
-            }}
-            className={`px-3 py-1.5 text-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-              workspaceMode === 'sandbox' ? 'tactile-pop' : 'tactile-ghost'
-            }`}
-          >
-            <FlaskConical className="w-3.5 h-3.5" />
-            <span>Live Sandbox &amp; Tiêm lỗi</span>
-          </button>
-        </div>
-
-        {/* Context-Aware Right Controls */}
-        {workspaceMode === 'guided' ? (
+      <div className="flex flex-col gap-2.5 tactile-card bg-[var(--paper-2)] p-3 transition-colors">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Mode Switcher: Guided Stepper vs Live Sandbox */}
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--muted)] mr-1">
-              Kịch bản:
-            </span>
-            {scenarios.map((sc, idx) => {
-              const isActive = selectedScenarioIndex === idx;
-              return (
-                <button
-                  key={sc.id}
-                  type="button"
-                  onClick={() => onSelectScenario(idx)}
-                  className={`px-3 py-1.5 text-xs whitespace-nowrap shrink-0 cursor-pointer ${
-                    isActive ? 'tactile-pop' : 'tactile-ghost'
-                  }`}
-                >
-                  {sc.name}
-                </button>
-              );
-            })}
+            <button
+              type="button"
+              onClick={() => {
+                setWorkspaceMode('guided');
+                onSelectNode(null);
+              }}
+              className={`px-3 py-1.5 text-xs flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                workspaceMode === 'guided' ? 'tactile-pop' : 'tactile-ghost'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>Kịch bản từng bước</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setWorkspaceMode('sandbox');
+                onSelectNode(null);
+              }}
+              className={`px-3 py-1.5 text-xs flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                workspaceMode === 'sandbox' ? 'tactile-pop' : 'tactile-ghost'
+              }`}
+            >
+              <FlaskConical className="w-3.5 h-3.5" />
+              <span>Live Sandbox &amp; Tiêm lỗi</span>
+            </button>
           </div>
-        ) : (
-          <div className="flex items-center justify-between lg:justify-end gap-3 text-xs text-[var(--muted)]">
-            <span>Thao tác ở bảng bên phải sẽ phản hồi trực tiếp trên sơ đồ topo</span>
+
+          {workspaceMode === 'sandbox' && (
             <button
               type="button"
               onClick={
@@ -1156,8 +1133,33 @@ export const PrimitivesSection: React.FC<PrimitivesSectionProps> = ({
               className="tactile-ghost px-2.5 py-1 text-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Đặt lại</span>
+              <span>Đặt lại Sandbox</span>
             </button>
+          )}
+        </div>
+
+        {/* Context-Aware Scenario Row (wraps cleanly on all viewports without clipping) */}
+        {workspaceMode === 'guided' && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--line)] min-w-0">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--muted)] font-bold mr-1 shrink-0">
+              Kịch bản:
+            </span>
+            {scenarios.map((sc, idx) => {
+              const isActive = selectedScenarioIndex === idx;
+              return (
+                <button
+                  key={sc.id}
+                  type="button"
+                  onClick={() => onSelectScenario(idx)}
+                  className={`max-w-full px-2.5 py-1 text-xs text-left truncate cursor-pointer ${
+                    isActive ? 'tactile-pop' : 'tactile-ghost'
+                  }`}
+                  title={sc.name}
+                >
+                  {sc.name}
+                </button>
+              );
+            })}
           </div>
         )}
       </div>

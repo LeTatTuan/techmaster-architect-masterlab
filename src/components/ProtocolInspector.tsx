@@ -25,13 +25,12 @@ export const ProtocolInspector: React.FC<ProtocolInspectorProps> = ({ data }) =>
     <div className="tactile-card overflow-hidden flex flex-col h-full transition-colors">
       {/* Header Bar */}
       <div className="px-3.5 py-2.5 bg-[var(--paper-2)] border-b border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-1.5 min-w-0 max-w-full">
           <span className="w-2 h-2 rounded-full bg-[var(--green-ink)] shrink-0" />
-          <h4 className="text-xs font-extrabold text-[var(--ink)] truncate">
-            Wire Inspector
-          </h4>
-          <span className="text-[var(--muted-2)]">·</span>
-          <span className="tactile-tag font-mono text-[10.5px]">{data.protocol}</span>
+          <h4 className="text-xs font-extrabold text-[var(--ink)] shrink-0">Wire</h4>
+          <span className="tactile-tag font-mono text-[10px] max-w-[180px] truncate">
+            {data.protocol}
+          </span>
         </div>
 
         <div className="flex items-center gap-1">

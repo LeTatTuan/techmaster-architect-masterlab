@@ -77,7 +77,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
   return (
     <header
-      className="h-[54px] shrink-0 sticky top-0 z-30 flex items-center justify-between gap-2.5 sm:gap-4 px-3 xl:px-[22px] border-b border-[var(--line-strong)] text-[var(--ink)] transition-colors"
+      className="h-[54px] shrink-0 sticky top-0 z-30 flex items-center justify-between gap-1.5 sm:gap-4 px-2.5 sm:px-4 xl:px-[22px] border-b border-[var(--line-strong)] text-[var(--ink)] transition-colors"
       style={{
         backgroundImage: 'linear-gradient(180deg, var(--a-bar-top), transparent)',
         backgroundColor: 'var(--paper)',
@@ -100,7 +100,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           className="group flex items-center gap-2 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] rounded-[8px]"
         >
           <BrandLogoMark />
-          <span className="text-[16px] sm:text-[18px] font-extrabold tracking-[-0.025em] leading-[1.05] text-[var(--ink)] whitespace-nowrap">
+          <span className="text-[14.5px] sm:text-[18px] font-extrabold tracking-[-0.025em] leading-[1.05] text-[var(--ink)] whitespace-nowrap">
             TechMaster <span className="tactile-brand-mark">Architect</span>
           </span>
         </button>
@@ -151,11 +151,12 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={onOpenSlideMode}
-          className="tactile-ghost h-[34px] px-2.5 sm:px-3.5 text-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)]"
+          aria-label={`Mở chế độ Slide Keynote (${totalSlideCount} trang)`}
+          title={`Slide Keynote · ${totalSlideCount} trang`}
+          className="tactile-ghost h-[34px] w-[34px] sm:w-auto px-0 sm:px-3.5 text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)]"
         >
           <Presentation className="w-3.5 h-3.5 shrink-0 text-[var(--green-ink)] dark:text-[var(--green-3)]" />
-          <span className="hidden md:inline">Slide Keynote</span>
-          <span className="md:hidden">Slide</span>
+          <span className="hidden sm:inline">Slide Keynote</span>
           <span className="hidden lg:inline font-mono text-[11px] text-[var(--muted)] tabular-nums">
             · {totalSlideCount}
           </span>
