@@ -70,6 +70,7 @@ export const PrimitivesSection: React.FC<PrimitivesSectionProps> = ({
   onSelectStep,
   onChangeSpeed,
   isDark,
+  onRightRailChange,
 }) => {
   const [workspaceMode, setWorkspaceMode] = useState<'guided' | 'sandbox'>('guided');
 
@@ -1010,22 +1011,91 @@ export const PrimitivesSection: React.FC<PrimitivesSectionProps> = ({
     ? displayedNodes.find((n) => n.id === selectedNodeId) || null
     : null;
 
+  const liftGuidedRightRail = workspaceMode === 'guided' && Boolean(onRightRailChange);
+
+  useEffect(() => {
+    if (!onRightRailChange) return;
+    if (workspaceMode !== 'guided') {
+      onRightRailChange(null);
+      return;
+    }
+
+    onRightRailChange({
+      stepLabel: `BƯỚC ${currentStepIndex + 1} / ${totalSteps}`,
+      chapterLabel: currentScenario.badge || 'GUIDED',
+      chapterTone: currentStep.packets.some((p) => p.type === 'error') ? 'red' : 'blue',
+      title: currentStep.title,
+      body: (
+        <div className="space-y-3">
+          <p>{currentStep.description}</p>
+          {selectedNodeObj ? (
+            <SemanticPassport
+              node={selectedNodeObj}
+              allNodes={displayedNodes}
+              connections={connections}
+              onClose={() => onSelectNode(null)}
+              onSelectNeighbor={(neighborId) => onSelectNode(neighborId)}
+            />
+          ) : (
+            <ProtocolInspector data={currentStep.inspector} />
+          )}
+        </div>
+      ),
+      callout: {
+        kind: 'insight',
+        title: 'KEY ARCHITECTURAL INSIGHT',
+        text: currentStep.inspector.keyArchitecturalInsight,
+      },
+      objectives: currentScenario.steps.map((st, idx) => ({
+        id: `prim-${currentScenario.id}-${st.stepNumber}`,
+        label: `${st.stepNumber}. ${st.title}`,
+        completed: idx <= currentStepIndex,
+      })),
+      canPrev: currentStepIndex > 0,
+      canNext: currentStepIndex < totalSteps - 1,
+      prevLabel: 'Trước',
+      nextLabel:
+        currentStepIndex < totalSteps - 1
+          ? `Tiếp: Bước ${currentStepIndex + 2}`
+          : 'Hoàn tất kịch bản',
+      onPrev: onPrevStep,
+      onNext: onNextStep,
+      showKeyboardHints: true,
+    });
+  }, [
+    onRightRailChange,
+    workspaceMode,
+    currentStepIndex,
+    totalSteps,
+    currentScenario,
+    currentStep,
+    selectedNodeObj,
+    displayedNodes,
+    connections,
+    onSelectNode,
+    onPrevStep,
+    onNextStep,
+  ]);
+
+  useEffect(() => {
+    if (!onRightRailChange) return;
+    return () => onRightRailChange(null);
+  }, [onRightRailChange]);
+
   return (
-    <div className="flex flex-col gap-5">
-      {/* Unified Mode & Scenario Bar (Dual-Theme Compliant) */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white dark:bg-[#0B0F19] p-3 rounded-xl border border-slate-200 dark:border-slate-800 transition-colors">
+    <div className="flex flex-col gap-4">
+      {/* Unified Mode & Scenario Bar */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 tactile-card bg-[var(--paper-2)] p-3 transition-colors">
         {/* Mode Switcher: Guided Stepper vs Live Sandbox */}
-        <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-900 rounded-lg border border-slate-200/80 dark:border-slate-800 self-start">
+        <div className="flex items-center gap-1.5 self-start">
           <button
             type="button"
             onClick={() => {
               setWorkspaceMode('guided');
               onSelectNode(null);
             }}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-              workspaceMode === 'guided'
-                ? 'bg-white dark:bg-slate-800 text-cyan-700 dark:text-cyan-300 shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+            className={`px-3 py-1.5 text-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+              workspaceMode === 'guided' ? 'tactile-pop' : 'tactile-ghost'
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
@@ -1038,10 +1108,8 @@ export const PrimitivesSection: React.FC<PrimitivesSectionProps> = ({
               setWorkspaceMode('sandbox');
               onSelectNode(null);
             }}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-              workspaceMode === 'sandbox'
-                ? 'bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+            className={`px-3 py-1.5 text-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+              workspaceMode === 'sandbox' ? 'tactile-pop' : 'tactile-ghost'
             }`}
           >
             <FlaskConical className="w-3.5 h-3.5" />
@@ -1052,7 +1120,7 @@ export const PrimitivesSection: React.FC<PrimitivesSectionProps> = ({
         {/* Context-Aware Right Controls */}
         {workspaceMode === 'guided' ? (
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 mr-1">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--muted)] mr-1">
               Kịch bản:
             </span>
             {scenarios.map((sc, idx) => {
@@ -1062,10 +1130,8 @@ export const PrimitivesSection: React.FC<PrimitivesSectionProps> = ({
                   key={sc.id}
                   type="button"
                   onClick={() => onSelectScenario(idx)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 border ${
-                    isActive
-                      ? 'bg-cyan-500/15 dark:bg-cyan-500/20 text-cyan-800 dark:text-cyan-200 border-cyan-500/40 font-semibold'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60 border-transparent'
+                  className={`px-3 py-1.5 text-xs whitespace-nowrap shrink-0 cursor-pointer ${
+                    isActive ? 'tactile-pop' : 'tactile-ghost'
                   }`}
                 >
                   {sc.name}
@@ -1074,7 +1140,7 @@ export const PrimitivesSection: React.FC<PrimitivesSectionProps> = ({
             })}
           </div>
         ) : (
-          <div className="flex items-center justify-between lg:justify-end gap-3 text-xs text-slate-600 dark:text-slate-400">
+          <div className="flex items-center justify-between lg:justify-end gap-3 text-xs text-[var(--muted)]">
             <span>Thao tác ở bảng bên phải sẽ phản hồi trực tiếp trên sơ đồ topo</span>
             <button
               type="button"
@@ -1087,7 +1153,7 @@ export const PrimitivesSection: React.FC<PrimitivesSectionProps> = ({
                   ? handleResetOutbox
                   : handleResetSaga
               }
-              className="px-2.5 py-1 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="tactile-ghost px-2.5 py-1 text-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Đặt lại</span>
@@ -1096,10 +1162,16 @@ export const PrimitivesSection: React.FC<PrimitivesSectionProps> = ({
         )}
       </div>
 
-      {/* Main Two-Zone Interactive Workbench */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Left Column (7 cols): Upgraded Editorial Topology Canvas + Timeline (Guided) */}
-        <div className="lg:col-span-7 flex flex-col gap-3">
+      {/* Main Interactive Workbench (Full-width when Guided Right Rail is lifted to AppShell) */}
+      <div
+        className={
+          liftGuidedRightRail
+            ? 'flex flex-col gap-3'
+            : 'grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch'
+        }
+      >
+        {/* Left / Main Stage Column */}
+        <div className={liftGuidedRightRail ? 'flex flex-col gap-3' : 'lg:col-span-7 flex flex-col gap-3'}>
           <PacketFlowCanvas
             topicId={topicId}
             nodes={displayedNodes}
@@ -1108,7 +1180,7 @@ export const PrimitivesSection: React.FC<PrimitivesSectionProps> = ({
             selectedNodeId={selectedNodeId}
             onSelectNode={(id) => onSelectNode(id === selectedNodeId ? null : id)}
             isDark={isDark}
-            modeLabel={workspaceMode === 'guided' ? 'Guided Stepper' : 'Live Sandbox'}
+            modeLabel={workspaceMode === 'guided' ? 'Guided Isometric 2.5D' : 'Live Fault Sandbox'}
             exportSlug={`topology-${topicId}-${workspaceMode}`}
           />
 
@@ -1129,7 +1201,8 @@ export const PrimitivesSection: React.FC<PrimitivesSectionProps> = ({
           )}
         </div>
 
-        {/* Right Column (5 cols): Semantic Passport OR Protocol Inspector OR Live Sandbox Deck */}
+        {/* Inline Right Column only for Sandbox mode (or when AppShell Right Rail is absent) */}
+        {!liftGuidedRightRail && (
         <div className="lg:col-span-5 flex flex-col min-h-[520px]">
           {selectedNodeObj ? (
             <SemanticPassport
@@ -1619,6 +1692,7 @@ export const PrimitivesSection: React.FC<PrimitivesSectionProps> = ({
             </div>
           )}
         </div>
+        )}
       </div>
     </div>
   );

@@ -13,6 +13,8 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EvolutionStageItem } from '../../types/architecture';
+import type { RightGuideRailProps } from '../RightGuideRail';
+import type { StageKeyboardCommand } from '../../App';
 import { DiagramViewport } from '../diagrams/DiagramViewport';
 import { getTalkDiagramPalette } from '../slides/talk-diagram-palette';
 import {
@@ -43,6 +45,10 @@ interface EvolutionInteractiveLadderProps {
   initialScenarioId?: string;
   /** Slide layout: hides the right guide rail and shrinks the stage stepper. */
   compact?: boolean;
+  /** When supplied in full Learn mode, lifts the right guide rail into the AppShell 3rd column. */
+  onRightRailChange?: (config: RightGuideRailProps | null) => void;
+  /** Keyboard command routed from App's Single Keyboard Arbiter. */
+  stageCommand?: StageKeyboardCommand | null;
 }
 
 function findScenarioPosition(stages: EvolutionStageItem[], scenarioId?: string) {
@@ -144,6 +150,8 @@ export const EvolutionInteractiveLadder: React.FC<EvolutionInteractiveLadderProp
   visibleStageCodes,
   initialScenarioId,
   compact = false,
+  onRightRailChange,
+  stageCommand,
 }) => {
   const stages = useMemo(
     () =>
@@ -248,7 +256,23 @@ export const EvolutionInteractiveLadder: React.FC<EvolutionInteractiveLadderProp
     }
   }, [isAutoPlaying, isPacketPaused, activeBeatIdx, timeline.length]);
 
-  // Keyboard shortcuts (R replay, Space pause/play, Esc exit fullscreen, Left/Right when not compact)
+  // Handle keyboard commands routed from App's Single Keyboard Arbiter
+  const lastCommandSeqRef = useRef<number>(0);
+  useEffect(() => {
+    if (compact || !stageCommand || stageCommand.seq === lastCommandSeqRef.current) return;
+    lastCommandSeqRef.current = stageCommand.seq;
+    if (stageCommand.type === 'prev_step' && stageIdx > 0) {
+      handleSelectStage(stageIdx - 1);
+    } else if (stageCommand.type === 'next_step' && stageIdx < stages.length - 1) {
+      handleSelectStage(stageIdx + 1);
+    } else if (stageCommand.type === 'replay') {
+      handleReplay();
+    } else if (stageCommand.type === 'toggle_pause') {
+      handleTogglePause();
+    }
+  }, [compact, stageCommand, stageIdx, stages.length, handleSelectStage, handleReplay, handleTogglePause]);
+
+  // Local keyboard listener only for Esc fullscreen exit (and standalone fallback if no App arbiter)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -261,7 +285,13 @@ export const EvolutionInteractiveLadder: React.FC<EvolutionInteractiveLadderProp
       if (e.key === 'Escape' && isFullscreen) {
         e.preventDefault();
         setIsFullscreen(false);
-      } else if (e.key === 'r' || e.key === 'R') {
+        return;
+      }
+
+      // When App's Single Keyboard Arbiter is connected (onRightRailChange present), avoid double-handling
+      if (!compact && onRightRailChange) return;
+
+      if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
         handleReplay();
       } else if (e.code === 'Space' && tag !== 'BUTTON' && tag !== 'A') {
@@ -282,7 +312,105 @@ export const EvolutionInteractiveLadder: React.FC<EvolutionInteractiveLadderProp
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isFullscreen, compact, stageIdx, stages.length, handleReplay, handleTogglePause, handleSelectStage]);
+  }, [isFullscreen, compact, onRightRailChange, stageIdx, stages.length, handleReplay, handleTogglePause, handleSelectStage]);
+
+  // Lift Right Guide Rail into AppShell 3rd column when in full Learn mode
+  useEffect(() => {
+    if (compact || !onRightRailChange || !activeStage || !activeScenario) return;
+    const isTarget = Boolean(activeStage.isTargetArchitecture);
+    const nextSt = stageIdx < stages.length - 1 ? stages[stageIdx + 1] : null;
+    const stageDiffs = getStageDiffs(activeStage);
+
+    onRightRailChange({
+      stepLabel: `GIAI ĐOẠN ${stageIdx + 1} / ${stages.length}`,
+      chapterLabel: isTarget ? 'SOLUTION' : stageIdx === 0 ? 'BASELINE' : 'PROBLEM',
+      chapterTone: isTarget ? 'green' : stageIdx === 0 ? 'sand' : 'red',
+      title: activeStage.fullTitle,
+      body: (
+        <div className="space-y-3">
+          <p>{activeStage.architectureSummary}</p>
+          <div className="rounded-[10px] border border-[var(--line)] bg-[var(--card)] p-2.5 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-mono font-bold uppercase tracking-[0.06em] text-[var(--muted)]">
+                Diễn biến 4 nhịp (t1 → t4)
+              </span>
+              <button
+                type="button"
+                onClick={handleTogglePause}
+                className="tactile-ghost px-2 py-0.5 text-[11px] inline-flex items-center gap-1 cursor-pointer"
+              >
+                {isAutoPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                <span>{isAutoPlaying ? 'Dừng' : 'Tự chạy'}</span>
+              </button>
+            </div>
+            <div className="space-y-1">
+              {timeline.map((beat, idx) => {
+                const isActiveBeat = activeBeatIdx === idx;
+                return (
+                  <button
+                    key={`${beat.timeTag}-${idx}`}
+                    type="button"
+                    onClick={() => {
+                      setIsAutoPlaying(false);
+                      setActiveBeatIdx(idx);
+                    }}
+                    className={`w-full text-left px-2.5 py-1.5 rounded-[8px] border text-[12px] transition-colors cursor-pointer ${
+                      isActiveBeat
+                        ? 'bg-[var(--surface-selected)] border-[var(--stroke-on)] text-[var(--ink)]'
+                        : 'bg-transparent border-transparent hover:bg-[var(--surface-hover)] text-[var(--ink-2)]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 font-bold">
+                      <span className="font-mono text-[10.5px] text-[var(--muted)]">{beat.timeTag}</span>
+                      <span className="truncate">{beat.label}</span>
+                    </div>
+                    <p className="text-[11.5px] text-[var(--muted)] leading-[1.48] mt-0.5">
+                      {beat.detail}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      ),
+      callout: {
+        kind: isTarget ? 'tip' : 'warn',
+        title: isTarget ? 'KEY IDEA · BASELINE ĐẠT CHUẨN' : `WATCH OUT · ${activeStage.typicalIssueTitle}`,
+        text: activeStage.typicalIssueDetail,
+      },
+      changes: stageDiffs,
+      objectives: stages.map((st, idx) => ({
+        id: st.stageCode,
+        label: `${st.stageCode} · ${st.shortTitle}`,
+        completed: idx <= stageIdx,
+      })),
+      canPrev: stageIdx > 0,
+      canNext: stageIdx < stages.length - 1,
+      prevLabel: 'Lùi',
+      nextLabel: nextSt ? `Tiếp: ${nextSt.stageCode}` : 'Hoàn tất GĐ 5',
+      onPrev: () => handleSelectStage(stageIdx - 1),
+      onNext: () => handleSelectStage(stageIdx + 1),
+      showKeyboardHints: true,
+    });
+  }, [
+    compact,
+    onRightRailChange,
+    activeStage,
+    activeScenario,
+    stageIdx,
+    stages,
+    timeline,
+    activeBeatIdx,
+    isAutoPlaying,
+    handleTogglePause,
+    handleSelectStage,
+  ]);
+
+  useEffect(() => {
+    if (compact || !onRightRailChange) return;
+    return () => onRightRailChange(null);
+  }, [compact, onRightRailChange]);
 
   if (!activeStage || !activeScenario) return null;
 
@@ -520,8 +648,16 @@ export const EvolutionInteractiveLadder: React.FC<EvolutionInteractiveLadderProp
     );
   }
 
+  const liftRightRail = !compact && Boolean(onRightRailChange);
+
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_376px] gap-4 items-start">
+    <div
+      className={
+        liftRightRail
+          ? 'flex flex-col gap-3'
+          : 'grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_376px] gap-4 items-start'
+      }
+    >
       {/* LEFT COLUMN: Interactive 2.5D Stage + Horizontal Evolution Scale Rail */}
       <div className="flex flex-col gap-3 min-w-0">
         {renderStageCard()}
@@ -618,7 +754,8 @@ export const EvolutionInteractiveLadder: React.FC<EvolutionInteractiveLadderProp
         </div>
       </div>
 
-      {/* RIGHT COLUMN: Complementary Guide Rail (designed-to-scale `.guide.card`) */}
+      {/* RIGHT COLUMN: Rendered inline only when AppShell Unified Right Rail is not managing it */}
+      {!liftRightRail && (
       <aside className="tactile-card rounded-2xl border border-[var(--line-strong,#c6bbac)] dark:border-[var(--line-strong,#343740)] bg-[var(--paper-2,#f7efe4)] dark:bg-[var(--paper-2,#101116)] p-4 flex flex-col gap-3.5">
         {/* Guide Meta Header */}
         <div className="flex items-center justify-between gap-2">
@@ -816,6 +953,7 @@ export const EvolutionInteractiveLadder: React.FC<EvolutionInteractiveLadderProp
           </p>
         </div>
       </aside>
+      )}
     </div>
   );
 };

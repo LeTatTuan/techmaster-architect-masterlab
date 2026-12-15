@@ -34,25 +34,25 @@ export const InteractiveSequenceCanvas: React.FC<InteractiveSequenceCanvasProps>
   const fragments = scenario.fragments || [];
   const numLifelines = lifelines.length;
 
-  // Editorial semantic color system (Dual-theme resolved for screen & SVG/PNG export)
+  // Warm Tactile (Light) / Midnight Phosphor (Dark) resolved literal palette for screen & SVG/PNG export
   const palette = useMemo(
     () => ({
-      paper: isDark ? '#0B0F19' : '#FFFFFF',
-      ink: isDark ? '#F1F5F9' : '#0F172A',
-      muted: isDark ? '#94A3B8' : '#64748B',
-      rule: isDark ? '#1E293B' : '#CBD5E1',
-      lifeline: isDark ? 'rgba(148, 163, 184, 0.28)' : 'rgba(15, 23, 42, 0.22)',
-      activationFill: isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.06)',
-      fragmentFill: isDark ? 'rgba(241, 245, 249, 0.035)' : 'rgba(15, 23, 42, 0.02)',
-      fragmentStroke: isDark ? 'rgba(148, 163, 184, 0.30)' : 'rgba(15, 23, 42, 0.22)',
-      rowActiveFill: isDark ? 'rgba(6, 182, 212, 0.11)' : 'rgba(8, 145, 178, 0.07)',
-      rowActiveStroke: isDark ? 'rgba(34, 211, 238, 0.38)' : 'rgba(8, 145, 178, 0.32)',
-      dot: isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.08)',
-      cyan: isDark ? '#22D3EE' : '#0891B2',
-      emerald: isDark ? '#34D399' : '#059669',
-      amber: isDark ? '#FBBF24' : '#D97706',
-      rose: isDark ? '#FB7185' : '#E11D48',
-      violet: isDark ? '#A78BFA' : '#7C3AED',
+      paper: isDark ? '#0E1015' : '#FAF3E9',
+      ink: isDark ? '#F2F3F5' : '#1D1B18',
+      muted: isDark ? '#9699A3' : '#6F6961',
+      rule: isDark ? '#23262D' : '#DDD3C5',
+      lifeline: isDark ? 'rgba(150, 153, 163, 0.30)' : 'rgba(29, 27, 24, 0.24)',
+      activationFill: isDark ? 'rgba(98, 210, 111, 0.14)' : 'rgba(207, 227, 178, 0.45)',
+      fragmentFill: isDark ? 'rgba(242, 243, 245, 0.035)' : 'rgba(168, 145, 111, 0.06)',
+      fragmentStroke: isDark ? 'rgba(150, 153, 163, 0.34)' : 'rgba(70, 65, 59, 0.34)',
+      rowActiveFill: isDark ? 'rgba(26, 51, 32, 0.55)' : 'rgba(207, 227, 178, 0.45)',
+      rowActiveStroke: isDark ? '#62D26F' : '#1D1B18',
+      dot: isDark ? 'rgba(98, 210, 111, 0.12)' : 'rgba(168, 145, 111, 0.20)',
+      cyan: isDark ? '#5B9FE0' : '#1F63A0',
+      emerald: isDark ? '#62D26F' : '#2F8A43',
+      amber: isDark ? '#E3AE3C' : '#A5650C',
+      rose: isDark ? '#EF6A61' : '#C0392B',
+      violet: isDark ? '#9D88E2' : '#5A43A6',
     }),
     [isDark]
   );

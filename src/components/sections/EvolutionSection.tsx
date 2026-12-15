@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { EvolutionData, ApprovedDecisionItem } from '../../types/architecture';
 import {
   AlertCircle,
@@ -37,8 +37,18 @@ const DECISION_FILTER_LABELS: { id: DecisionFilter; label: string }[] = [
   { id: 'consumer_lifecycle', label: '14–19 · Consumer & Cleanup' },
 ];
 
-export const EvolutionSection: React.FC<EvolutionSectionProps> = ({ data }) => {
+export const EvolutionSection: React.FC<EvolutionSectionProps> = ({
+  data,
+  onRightRailChange,
+  stageCommand,
+}) => {
   const [decisionFilter, setDecisionFilter] = useState<DecisionFilter>('all');
+
+  useEffect(() => {
+    if (!data.evolutionStages || data.evolutionStages.length === 0) {
+      onRightRailChange?.(null);
+    }
+  }, [data.evolutionStages, onRightRailChange]);
 
   const filteredDecisions = data.approvedDecisions
     ? decisionFilter === 'all'
@@ -154,7 +164,11 @@ export const EvolutionSection: React.FC<EvolutionSectionProps> = ({ data }) => {
         </div>
 
         {data.evolutionStages && data.evolutionStages.length > 0 ? (
-          <EvolutionInteractiveLadder stages={data.evolutionStages} />
+          <EvolutionInteractiveLadder
+            stages={data.evolutionStages}
+            onRightRailChange={onRightRailChange}
+            stageCommand={stageCommand}
+          />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             {data.historicalPainPoints.map((item, idx) => (
