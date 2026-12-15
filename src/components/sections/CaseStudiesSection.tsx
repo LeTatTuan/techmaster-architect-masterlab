@@ -104,12 +104,12 @@ export const CaseStudiesSection: React.FC<CaseStudiesSectionProps> = ({ caseStud
               role="tab"
               aria-selected={isActive}
               onClick={() => setActiveIdx(idx)}
-              className={`group text-left rounded-xl border p-3.5 transition-all flex flex-col justify-between gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+              className={`group text-left p-3.5 transition-all flex flex-col justify-between gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] ${
                 isActive
                   ? isCounter
-                    ? 'bg-amber-50/80 dark:bg-amber-950/30 border-amber-500 dark:border-amber-500/80 shadow-sm'
-                    : 'bg-cyan-50/70 dark:bg-cyan-950/30 border-cyan-600 dark:border-cyan-500/80 shadow-sm'
-                  : 'bg-white dark:bg-[#0B101D] border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                    ? 'tactile-card bg-[var(--sand)] border-[1.5px] border-[var(--stroke-on)] shadow-[1.5px_2.5px_0_var(--drop)]'
+                    : 'tactile-pop'
+                  : 'tactile-card hover:border-[var(--stroke-2)]'
               }`}
             >
               <div className="space-y-1.5">

@@ -167,7 +167,6 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
 }) => {
   const tenMinConfig = guide.tenMinuteDeck;
   const isTenMinDeck = Boolean(tenMinConfig);
-  const isTactile = topicData.id === 'outbox-v2';
 
   const slideLabels = useMemo(
     () =>
@@ -574,50 +573,44 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
           <div className="space-y-2.5">
             <span
               className={`text-[10px] font-mono uppercase tracking-wider font-bold block ${
-                isTactile ? 'text-[var(--red-ink)]' : 'text-rose-600 dark:text-rose-400'
-              }`}
+                'text-[var(--red-ink)]'}`}
             >
               Ghi chú diễn giải (Ẩn khỏi mặt slide)
             </span>
             <p
               className={`text-xs font-bold ${
-                isTactile ? 'text-[var(--ink)] leading-[1.65]' : 'text-slate-900 dark:text-slate-100 leading-relaxed'
-              }`}
+                'text-[var(--ink)] leading-[1.65]'}`}
             >
               {tenMinConfig.hookHighlight.problemTitle}
             </p>
             <p
               className={`text-xs ${
-                isTactile ? 'text-[var(--ink-2)] leading-[1.68]' : 'text-slate-700 dark:text-slate-300 leading-relaxed'
-              }`}
+                'text-[var(--ink-2)] leading-[1.68]'}`}
             >
               {tenMinConfig.hookHighlight.patternDefinition}
             </p>
             <p
               className={`text-xs italic ${
-                isTactile ? 'text-[var(--muted)] leading-[1.68]' : 'text-slate-600 dark:text-slate-400 leading-relaxed'
-              }`}
+                'text-[var(--muted)] leading-[1.68]'}`}
             >
               {tenMinConfig.hookHighlight.meaningLine}
             </p>
             <div
               className={`space-y-2 pt-2.5 border-t ${
-                isTactile ? 'border-[var(--line)]' : 'border-slate-200 dark:border-slate-800'
-              }`}
+                'border-[var(--line)]'}`}
             >
               {tenMinConfig.hookHighlight.threeAnchors.map((a, idx) => (
-                <div key={a.label} className={`text-xs ${isTactile ? 'leading-[1.62]' : 'leading-snug'}`}>
+                <div key={a.label} className={`text-xs ${'leading-[1.62]'}`}>
                   <span
                     className={`font-mono font-bold mr-1.5 tabular-nums ${
-                      isTactile ? 'text-[var(--green-ink)] dark:text-[var(--green-3)]' : 'text-cyan-600 dark:text-cyan-400'
-                    }`}
+                      'text-[var(--green-ink)] dark:text-[var(--green-3)]'}`}
                   >
                     0{idx + 1}.
                   </span>
-                  <strong className={isTactile ? 'text-[var(--ink)]' : 'text-slate-900 dark:text-slate-100'}>
+                  <strong className={'text-[var(--ink)]'}>
                     {a.value}:
                   </strong>{' '}
-                  <span className={isTactile ? 'text-[var(--ink-2)]' : 'text-slate-600 dark:text-slate-400'}>
+                  <span className={'text-[var(--ink-2)]'}>
                     {a.detail}
                   </span>
                 </div>
@@ -630,29 +623,26 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
           <div className="space-y-2.5">
             <span
               className={`text-[10px] font-mono uppercase tracking-wider font-bold block ${
-                isTactile ? 'text-[var(--red-ink)]' : 'text-rose-600 dark:text-rose-400'
-              }`}
+                'text-[var(--red-ink)]'}`}
             >
               Diễn giải Dual-Write &amp; 3 cách chữa gãy
             </span>
             <p
               className={`text-xs ${
-                isTactile ? 'text-[var(--ink-2)] leading-[1.68]' : 'text-slate-700 dark:text-slate-300 leading-relaxed'
-              }`}
+                'text-[var(--ink-2)] leading-[1.68]'}`}
             >
               {talkContent.dualWrite.definition}
             </p>
             <div
               className={`space-y-2 pt-2.5 border-t ${
-                isTactile ? 'border-[var(--line)]' : 'border-slate-200 dark:border-slate-800'
-              }`}
+                'border-[var(--line)]'}`}
             >
               {talkContent.dualWrite.failedFixes.map((fix) => (
-                <div key={fix.attempt} className={`text-xs ${isTactile ? 'leading-[1.62]' : 'leading-snug'}`}>
-                  <strong className={isTactile ? 'text-[var(--ink)]' : 'text-slate-900 dark:text-slate-100'}>
+                <div key={fix.attempt} className={`text-xs ${'leading-[1.62]'}`}>
+                  <strong className={'text-[var(--ink)]'}>
                     ✕ {fix.attempt}:
                   </strong>{' '}
-                  <span className={isTactile ? 'text-[var(--ink-2)]' : 'text-slate-600 dark:text-slate-400'}>
+                  <span className={'text-[var(--ink-2)]'}>
                     {fix.whyItFails}
                   </span>
                 </div>
@@ -660,10 +650,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             </div>
             <p
               className={`text-xs font-bold pt-1 ${
-                isTactile
-                  ? 'text-[var(--green-ink)] dark:text-[var(--green-3)] leading-[1.62]'
-                  : 'text-emerald-700 dark:text-emerald-300'
-              }`}
+                'text-[var(--green-ink)] dark:text-[var(--green-3)] leading-[1.62]'}`}
             >
               → {talkContent.dualWrite.takeaway}
             </p>
@@ -674,27 +661,24 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
           <div className="space-y-2.5">
             <span
               className={`text-[10px] font-mono uppercase tracking-wider font-bold block ${
-                isTactile ? 'text-[var(--green-ink)] dark:text-[var(--green-3)]' : 'text-cyan-600 dark:text-cyan-400'
-              }`}
+                'text-[var(--green-ink)] dark:text-[var(--green-3)]'}`}
             >
               Mạch tiến hóa 6 giai đoạn (GĐ 0 → GĐ 5)
             </span>
             <ul
               className={`space-y-2 text-xs ${
-                isTactile ? 'text-[var(--ink-2)] leading-[1.62]' : 'text-slate-700 dark:text-slate-300 leading-snug'
-              }`}
+                'text-[var(--ink-2)] leading-[1.62]'}`}
             >
               {evolutionStages.map((st) => (
                 <li key={st.stageCode} className="flex gap-1.5">
                   <span
                     className={`font-mono font-bold shrink-0 tabular-nums ${
-                      isTactile ? 'text-[var(--amber-ink)]' : 'text-cyan-700 dark:text-cyan-400'
-                    }`}
+                      'text-[var(--amber-ink)]'}`}
                   >
                     {st.stageCode}
                   </span>
                   <span>
-                    <strong className={isTactile ? 'text-[var(--ink)]' : 'text-slate-900 dark:text-slate-100'}>
+                    <strong className={'text-[var(--ink)]'}>
                       {st.shortTitle}:
                     </strong>{' '}
                     {st.evolutionTriggerLabel}
@@ -709,8 +693,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
           <div className="space-y-2.5">
             <span
               className={`text-[10px] font-mono uppercase tracking-wider font-bold block ${
-                isTactile ? 'text-[var(--green-ink)] dark:text-[var(--green-3)]' : 'text-cyan-600 dark:text-cyan-400'
-              }`}
+                'text-[var(--green-ink)] dark:text-[var(--green-3)]'}`}
             >
               Diễn giải Reliability &amp; Concurrency (Ẩn khỏi mặt slide)
             </span>
@@ -718,16 +701,14 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
               <div
                 key={ec.id}
                 className={`text-xs space-y-1 pb-2.5 border-b last:border-none ${
-                  isTactile ? 'border-[var(--line)]' : 'border-slate-200 dark:border-slate-800'
-                }`}
+                  'border-[var(--line)]'}`}
               >
-                <p className={`font-bold ${isTactile ? 'text-[var(--ink)]' : 'text-slate-900 dark:text-slate-100'}`}>
+                <p className={`font-bold ${'text-[var(--ink)]'}`}>
                   {idx + 1}. {ec.title}
                 </p>
                 <p
                   className={
-                    isTactile ? 'text-[var(--ink-2)] leading-[1.68]' : 'text-slate-600 dark:text-slate-400 leading-relaxed'
-                  }
+                    'text-[var(--ink-2)] leading-[1.68]'}
                 >
                   {ec.fix}
                 </p>
@@ -740,50 +721,48 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
           <div className="space-y-2.5">
             <span
               className={`text-[10px] font-mono uppercase tracking-wider font-bold block ${
-                isTactile ? 'text-[var(--red-ink)]' : 'text-rose-600 dark:text-rose-400'
-              }`}
+                'text-[var(--red-ink)]'}`}
             >
               Cơ chế tự phục hồi theo 5 sự cố
             </span>
             <ul
               className={`space-y-2 text-xs ${
-                isTactile ? 'text-[var(--ink-2)] leading-[1.65]' : 'text-slate-700 dark:text-slate-300 leading-snug'
-              }`}
+                'text-[var(--ink-2)] leading-[1.65]'}`}
             >
               <li>
-                <strong className={isTactile ? 'text-[var(--ink)]' : 'text-slate-900 dark:text-slate-100'}>
+                <strong className={'text-[var(--ink)]'}>
                   1. Crash:
                 </strong>{' '}
                 Lease 30s hết hạn → Standby Relay reclaim với generation mới.
               </li>
               <li>
-                <strong className={isTactile ? 'text-[var(--ink)]' : 'text-slate-900 dark:text-slate-100'}>
+                <strong className={'text-[var(--ink)]'}>
                   2. Timeout:
                 </strong>{' '}
                 Publish/ACK có deadline cứng, không giữ DB connection của API.
               </li>
               <li>
-                <strong className={isTactile ? 'text-[var(--ink)]' : 'text-slate-900 dark:text-slate-100'}>
+                <strong className={'text-[var(--ink)]'}>
                   3. Broker Down:
                 </strong>{' '}
                 Outbox DB đệm backlog bền, API vẫn trả 200 OK.
               </li>
               <li>
-                <strong className={isTactile ? 'text-[var(--ink)]' : 'text-slate-900 dark:text-slate-100'}>
+                <strong className={'text-[var(--ink)]'}>
                   4. Poison:
                 </strong>{' '}
                 Ghi bền{' '}
-                <code className={isTactile ? 'px-1 py-0.5 rounded bg-[var(--surface-code)] text-[var(--ink)] text-[11px]' : ''}>
+                <code className={'px-1 py-0.5 rounded bg-[var(--surface-code)] text-[var(--ink)] text-[11px]'}>
                   event_quarantine
                 </code>{' '}
                 TRƯỚC{' '}
-                <code className={isTactile ? 'px-1 py-0.5 rounded bg-[var(--surface-code)] text-[var(--ink)] text-[11px]' : ''}>
+                <code className={'px-1 py-0.5 rounded bg-[var(--surface-code)] text-[var(--ink)] text-[11px]'}>
                   msg.term()
                 </code>
                 .
               </li>
               <li>
-                <strong className={isTactile ? 'text-[var(--ink)]' : 'text-slate-900 dark:text-slate-100'}>
+                <strong className={'text-[var(--ink)]'}>
                   5. Replay:
                 </strong>{' '}
                 Consumer Inbox (90d) chặn xử lý trùng khi replay từ Archive.
@@ -796,48 +775,46 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
           <div className="space-y-2.5">
             <span
               className={`text-[10px] font-mono uppercase tracking-wider font-bold block ${
-                isTactile ? 'text-[var(--green-ink)] dark:text-[var(--green-3)]' : 'text-emerald-600 dark:text-emerald-400'
-              }`}
+                'text-[var(--green-ink)] dark:text-[var(--green-3)]'}`}
             >
               Checklist Vận hành Production
             </span>
             <ul
               className={`space-y-2 text-xs ${
-                isTactile ? 'text-[var(--ink-2)] leading-[1.65]' : 'text-slate-700 dark:text-slate-300 leading-snug'
-              }`}
+                'text-[var(--ink-2)] leading-[1.65]'}`}
             >
               <li>
-                <strong className={isTactile ? 'text-[var(--ink)]' : 'text-slate-900 dark:text-slate-100'}>
+                <strong className={'text-[var(--ink)]'}>
                   Retry:
                 </strong>{' '}
                 Exponential backoff (1s→2s→4s→8s) + jitter; quá ngưỡng đẩy Quarantine.
               </li>
               <li>
-                <strong className={isTactile ? 'text-[var(--ink)]' : 'text-slate-900 dark:text-slate-100'}>
+                <strong className={'text-[var(--ink)]'}>
                   Monitoring:
                 </strong>{' '}
                 Ưu tiên số 1 là <em>Oldest PENDING Age</em> + cảnh báo Quarantine &gt; 0.
               </li>
               <li>
-                <strong className={isTactile ? 'text-[var(--ink)]' : 'text-slate-900 dark:text-slate-100'}>
+                <strong className={'text-[var(--ink)]'}>
                   Retention:
                 </strong>{' '}
                 Giữ{' '}
-                <code className={isTactile ? 'px-1 py-0.5 rounded bg-[var(--surface-code)] text-[var(--ink)] text-[11px]' : ''}>
+                <code className={'px-1 py-0.5 rounded bg-[var(--surface-code)] text-[var(--ink)] text-[11px]'}>
                   processed_events
                 </code>{' '}
                 ≥ cửa sổ Archive Replay (90 ngày).
               </li>
               <li>
-                <strong className={isTactile ? 'text-[var(--ink)]' : 'text-slate-900 dark:text-slate-100'}>
+                <strong className={'text-[var(--ink)]'}>
                   Partitioning:
                 </strong>{' '}
                 Archive rồi{' '}
-                <code className={isTactile ? 'px-1 py-0.5 rounded bg-[var(--surface-code)] text-[var(--ink)] text-[11px]' : ''}>
+                <code className={'px-1 py-0.5 rounded bg-[var(--surface-code)] text-[var(--ink)] text-[11px]'}>
                   DETACH/DROP PARTITION
                 </code>{' '}
                 (O(1)), tránh{' '}
-                <code className={isTactile ? 'px-1 py-0.5 rounded bg-[var(--surface-code)] text-[var(--ink)] text-[11px]' : ''}>
+                <code className={'px-1 py-0.5 rounded bg-[var(--surface-code)] text-[var(--ink)] text-[11px]'}>
                   DELETE
                 </code>{' '}
                 hàng loạt gây bloat.
@@ -853,15 +830,13 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
           <div className="space-y-2">
             <span
               className={`text-[10px] font-mono uppercase tracking-wider font-bold block ${
-                isTactile ? 'text-[var(--muted)]' : 'text-slate-400'
-              }`}
+                'text-[var(--muted)]'}`}
             >
               Bản chất pattern trong 1 câu
             </span>
             <p
               className={`text-xs ${
-                isTactile ? 'text-[var(--ink-2)] leading-[1.68]' : 'text-slate-700 dark:text-slate-300 leading-relaxed'
-              }`}
+                'text-[var(--ink-2)] leading-[1.68]'}`}
             >
               {guide.oneSentenceEssence}
             </p>
@@ -884,64 +859,44 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
 
   // Timer color status for 10-minute presentation
   const totalBudget = tenMinConfig?.totalSeconds ?? 600;
-  const timerTone = isTactile
-    ? elapsedSec > totalBudget
+  const timerTone = elapsedSec > totalBudget
       ? 'bg-[var(--red-bg)] border-[var(--red-accent)] text-[var(--red-ink)]'
       : elapsedSec >= totalBudget - 90
       ? 'bg-[var(--amber)] border-[var(--amber-accent)] text-[var(--amber-ink)]'
-      : 'bg-[var(--surface-elevated)] border-[var(--line-input)] text-[var(--ink)] shadow-[0_1.5px_0_var(--drop-2)] dark:shadow-none'
-    : elapsedSec > totalBudget
-    ? 'text-rose-700 dark:text-rose-300 border-rose-500/50 bg-rose-500/12'
-    : elapsedSec >= totalBudget - 90
-    ? 'text-amber-800 dark:text-amber-300 border-amber-500/50 bg-amber-500/12'
-    : 'text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900';
+      : 'bg-[var(--surface-elevated)] border-[var(--line-input)] text-[var(--ink)] shadow-[0_1.5px_0_var(--drop-2)] dark:shadow-none';
 
   return (
     <div
       className={
-        isTactile
-          ? 'min-h-screen lg:h-screen lg:overflow-hidden flex flex-col tactile-shell bg-[var(--paper)] text-[var(--ink)] transition-colors relative'
-          : 'min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-[#F8FAFC] dark:bg-[#070A12] text-slate-900 dark:text-slate-100 transition-colors relative'
-      }
+        'min-h-screen lg:h-screen lg:overflow-hidden flex flex-col tactile-shell bg-[var(--paper)] text-[var(--ink)] transition-colors relative'}
     >
       {/* Top Presenter Bar (56px) */}
       <header
         className={
-          isTactile
-            ? 'h-14 shrink-0 z-30 flex items-center justify-between gap-3 px-4 sm:px-6 bg-[var(--paper-2)]/95 backdrop-blur-sm border-b border-[var(--line-strong)]'
-            : 'h-14 shrink-0 z-30 flex items-center justify-between gap-3 px-4 sm:px-6 bg-white/95 dark:bg-[#080C16]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800/80'
-        }
+          'h-14 shrink-0 z-30 flex items-center justify-between gap-3 px-4 sm:px-6 bg-[var(--paper-2)]/95 backdrop-blur-sm border-b border-[var(--line-strong)]'}
       >
         <div className="flex items-center gap-3 min-w-0">
           <span
             className={
-              isTactile
-                ? 'p-1.5 rounded-lg bg-[var(--surface-elevated)] border-[1.3px] border-[var(--line-input)] text-[var(--ink)] shadow-[0_1.5px_0_var(--drop-2)] dark:shadow-none shrink-0'
-                : 'p-1.5 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shrink-0'
-            }
+              'p-1.5 rounded-lg bg-[var(--surface-elevated)] border-[1.3px] border-[var(--line-input)] text-[var(--ink)] shadow-[0_1.5px_0_var(--drop-2)] dark:shadow-none shrink-0'}
           >
             {topicData.icon}
           </span>
           <div className="min-w-0">
             <div
               className={`flex items-center gap-1.5 sm:gap-2 text-[11px] font-mono uppercase tracking-wider whitespace-nowrap overflow-hidden ${
-                isTactile ? 'text-[var(--muted)]' : 'text-slate-500 dark:text-slate-400'
-              }`}
+                'text-[var(--muted)]'}`}
             >
               <span
                 className={`hidden sm:inline ${
-                  isTactile
-                    ? 'text-[var(--green-ink)] dark:text-[var(--green-3)] font-bold'
-                    : 'text-cyan-700 dark:text-cyan-400 font-semibold'
-                }`}
+                  'text-[var(--green-ink)] dark:text-[var(--green-3)] font-bold'}`}
               >
                 {isTenMinDeck ? '10-Min Keynote' : 'Keynote · Visual-First'}
               </span>
               <span className="hidden sm:inline">·</span>
               <span
                 className={`tabular-nums font-bold ${
-                  isTactile ? 'text-[var(--ink)]' : 'text-slate-700 dark:text-slate-200'
-                }`}
+                  'text-[var(--ink)]'}`}
               >
                 {slideIndex + 1} / {totalSlides}
               </span>
@@ -950,8 +905,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
                   <span className="hidden sm:inline">·</span>
                   <span
                     className={`hidden sm:inline tabular-nums font-semibold ${
-                      isTactile ? 'text-[var(--amber-ink)]' : 'text-amber-700 dark:text-amber-400'
-                    }`}
+                      'text-[var(--amber-ink)]'}`}
                   >
                     {currentTenMinSpec.timeLabel}
                   </span>
@@ -960,8 +914,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             </div>
             <p
               className={`text-xs sm:text-sm truncate leading-tight ${
-                isTactile ? 'font-extrabold text-[var(--ink)]' : 'font-bold text-slate-900 dark:text-white'
-              }`}
+                'font-extrabold text-[var(--ink)]'}`}
             >
               {topicData.name}
             </p>
@@ -982,18 +935,11 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
               title={label}
               aria-label={`Đi tới slide ${label}`}
               className={`h-1.5 rounded-full transition-colors cursor-pointer ${
-                isTactile
-                  ? idx === slideIndex
+                idx === slideIndex
                     ? 'bg-[var(--green-2)] dark:bg-[var(--green-3)] ring-1 ring-[var(--stroke-on)]'
                     : idx < slideIndex
                     ? 'bg-[var(--green-3)]/80 dark:bg-[var(--green-2)]'
-                    : 'bg-[var(--line)] hover:bg-[var(--line-strong)]'
-                  : idx === slideIndex
-                  ? 'bg-cyan-500 dark:bg-cyan-400'
-                  : idx < slideIndex
-                  ? 'bg-emerald-500/70 dark:bg-emerald-400/70'
-                  : 'bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700'
-              }`}
+                    : 'bg-[var(--line)] hover:bg-[var(--line-strong)]'}`}
             />
           ))}
         </div>
@@ -1004,8 +950,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
           {isTenMinDeck && (
             <div
               className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg ${
-                isTactile ? 'border-[1.3px]' : 'border'
-              } text-xs font-mono tabular-nums transition-colors ${timerTone}`}
+                'border-[1.3px]'} text-xs font-mono tabular-nums transition-colors ${timerTone}`}
             >
               <Clock className="w-3.5 h-3.5 shrink-0" />
               <span className="font-semibold">
@@ -1016,10 +961,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
                 onClick={() => setTimerRunning((r) => !r)}
                 aria-label={timerRunning ? 'Tạm dừng đồng hồ 10 phút' : 'Bắt đầu bấm giờ 10 phút'}
                 className={
-                  isTactile
-                    ? 'p-0.5 rounded hover:bg-[var(--surface-hover)] cursor-pointer'
-                    : 'p-0.5 rounded hover:bg-black/10 dark:hover:bg-white/10'
-                }
+                  'p-0.5 rounded hover:bg-[var(--surface-hover)] cursor-pointer'}
               >
                 {timerRunning ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
               </button>
@@ -1031,10 +973,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
                 }}
                 aria-label="Đặt lại đồng hồ 10 phút"
                 className={
-                  isTactile
-                    ? 'p-0.5 rounded hover:bg-[var(--surface-hover)] cursor-pointer'
-                    : 'p-0.5 rounded hover:bg-black/10 dark:hover:bg-white/10'
-                }
+                  'p-0.5 rounded hover:bg-[var(--surface-hover)] cursor-pointer'}
               >
                 <RotateCcw className="w-3 h-3" />
               </button>
@@ -1052,16 +991,9 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
               aria-pressed={caseLabPopoverOpen}
               title={`Mở mô phỏng trực quan ${interactiveCaseStudies.length} Case Studies (phục vụ Q&A)`}
               className={
-                isTactile
-                  ? `px-2.5 py-1.5 text-xs flex items-center gap-1.5 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] ${
+                `px-2.5 py-1.5 text-xs flex items-center gap-1.5 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] ${
                       caseLabPopoverOpen ? 'tactile-pop' : 'tactile-ghost'
-                    }`
-                  : `px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
-                      caseLabPopoverOpen
-                        ? 'bg-emerald-500/15 border-emerald-500/45 text-emerald-800 dark:text-emerald-200'
-                        : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
-                    }`
-              }
+                    }`}
             >
               <FlaskConical className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden md:inline">Case Lab</span>
@@ -1079,16 +1011,9 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
               aria-pressed={glossaryPopoverOpen}
               title="Tra nhanh thuật ngữ (WAL, Replay, Quarantine...)"
               className={
-                isTactile
-                  ? `px-2.5 py-1.5 text-xs flex items-center gap-1.5 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] ${
+                `px-2.5 py-1.5 text-xs flex items-center gap-1.5 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] ${
                       glossaryPopoverOpen ? 'tactile-pop' : 'tactile-ghost'
-                    }`
-                  : `px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
-                      glossaryPopoverOpen
-                        ? 'bg-cyan-500/15 border-cyan-500/45 text-cyan-800 dark:text-cyan-200'
-                        : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
-                    }`
-              }
+                    }`}
             >
               <BookOpen className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden md:inline">Thuật ngữ</span>
@@ -1101,23 +1026,14 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             aria-pressed={showSpeakerNotes}
             title="Bật/tắt Ghi chú giảng viên (Phím N)"
             className={
-              isTactile
-                ? `px-2.5 py-1.5 text-xs flex items-center gap-1.5 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] ${
+              `px-2.5 py-1.5 text-xs flex items-center gap-1.5 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] ${
                     showSpeakerNotes ? 'tactile-pop' : 'tactile-ghost'
-                  }`
-                : `px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
-                    showSpeakerNotes
-                      ? 'bg-amber-500/15 border-amber-500/45 text-amber-800 dark:text-amber-200'
-                      : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
-                  }`
-            }
+                  }`}
           >
             <MessageSquareText className="w-3.5 h-3.5 shrink-0" />
             <span className="hidden sm:inline">Ghi chú</span>
-            {isTactile ? (
+            {(
               <kbd className="hidden md:inline-flex tactile-kbd text-[9.5px] px-1.5 py-0">N</kbd>
-            ) : (
-              <span className="hidden md:inline font-mono text-[10px] opacity-70">(N)</span>
             )}
           </button>
 
@@ -1126,30 +1042,21 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             onClick={onToggleTheme}
             aria-label={isDark ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
             className={
-              isTactile
-                ? `group w-[34px] h-[34px] rounded-[9px] flex items-center justify-center border-[1.3px] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] ${
+              `group w-[34px] h-[34px] rounded-[9px] flex items-center justify-center border-[1.3px] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)] ${
                     isDark
                       ? 'bg-[var(--green)] border-[var(--stroke-on)] text-[var(--green-3)] hover:bg-[var(--green-done-bg)]'
                       : 'bg-[var(--surface-elevated)] border-[var(--line-input)] text-[var(--ink)] hover:bg-[var(--surface-hover)] hover:border-[var(--stroke)] shadow-[0_1.5px_0_var(--drop-2)]'
-                  }`
-                : 'p-2 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500'
-            }
+                  }`}
           >
             {isDark ? (
               <Sun
                 className={
-                  isTactile
-                    ? 'w-4 h-4 transition-transform duration-200 group-hover:-rotate-[18deg]'
-                    : 'w-4 h-4 text-amber-400'
-                }
+                  'w-4 h-4 transition-transform duration-200 group-hover:-rotate-[18deg]'}
               />
             ) : (
               <Moon
                 className={
-                  isTactile
-                    ? 'w-4 h-4 transition-transform duration-200 group-hover:-rotate-[18deg]'
-                    : 'w-4 h-4 text-slate-700'
-                }
+                  'w-4 h-4 transition-transform duration-200 group-hover:-rotate-[18deg]'}
               />
             )}
           </button>
@@ -1158,17 +1065,12 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             type="button"
             onClick={onExit}
             className={
-              isTactile
-                ? 'tactile-ghost px-3 py-1.5 text-xs flex items-center gap-1.5 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)]'
-                : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 hover:bg-slate-800 dark:hover:bg-white transition-colors flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500'
-            }
+              'tactile-ghost px-3 py-1.5 text-xs flex items-center gap-1.5 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--stroke-on)]'}
           >
             <X className="w-3.5 h-3.5 shrink-0" />
             <span>Thoát</span>
-            {isTactile ? (
+            {(
               <kbd className="hidden sm:inline-flex tactile-kbd text-[9.5px] px-1.5 py-0">Esc</kbd>
-            ) : (
-              <span className="hidden sm:inline font-mono text-[10px] opacity-75">(Esc)</span>
             )}
           </button>
         </div>
@@ -1177,27 +1079,19 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
       {/* Main Locked-Viewport Slide Stage */}
       <main
         className={`flex-1 min-h-0 w-full max-w-6xl mx-auto flex flex-col ${
-          isTactile ? 'px-3 sm:px-6 py-3' : 'px-4 sm:px-6 py-4'
-        }`}
+          'px-3 sm:px-6 py-3'}`}
       >
         <div
           key={`${topicData.id}-${slideIndex}`}
           className={`flex-1 min-h-0 w-full flex flex-col relative overflow-y-auto ${
-            isTactile
-              ? 'tactile-sheet p-4 sm:p-5 lg:p-6 gap-3.5'
-              : 'rounded-2xl bg-white dark:bg-[#0B101D] border border-slate-200 dark:border-slate-800/90 p-5 sm:p-6 lg:p-7 gap-4'
-          } ${SCROLLABLE_SLIDE_KINDS.includes(currentSlideKind) ? '' : 'lg:overflow-hidden'}`}
+            'tactile-sheet p-4 sm:p-5 lg:p-6 gap-3.5'} ${SCROLLABLE_SLIDE_KINDS.includes(currentSlideKind) ? '' : 'lg:overflow-hidden'}`}
         >
           {TALK_SLIDE_KINDS.includes(currentSlideKind) && currentTenMinSpec && talkContent && (
             <TalkSlideHeader
-              isTactile={isTactile}
-              slideTag={isTactile ? `Slide ${slideNumPadded}` : undefined}
-              timeLabel={isTactile ? currentTenMinSpec.timeLabel : undefined}
+              slideTag={`Slide ${slideNumPadded}`}
+              timeLabel={currentTenMinSpec.timeLabel}
               eyebrow={
-                isTactile
-                  ? currentTenMinSpec.label.replace(/^\d+\s*/, '')
-                  : `Slide ${slideNumPadded} · ${currentTenMinSpec.label.replace(/^\d+\s*/, '')} · ${currentTenMinSpec.timeLabel}`
-              }
+                currentTenMinSpec.label.replace(/^\d+\s*/, '')}
               heading={currentTenMinSpec.heading ?? currentTenMinSpec.label}
             />
           )}
@@ -1976,26 +1870,20 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
           role="dialog"
           aria-label="Tra nhanh thuật ngữ kiến trúc"
           className={
-            isTactile
-              ? 'fixed top-16 right-4 sm:right-6 z-40 w-[calc(100%-2rem)] sm:w-[470px] max-h-[75vh] overflow-y-auto rounded-[14px] p-4 bg-[var(--card)] text-[var(--ink)] border-[1.5px] border-[var(--stroke)] shadow-[3px_4px_0_var(--drop)] dark:shadow-[0_24px_60px_-20px_var(--a-dialog-shadow)] flex flex-col gap-3.5'
-              : 'fixed top-16 right-4 sm:right-6 z-40 w-[calc(100%-2rem)] sm:w-[460px] max-h-[75vh] overflow-y-auto rounded-2xl p-4 bg-slate-950 text-slate-100 border border-slate-700 shadow-2xl flex flex-col gap-3.5'
-          }
+            'fixed top-16 right-4 sm:right-6 z-40 w-[calc(100%-2rem)] sm:w-[470px] max-h-[75vh] overflow-y-auto rounded-[14px] p-4 bg-[var(--card)] text-[var(--ink)] border-[1.5px] border-[var(--stroke)] shadow-[3px_4px_0_var(--drop)] dark:shadow-[0_24px_60px_-20px_var(--a-dialog-shadow)] flex flex-col gap-3.5'}
         >
           <div
             className={`flex items-center justify-between pb-2.5 border-b ${
-              isTactile ? 'border-[var(--line-strong)]' : 'border-slate-800'
-            }`}
+              'border-[var(--line-strong)]'}`}
           >
             <div className="flex items-center gap-2">
               <BookOpen
                 className={
-                  isTactile ? 'w-4 h-4 text-[var(--green-ink)] dark:text-[var(--green-3)]' : 'w-4 h-4 text-cyan-400'
-                }
+                  'w-4 h-4 text-[var(--green-ink)] dark:text-[var(--green-3)]'}
               />
               <span
                 className={`text-xs font-mono uppercase tracking-wider font-bold ${
-                  isTactile ? 'text-[var(--ink)]' : 'text-cyan-400'
-                }`}
+                  'text-[var(--ink)]'}`}
               >
                 Tra nhanh thuật ngữ (Q&amp;A)
               </span>
@@ -2005,10 +1893,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
               onClick={() => setGlossaryPopoverOpen(false)}
               aria-label="Đóng bảng tra thuật ngữ"
               className={
-                isTactile
-                  ? 'tactile-ghost p-1 cursor-pointer'
-                  : 'text-slate-400 hover:text-white'
-              }
+                'tactile-ghost p-1 cursor-pointer'}
             >
               <X className="w-4 h-4" />
             </button>
@@ -2025,16 +1910,9 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
                   type="button"
                   onClick={() => setActiveGlossaryId(term.id)}
                   className={
-                    isTactile
-                      ? `px-2.5 py-1 text-[11px] font-mono cursor-pointer ${
+                    `px-2.5 py-1 text-[11px] font-mono cursor-pointer ${
                           isSelected ? 'tactile-pop' : 'tactile-ghost'
-                        }`
-                      : `px-2.5 py-1 rounded-md text-[11px] font-mono transition-colors border ${
-                          isSelected
-                            ? 'bg-cyan-500 text-slate-950 border-cyan-400 font-bold'
-                            : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-cyan-500/50'
-                        }`
-                  }
+                        }`}
                 >
                   {chipLabel}
                 </button>
@@ -2045,60 +1923,41 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
           {/* Term Details */}
           <div
             className={
-              isTactile
-                ? 'rounded-xl p-3.5 bg-[var(--paper-2)] border border-[var(--line)] space-y-2.5'
-                : 'rounded-xl p-3.5 bg-slate-900 border border-slate-800 space-y-2.5'
-            }
+              'rounded-xl p-3.5 bg-[var(--paper-2)] border border-[var(--line)] space-y-2.5'}
           >
             <div>
               <span
                 className={
-                  isTactile
-                    ? 'tactile-tag tactile-tag--sand font-mono text-[10px] uppercase tracking-wider'
-                    : 'text-[10px] font-mono uppercase tracking-wider text-amber-400 font-semibold'
-                }
+                  'tactile-tag tactile-tag--sand font-mono text-[10px] uppercase tracking-wider'}
               >
                 {activeGlossaryTerm.category}
               </span>
               <h4
                 className={
-                  isTactile
-                    ? 'text-sm font-extrabold text-[var(--ink)] mt-1.5'
-                    : 'text-sm font-bold font-display text-white mt-0.5'
-                }
+                  'text-sm font-extrabold text-[var(--ink)] mt-1.5'}
               >
                 {activeGlossaryTerm.term}
               </h4>
             </div>
             <p
               className={
-                isTactile
-                  ? 'text-[13px] text-[var(--ink)] font-semibold leading-[1.65]'
-                  : 'text-xs text-cyan-200 font-medium leading-relaxed'
-              }
+                'text-[13px] text-[var(--ink)] font-semibold leading-[1.65]'}
             >
               {activeGlossaryTerm.shortDefinition}
             </p>
             <p
               className={
-                isTactile
-                  ? 'text-[13px] text-[var(--ink-2)] leading-[1.68]'
-                  : 'text-xs text-slate-300 leading-relaxed'
-              }
+                'text-[13px] text-[var(--ink-2)] leading-[1.68]'}
             >
               {activeGlossaryTerm.deepExplanation}
             </p>
             <div
               className={
-                isTactile
-                  ? 'rounded-lg p-2.5 bg-[var(--red-tint)] border border-[var(--red-border)] text-xs text-[var(--ink-2)] leading-[1.65]'
-                  : 'pt-2 border-t border-slate-800 text-xs text-rose-300 leading-relaxed'
-              }
+                'rounded-lg p-2.5 bg-[var(--red-tint)] border border-[var(--red-border)] text-xs text-[var(--ink-2)] leading-[1.65]'}
             >
               <strong
                 className={`font-mono uppercase text-[10.5px] mr-1.5 ${
-                  isTactile ? 'text-[var(--red-ink)]' : 'text-rose-400'
-                }`}
+                  'text-[var(--red-ink)]'}`}
               >
                 Bẫy Production:
               </strong>
@@ -2114,30 +1973,20 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
           role="dialog"
           aria-label={`Mô phỏng nhanh ${interactiveCaseStudies.length} Case Studies`}
           className={
-            isTactile
-              ? 'fixed inset-x-4 top-16 bottom-[76px] z-40 max-w-5xl mx-auto rounded-[14px] bg-[var(--card)] text-[var(--ink)] border-[1.5px] border-[var(--stroke)] shadow-[3px_4px_0_var(--drop)] dark:shadow-[0_24px_60px_-20px_var(--a-dialog-shadow)] overflow-hidden flex flex-col'
-              : 'fixed inset-x-4 top-16 bottom-16 z-40 max-w-5xl mx-auto rounded-2xl bg-white dark:bg-[#0B101D] border border-slate-300 dark:border-slate-700 shadow-2xl overflow-hidden flex flex-col'
-          }
+            'fixed inset-x-4 top-16 bottom-[76px] z-40 max-w-5xl mx-auto rounded-[14px] bg-[var(--card)] text-[var(--ink)] border-[1.5px] border-[var(--stroke)] shadow-[3px_4px_0_var(--drop)] dark:shadow-[0_24px_60px_-20px_var(--a-dialog-shadow)] overflow-hidden flex flex-col'}
         >
           <div
             className={
-              isTactile
-                ? 'px-4 py-3 border-b border-[var(--line-strong)] flex flex-wrap items-center justify-between gap-2 bg-[var(--paper-2)]'
-                : 'px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/90 dark:bg-[#080C16]'
-            }
+              'px-4 py-3 border-b border-[var(--line-strong)] flex flex-wrap items-center justify-between gap-2 bg-[var(--paper-2)]'}
           >
             <div className="flex items-center gap-2">
               <FlaskConical
                 className={
-                  isTactile
-                    ? 'w-4 h-4 text-[var(--green-ink)] dark:text-[var(--green-3)] shrink-0'
-                    : 'w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0'
-                }
+                  'w-4 h-4 text-[var(--green-ink)] dark:text-[var(--green-3)] shrink-0'}
               />
               <span
                 className={`text-xs font-mono font-bold tabular-nums ${
-                  isTactile ? 'text-[var(--ink)]' : 'text-slate-900 dark:text-white'
-                }`}
+                  'text-[var(--ink)]'}`}
               >
                 Lab Minh Họa {interactiveCaseStudies.length} Case Studies (Phục vụ Q&amp;A · Không dừng đồng hồ)
               </span>
@@ -2147,10 +1996,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
               onClick={() => setCaseLabPopoverOpen(false)}
               aria-label="Đóng Lab Case Studies"
               className={
-                isTactile
-                  ? 'tactile-ghost p-1.5 cursor-pointer'
-                  : 'p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors'
-              }
+                'tactile-ghost p-1.5 cursor-pointer'}
             >
               <X className="w-4 h-4" />
             </button>
@@ -2158,10 +2004,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
 
           <div
             className={
-              isTactile
-                ? 'px-4 py-2.5 border-b border-[var(--line)] flex flex-wrap items-center gap-2 bg-[var(--sheet)]'
-                : 'px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-2 bg-white dark:bg-[#0B101D]'
-            }
+              'px-4 py-2.5 border-b border-[var(--line)] flex flex-wrap items-center gap-2 bg-[var(--sheet)]'}
           >
             {interactiveCaseStudies.map((cs, idx) => {
               const isSelected = idx === activeCaseLabIdx;
@@ -2172,18 +2015,9 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
                   type="button"
                   onClick={() => setActiveCaseLabIdx(idx)}
                   className={
-                    isTactile
-                      ? `px-3 py-1.5 text-xs whitespace-nowrap cursor-pointer ${
+                    `px-3 py-1.5 text-xs whitespace-nowrap cursor-pointer ${
                           isSelected ? 'tactile-pop' : 'tactile-ghost'
-                        }`
-                      : `px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap ${
-                          isSelected
-                            ? isCounter
-                              ? 'bg-amber-600 text-white border-amber-600'
-                              : 'bg-cyan-600 text-white border-cyan-600'
-                            : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
-                        }`
-                  }
+                        }`}
                 >
                   CS{idx + 1} · {isCounter ? 'Counterexample' : cs.companyOrDomain}
                 </button>
@@ -2193,23 +2027,18 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
 
           <div
             className={`flex-1 overflow-y-auto p-4 space-y-3 ${
-              isTactile ? 'bg-[var(--card)]' : ''
-            }`}
+              'bg-[var(--card)]'}`}
           >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h4
                 className={
-                  isTactile ? 'text-sm font-extrabold text-[var(--ink)]' : 'text-sm font-bold text-slate-900 dark:text-white'
-                }
+                  'text-sm font-extrabold text-[var(--ink)]'}
               >
                 {activeCaseLabItem.title}
               </h4>
               <span
                 className={
-                  isTactile
-                    ? 'tactile-tag tactile-tag--sand font-mono text-[11px] tabular-nums'
-                    : 'text-xs font-mono font-semibold text-amber-700 dark:text-amber-300 tabular-nums'
-                }
+                  'tactile-tag tactile-tag--sand font-mono text-[11px] tabular-nums'}
               >
                 {activeCaseLabItem.scaleMetric}
               </span>
@@ -2218,10 +2047,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             {activeCaseLabItem.businessContext && (
               <p
                 className={
-                  isTactile
-                    ? 'text-[13px] text-[var(--ink-2)] leading-[1.68]'
-                    : 'text-xs text-slate-600 dark:text-slate-400 leading-relaxed'
-                }
+                  'text-[13px] text-[var(--ink-2)] leading-[1.68]'}
               >
                 {activeCaseLabItem.businessContext}
               </p>
@@ -2242,28 +2068,20 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
         <aside
           aria-label="Ghi chú giảng viên Feynman"
           className={
-            isTactile
-              ? 'fixed top-14 right-0 bottom-[68px] w-80 sm:w-96 z-40 bg-[var(--card)] text-[var(--ink)] border-l-[1.5px] border-[var(--stroke)] shadow-[-3px_0_0_var(--drop)] dark:shadow-none flex flex-col'
-              : 'fixed top-14 right-0 bottom-14 w-80 sm:w-96 z-40 bg-white/98 dark:bg-[#0B101D]/98 backdrop-blur-md border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col'
-          }
+            'fixed top-14 right-0 bottom-[68px] w-80 sm:w-96 z-40 bg-[var(--card)] text-[var(--ink)] border-l-[1.5px] border-[var(--stroke)] shadow-[-3px_0_0_var(--drop)] dark:shadow-none flex flex-col'}
         >
           <div
             className={`px-4 py-3 border-b flex items-center justify-between ${
-              isTactile
-                ? 'border-[var(--line-strong)] bg-[var(--paper-2)]'
-                : 'border-slate-200 dark:border-slate-800'
-            }`}
+              'border-[var(--line-strong)] bg-[var(--paper-2)]'}`}
           >
             <div className="flex items-center gap-2">
               <MessageSquareText
                 className={
-                  isTactile ? 'w-4 h-4 text-[var(--amber-ink)]' : 'w-4 h-4 text-amber-600 dark:text-amber-400'
-                }
+                  'w-4 h-4 text-[var(--amber-ink)]'}
               />
               <span
                 className={`text-xs font-mono uppercase tracking-wider font-bold tabular-nums ${
-                  isTactile ? 'text-[var(--ink)]' : 'text-slate-900 dark:text-white'
-                }`}
+                  'text-[var(--ink)]'}`}
               >
                 Speaker Notes · Slide {slideNumPadded}
                 {currentTenMinSpec ? ` (${currentTenMinSpec.timeLabel})` : ''}
@@ -2274,10 +2092,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
               onClick={() => setShowSpeakerNotes(false)}
               aria-label="Đóng ghi chú giảng viên"
               className={
-                isTactile
-                  ? 'tactile-ghost p-1 cursor-pointer'
-                  : 'p-1 rounded-md text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }
+                'tactile-ghost p-1 cursor-pointer'}
             >
               <X className="w-4 h-4" />
             </button>
@@ -2288,43 +2103,30 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
               <>
                 <div
                   className={
-                    isTactile
-                      ? 'rounded-xl p-3.5 bg-[var(--paper-2)] border border-[var(--line-strong)] space-y-2'
-                      : 'rounded-xl p-3.5 bg-amber-50/80 dark:bg-amber-950/25 border border-amber-500/35 space-y-2'
-                  }
+                    'rounded-xl p-3.5 bg-[var(--paper-2)] border border-[var(--line-strong)] space-y-2'}
                 >
                   <div
                     className={`flex items-center justify-between text-[10px] font-mono uppercase tracking-wider font-bold ${
-                      isTactile ? 'text-[var(--amber-ink)]' : 'text-amber-800 dark:text-amber-300'
-                    }`}
+                      'text-[var(--amber-ink)]'}`}
                   >
                     <span>Kịch bản nói ({currentTenMinSpec.timeLabel})</span>
                     <span className="tabular-nums">{currentTenMinSpec.durationSec}s</span>
                   </div>
                   <p
                     className={
-                      isTactile
-                        ? 'text-[13px] font-bold text-[var(--ink)] leading-[1.55]'
-                        : 'text-xs font-semibold text-slate-900 dark:text-white leading-snug'
-                    }
+                      'text-[13px] font-bold text-[var(--ink)] leading-[1.55]'}
                   >
                     {currentTenMinSpec.goal}
                   </p>
                   <ul
                     className={`space-y-1.5 pt-1 ${
-                      isTactile
-                        ? 'text-[13px] text-[var(--ink-2)] leading-[1.68]'
-                        : 'text-xs text-slate-700 dark:text-slate-200 leading-relaxed'
-                    }`}
+                      'text-[13px] text-[var(--ink-2)] leading-[1.68]'}`}
                   >
                     {currentTenMinSpec.scriptBullets.map((b, i) => (
                       <li key={i} className="flex items-start gap-1.5">
                         <span
                           className={`font-mono shrink-0 ${
-                            isTactile
-                              ? 'text-[var(--green-ink)] dark:text-[var(--green-3)] font-bold'
-                              : 'text-amber-600 dark:text-amber-400'
-                          }`}
+                            'text-[var(--green-ink)] dark:text-[var(--green-3)] font-bold'}`}
                         >
                           →
                         </span>
@@ -2336,24 +2138,17 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
 
                 <div
                   className={
-                    isTactile
-                      ? 'rounded-xl p-3.5 bg-[var(--red-tint)] border border-[var(--red-border)] space-y-1.5'
-                      : 'rounded-xl p-3.5 bg-rose-50/70 dark:bg-rose-950/20 border border-rose-500/35 space-y-1'
-                  }
+                    'rounded-xl p-3.5 bg-[var(--red-tint)] border border-[var(--red-border)] space-y-1.5'}
                 >
                   <span
                     className={`text-[10px] font-mono uppercase tracking-wider font-bold block ${
-                      isTactile ? 'text-[var(--red-ink)]' : 'text-rose-700 dark:text-rose-400'
-                    }`}
+                      'text-[var(--red-ink)]'}`}
                   >
                     Bẫy Q&amp;A có thể gặp
                   </span>
                   <p
                     className={
-                      isTactile
-                        ? 'text-[13px] text-[var(--ink-2)] leading-[1.68]'
-                        : 'text-xs text-slate-800 dark:text-slate-200 leading-relaxed'
-                    }
+                      'text-[13px] text-[var(--ink-2)] leading-[1.68]'}
                   >
                     {currentTenMinSpec.qaTrap}
                   </p>
@@ -2362,24 +2157,17 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
             ) : (
               <div
                 className={
-                  isTactile
-                    ? 'rounded-xl p-3.5 bg-[var(--paper-2)] border border-[var(--line-strong)] space-y-1'
-                    : 'rounded-xl p-3.5 bg-amber-50/80 dark:bg-amber-950/25 border border-amber-500/35 space-y-1'
-                }
+                  'rounded-xl p-3.5 bg-[var(--paper-2)] border border-[var(--line-strong)] space-y-1'}
               >
                 <span
                   className={`text-[10px] font-mono uppercase tracking-wider font-bold block ${
-                    isTactile ? 'text-[var(--amber-ink)]' : 'text-amber-800 dark:text-amber-300'
-                  }`}
+                    'text-[var(--amber-ink)]'}`}
                 >
                   Gợi ý dẫn giảng Feynman
                 </span>
                 <p
                   className={
-                    isTactile
-                      ? 'text-[13px] text-[var(--ink-2)] leading-[1.68]'
-                      : 'text-xs sm:text-sm text-slate-800 dark:text-slate-100 leading-relaxed'
-                  }
+                    'text-[13px] text-[var(--ink-2)] leading-[1.68]'}
                 >
                   {guide.speakerCues[slideIndex]}
                 </p>
@@ -2388,10 +2176,7 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
 
             <div
               className={
-                isTactile
-                  ? 'rounded-xl p-3.5 bg-[var(--paper-2)] border border-[var(--line)]'
-                  : 'rounded-xl p-3.5 bg-slate-50 dark:bg-[#0F1627] border border-slate-200 dark:border-slate-800'
-              }
+                'rounded-xl p-3.5 bg-[var(--paper-2)] border border-[var(--line)]'}
             >
               {renderSpeakerDeepNotes()}
             </div>
@@ -2399,12 +2184,9 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
 
           <div
             className={`px-4 py-2.5 border-t text-[11px] font-mono flex items-center justify-between gap-2 ${
-              isTactile
-                ? 'border-[var(--line)] bg-[var(--paper-2)] text-[var(--muted)]'
-                : 'border-slate-200 dark:border-slate-800 text-slate-500'
-            }`}
+              'border-[var(--line)] bg-[var(--paper-2)] text-[var(--muted)]'}`}
           >
-            {isTactile ? (
+            {(
               <>
                 <span className="inline-flex items-center gap-1">
                   <kbd className="tactile-kbd">←</kbd>
@@ -2416,18 +2198,13 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
                   <span>ghi chú</span>
                 </span>
               </>
-            ) : (
-              <>
-                <span>Phím tắt: ← / → đổi slide</span>
-                <span>N: mở/đóng ghi chú</span>
-              </>
             )}
           </div>
         </aside>
       )}
 
       {/* Bottom Filmstrip / Tactile Horizontal Step Timeline Footer */}
-      {isTactile ? (
+      {(
         <footer className="shrink-0 z-20 min-h-[68px] py-2 bg-[var(--paper-2)]/95 backdrop-blur-sm border-t border-[var(--line-strong)] px-3 sm:px-6 flex items-center overflow-x-clip">
           <div className="max-w-6xl w-full mx-auto flex items-center justify-between gap-2 sm:gap-4">
             <button
@@ -2479,64 +2256,6 @@ export const SlideDeckMode: React.FC<SlideDeckModeProps> = ({
                 <kbd className="tactile-kbd">Esc</kbd>
               </div>
             </div>
-          </div>
-        </footer>
-      ) : (
-        <footer className="h-14 shrink-0 z-20 bg-white/95 dark:bg-[#080C16]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800/80 px-4 sm:px-6 flex items-center">
-          <div className="max-w-6xl w-full mx-auto flex items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => setSlideIndex((prev) => Math.max(0, prev - 1))}
-              disabled={slideIndex === 0}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800 disabled:opacity-35 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
-            >
-              <ChevronLeft className="w-4 h-4" />
-              <span className="hidden sm:inline">Trang trước</span>
-            </button>
-
-            {/* Dynamic 8-Slide or 10-Slide Jump Filmstrip */}
-            <div className="flex items-center gap-1 overflow-x-auto py-0.5">
-              {slideLabels.map((label, idx) => {
-                const isActive = idx === slideIndex;
-                return (
-                  <button
-                    key={label}
-                    type="button"
-                    onClick={() => setSlideIndex(idx)}
-                    aria-current={isActive ? 'step' : undefined}
-                    className={`px-2 py-1 rounded-lg text-[11px] font-mono whitespace-nowrap shrink-0 transition-colors ${
-                      isActive
-                        ? 'bg-cyan-500/15 dark:bg-cyan-500/20 text-cyan-800 dark:text-cyan-200 border border-cyan-500/40 font-semibold'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/70 border border-transparent'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {slideIndex < totalSlides - 1 ? (
-              <button
-                type="button"
-                onClick={() =>
-                  setSlideIndex((prev) => Math.min(totalSlides - 1, prev + 1))
-                }
-                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 hover:bg-cyan-500 dark:hover:bg-cyan-400 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
-              >
-                <span className="hidden sm:inline">Trang tiếp</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onJumpToCodeLab}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950 hover:bg-emerald-500 dark:hover:bg-emerald-400 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
-              >
-                <Code2 className="w-4 h-4" />
-                <span className="hidden sm:inline">Vào Code Lab</span>
-              </button>
-            )}
           </div>
         </footer>
       )}

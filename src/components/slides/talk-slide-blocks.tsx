@@ -35,28 +35,12 @@ export const TalkSlideHeader: React.FC<{
   toneClass?: string;
   slideTag?: string;
   timeLabel?: string;
-  isTactile?: boolean;
 }> = ({
   eyebrow,
   heading,
-  toneClass = 'text-cyan-700 dark:text-cyan-400',
   slideTag,
   timeLabel,
-  isTactile = true,
 }) => {
-  if (!isTactile) {
-    return (
-      <div className="shrink-0">
-        <span className={`text-[11px] font-mono uppercase tracking-wider font-semibold block mb-1 ${toneClass}`}>
-          {eyebrow}
-        </span>
-        <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold font-display tracking-tight text-slate-900 dark:text-white text-balance">
-          {heading}
-        </h2>
-      </div>
-    );
-  }
-
   return (
     <div className="shrink-0">
       <div className="flex flex-wrap items-center gap-2 mb-1.5">

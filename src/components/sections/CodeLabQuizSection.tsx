@@ -47,34 +47,36 @@ export const CodeLabQuizSection: React.FC<CodeLabQuizSectionProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-7">
       {/* 1. Matt Pocock Mental Model Core Banner */}
-      <div className="bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-cyan-900/40 rounded-2xl p-6 relative overflow-hidden shadow-sm dark:shadow-xl transition-colors">
-        <div className="flex items-center gap-2 mb-2">
-          <Sparkles className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
-          <span className="text-xs font-mono uppercase tracking-wider text-cyan-700 dark:text-cyan-400 font-semibold">
-            Mô Hình Tư Duy Matt Pocock · Nguyên Lý Cốt Lõi
-          </span>
+      <div className="tactile-sheet p-5 sm:p-6 space-y-5">
+        <div>
+          <div className="flex items-center gap-2 mb-2">
+            <span className="tactile-tag tactile-tag--mint font-mono text-[10.5px] uppercase tracking-wider">
+              <Sparkles className="w-3.5 h-3.5" />
+              Mô Hình Tư Duy Matt Pocock · Nguyên Lý Cốt Lõi
+            </span>
+          </div>
+
+          <h2 className="text-[20px] sm:text-[23px] font-extrabold text-[var(--ink)] mb-2 leading-[1.24]">
+            &ldquo;{mentalModel.mattPocockPrinciple}&rdquo;
+          </h2>
+
+          <p className="text-[13.5px] text-[var(--ink-2)] leading-[1.66] max-w-3xl">
+            {mentalModel.oneSentenceTruth}
+          </p>
         </div>
 
-        <h3 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 font-display mb-2 leading-tight">
-          &ldquo;{mentalModel.mattPocockPrinciple}&rdquo;
-        </h3>
-
-        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300/90 leading-relaxed max-w-3xl mb-6">
-          {mentalModel.oneSentenceTruth}
-        </p>
-
         {/* Invariants */}
-        <div className="bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800/80 rounded-xl p-4 mb-6">
-          <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-300 uppercase tracking-wider font-mono mb-3 flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+        <div className="tactile-card bg-[var(--paper-2)] p-4">
+          <h3 className="text-xs font-extrabold text-[var(--ink)] uppercase tracking-wider font-mono mb-3 flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-[var(--green-ink)]" />
             <span>Các Điểm Bất Biến Bắt Buộc Của Hệ Thống (Invariants)</span>
-          </h4>
-          <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300">
+          </h3>
+          <ul className="space-y-2 text-[12.5px] text-[var(--ink-2)]">
             {mentalModel.invariants.map((inv, idx) => (
-              <li key={idx} className="flex items-start gap-2.5 leading-relaxed">
-                <span className="text-cyan-600 dark:text-cyan-400 font-mono font-bold tabular-nums shrink-0">
+              <li key={idx} className="flex items-start gap-2.5 leading-[1.6]">
+                <span className="text-[var(--green-ink)] font-mono font-extrabold tabular-nums shrink-0">
                   {String(idx + 1).padStart(2, '0')}.
                 </span>
                 <span>{inv}</span>
@@ -83,56 +85,59 @@ export const CodeLabQuizSection: React.FC<CodeLabQuizSectionProps> = ({
           </ul>
         </div>
 
-        {/* Type Contract */}
-        <div className="bg-slate-900 dark:bg-slate-950 border border-slate-800 rounded-xl p-4">
+        {/* High-Contrast Dark Type Contract */}
+        <div data-code-surface="dark" className="border rounded-[12px] p-4">
           <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2 text-xs font-mono text-cyan-300">
+            <div className="flex items-center gap-2 text-xs font-mono text-emerald-400">
               <FileCode className="w-3.5 h-3.5" />
               <span>{mentalModel.typeSnippet.filename}</span>
             </div>
             <span className="text-[10px] font-mono text-slate-400">TypeScript Contract</span>
           </div>
-          <pre className="font-mono text-xs text-slate-200 leading-relaxed overflow-x-auto bg-[#080B12] p-3 rounded-lg border border-slate-900">
-            {mentalModel.typeSnippet.code}
+          <pre
+            data-code-surface="dark"
+            className="font-mono text-xs leading-relaxed overflow-x-auto p-3 rounded-[8px] border"
+          >
+            <code>{mentalModel.typeSnippet.code}</code>
           </pre>
         </div>
       </div>
 
       {/* 2. Interactive Hands-on Multi-File Labs */}
-      {labs && labs.length > 0 && (
-        <LabExplorer labs={labs} />
-      )}
+      {labs && labs.length > 0 && <LabExplorer labs={labs} />}
 
-      {/* 3. Production Code Drivers (Code Lab Quick Reference) */}
+      {/* 3. Production Code Drivers */}
       <div className="flex flex-col gap-4">
-        <h3 className="text-base font-bold font-display text-slate-900 dark:text-slate-100 flex items-center gap-2">
-          <FileCode className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
-          <span>Mã Nguồn Mẫu Môi Trường Production</span>
-        </h3>
+        <div className="flex items-center gap-2.5">
+          <span className="tactile-tile tactile-tile--blue">
+            <FileCode className="w-4 h-4" />
+          </span>
+          <h3 className="text-[17px] font-extrabold text-[var(--ink)]">
+            Mã Nguồn Mẫu Môi Trường Production
+          </h3>
+        </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {codeLab.map((sample) => (
-            <div
-              key={sample.id}
-              className="bg-white dark:bg-[#0B101D] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm dark:shadow-lg flex flex-col justify-between"
-            >
+            <div key={sample.id} className="tactile-card p-5 flex flex-col justify-between gap-3">
               <div>
-                <div className="flex items-center justify-between mb-2">
-                  <h4 className="text-sm font-bold font-display text-slate-900 dark:text-slate-100 truncate">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <h4 className="text-sm font-extrabold text-[var(--ink)] truncate">
                     {sample.title}
                   </h4>
-                  <span className="text-[10px] font-mono text-cyan-700 dark:text-cyan-400 bg-cyan-50 dark:bg-slate-950 px-2 py-0.5 rounded border border-cyan-200 dark:border-slate-800 uppercase">
+                  <span className="tactile-tag font-mono text-[10.5px] uppercase">
                     {sample.language}
                   </span>
                 </div>
-                <p className="text-xs text-slate-600 dark:text-slate-400 mb-3 leading-relaxed">
+                <p className="text-xs text-[var(--muted)] mb-3 leading-[1.6]">
                   {sample.description}
                 </p>
 
-                <div className="relative group">
+                <div className="relative">
                   <button
+                    type="button"
                     onClick={() => handleCopyCode(sample.id, sample.code)}
-                    className="absolute top-2 right-2 p-1.5 bg-slate-800/80 hover:bg-slate-700 text-slate-300 rounded border border-slate-700 text-xs transition-colors z-10"
+                    className="absolute top-2 right-2 p-1.5 bg-slate-800/90 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 text-xs transition-colors z-10 cursor-pointer"
                     title="Sao chép code"
                   >
                     {copiedCodeId === sample.id ? (
@@ -141,8 +146,11 @@ export const CodeLabQuizSection: React.FC<CodeLabQuizSectionProps> = ({
                       <Copy className="w-3.5 h-3.5" />
                     )}
                   </button>
-                  <pre className="font-mono text-[11px] text-cyan-100 bg-slate-950 p-3.5 rounded-xl border border-slate-800/80 leading-relaxed overflow-x-auto max-h-[320px]">
-                    {sample.code}
+                  <pre
+                    data-code-surface="dark"
+                    className="font-mono text-[11.5px] p-3.5 rounded-[10px] border leading-relaxed overflow-x-auto max-h-[320px]"
+                  >
+                    <code>{sample.code}</code>
                   </pre>
                 </div>
               </div>
@@ -151,108 +159,107 @@ export const CodeLabQuizSection: React.FC<CodeLabQuizSectionProps> = ({
         </div>
       </div>
 
-      {/* 3. Multi-Question Architectural Quiz Suite */}
+      {/* 4. Multi-Question Architectural Quiz Suite */}
       <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-bold font-display text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <HelpCircle className="w-4 h-4 text-amber-500" />
-            <span>Bộ Câu Hỏi Tình Huống Kiến Trúc Thực Tế</span>
-          </h3>
-          <span className="text-xs font-mono text-slate-500">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <span className="tactile-tile tactile-tile--amber">
+              <HelpCircle className="w-4 h-4" />
+            </span>
+            <h3 className="text-[17px] font-extrabold text-[var(--ink)]">
+              Bộ Câu Hỏi Tình Huống Kiến Trúc Thực Tế
+            </h3>
+          </div>
+          <span className="tactile-tag tactile-tag--mint font-mono text-[11px]">
             {Object.keys(selectedAnswers).length} / {quizzes.length} Hoàn thành
           </span>
         </div>
 
-        <div className="grid grid-cols-1 gap-6">
+        <div className="grid grid-cols-1 gap-5">
           {quizzes.map((quiz, qIdx) => {
             const selectedOptId = selectedAnswers[quiz.id];
             const hasAnswered = !!selectedOptId;
             const chosenOption = quiz.options.find((o) => o.id === selectedOptId);
 
             return (
-              <div
-                key={quiz.id}
-                className="bg-white dark:bg-[#0B101D] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm dark:shadow-xl flex flex-col gap-4"
-              >
-                <div>
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <span className="text-xs font-mono text-cyan-700 dark:text-cyan-400 font-bold">
-                      Question 0{qIdx + 1}:
+              <div key={quiz.id} className="tactile-card p-5 sm:p-6 flex flex-col gap-4">
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <span className="tactile-chapter tactile-chapter--amber">
+                      Câu 0{qIdx + 1}
                     </span>
-                    <h4 className="text-sm sm:text-base font-bold font-display text-slate-900 dark:text-slate-100">
+                    <h4 className="text-[15px] font-extrabold text-[var(--ink)]">
                       {quiz.question}
                     </h4>
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                    <strong className="text-slate-800 dark:text-slate-300">Scenario Context: </strong>
+                  <p className="text-xs text-[var(--ink-2)] leading-[1.64]">
+                    <strong className="text-[var(--ink)]">Bối cảnh: </strong>
                     {quiz.scenarioContext}
                   </p>
                 </div>
 
-                {/* Option Buttons */}
+                {/* Option Buttons with Tactile Keys 1..4 */}
                 <div className="space-y-2">
-                  {quiz.options.map((option) => {
+                  {quiz.options.map((option, optIdx) => {
                     const isChosen = selectedOptId === option.id;
-                    let buttonClass = 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/70 hover:border-slate-300 dark:hover:border-slate-700 text-slate-800 dark:text-slate-200';
+                    let buttonClass =
+                      'border-[var(--line-strong)] bg-[var(--surface-elevated)] hover:border-[var(--stroke)] text-[var(--ink)]';
 
                     if (hasAnswered) {
                       if (option.isCorrect) {
-                        buttonClass = 'border-emerald-500/80 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-100 shadow-sm';
+                        buttonClass =
+                          'border-[var(--green-ink)] bg-[var(--green-tile)] text-[var(--ink)] shadow-[1.5px_2px_0_var(--drop-2)]';
                       } else if (isChosen && !option.isCorrect) {
-                        buttonClass = 'border-rose-500/80 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-100';
+                        buttonClass =
+                          'border-[var(--red-accent)] bg-[var(--red-tint)] text-[var(--red-ink)]';
                       }
                     }
 
                     return (
                       <button
                         key={option.id}
+                        type="button"
                         onClick={() => handleSelectOption(quiz.id, option.id)}
-                        className={`w-full text-left p-3.5 rounded-xl border text-xs leading-relaxed transition-all flex items-start gap-3 ${buttonClass}`}
+                        className={`w-full text-left p-3.5 rounded-[10px] border-[1.3px] text-[13px] leading-[1.55] transition-all flex items-start gap-3 cursor-pointer ${buttonClass}`}
                       >
-                        <div className="mt-0.5">
-                          {hasAnswered && option.isCorrect ? (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                          ) : hasAnswered && isChosen && !option.isCorrect ? (
-                            <XCircle className="w-4 h-4 text-rose-500 shrink-0" />
-                          ) : (
-                            <div
-                              className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
-                                isChosen ? 'border-cyan-500 bg-cyan-500/20' : 'border-slate-300 dark:border-slate-700'
-                              }`}
-                            >
-                              {isChosen && <div className="w-1.5 h-1.5 rounded-full bg-cyan-500" />}
-                            </div>
-                          )}
-                        </div>
-                        <span>{option.text}</span>
+                        <span className="tactile-kbd shrink-0 mt-0.5">{optIdx + 1}</span>
+                        <span className="flex-1 font-medium">{option.text}</span>
+                        {hasAnswered && option.isCorrect && (
+                          <CheckCircle2 className="w-4 h-4 text-[var(--green-ink)] shrink-0 mt-0.5" />
+                        )}
+                        {hasAnswered && isChosen && !option.isCorrect && (
+                          <XCircle className="w-4 h-4 text-[var(--red-accent)] shrink-0 mt-0.5" />
+                        )}
                       </button>
                     );
                   })}
                 </div>
 
-                {/* Explanation feedback */}
+                {/* Explanation Verdict */}
                 {hasAnswered && chosenOption && (
                   <div
-                    className={`p-4 rounded-xl border text-xs leading-relaxed ${
-                      chosenOption.isCorrect
-                        ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800/40 text-emerald-900 dark:text-emerald-200'
-                        : 'bg-rose-50 dark:bg-rose-950/30 border-rose-300 dark:border-rose-800/40 text-rose-900 dark:text-rose-200'
+                    className={`tactile-callout flex-col gap-1.5 text-xs leading-[1.62] ${
+                      chosenOption.isCorrect ? 'tactile-callout--tip' : 'tactile-callout--warn'
                     }`}
                   >
-                    <div className="font-semibold mb-1 flex items-center gap-1.5">
+                    <div className="font-extrabold flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
                       {chosenOption.isCorrect ? (
                         <>
-                          <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                          <span>Architectural Deduction Verified!</span>
+                          <CheckCircle2 className="w-4 h-4 text-[var(--green-ink)]" />
+                          <span className="text-[var(--green-ink)]">
+                            Chuẩn Production · Suy luận chính xác
+                          </span>
                         </>
                       ) : (
                         <>
-                          <XCircle className="w-4 h-4 text-rose-500" />
-                          <span>Not Quite — Let&apos;s Review the Architectural Reality:</span>
+                          <XCircle className="w-4 h-4 text-[var(--red-ink)]" />
+                          <span className="text-[var(--red-ink)]">
+                            Chưa chính xác · Đối chiếu thực tế hệ thống
+                          </span>
                         </>
                       )}
                     </div>
-                    <p>{chosenOption.explanation}</p>
+                    <p className="text-[var(--ink-2)]">{chosenOption.explanation}</p>
                   </div>
                 )}
               </div>

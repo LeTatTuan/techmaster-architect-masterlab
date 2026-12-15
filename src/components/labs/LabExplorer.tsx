@@ -88,10 +88,10 @@ export const LabExplorer: React.FC<LabExplorerProps> = ({ labs }) => {
               <button
                 key={lab.id}
                 onClick={() => handleSelectLab(idx)}
-                className={`p-4 rounded-xl border text-left transition-all flex flex-col justify-between gap-3 ${
+                className={`p-4 text-left transition-all flex flex-col justify-between gap-3 cursor-pointer ${
                   isSelected
-                    ? 'bg-cyan-50/70 dark:bg-cyan-950/25 border-cyan-500 text-slate-900 dark:text-slate-100 shadow-sm ring-1 ring-cyan-500/50'
-                    : 'bg-white dark:bg-[#0B101D] border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700'
+                    ? 'tactile-pop'
+                    : 'tactile-card hover:border-[var(--stroke-2)] text-[var(--ink-2)]'
                 }`}
               >
                 <div>

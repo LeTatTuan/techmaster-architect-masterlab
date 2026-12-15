@@ -28,42 +28,45 @@ export const GlossarySection: React.FC<GlossarySectionProps> = ({ keywords }) =>
   });
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       {/* Header and Filter Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-[#0B101D] p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm dark:shadow-md transition-colors">
-        <div>
-          <h3 className="text-base font-bold font-display text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <BookMarked className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
-            <span>Architectural Jargon Buster & Keyword Dictionary</span>
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Clear mental definitions, wire formats, and critical pitfalls for production systems.
-          </p>
+      <div className="tactile-card bg-[var(--paper-2)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-2.5">
+          <span className="tactile-tile tactile-tile--violet mt-0.5">
+            <BookMarked className="w-4 h-4" />
+          </span>
+          <div>
+            <h2 className="text-[16px] font-extrabold text-[var(--ink)]">
+              Từ Điển Thuật Ngữ &amp; Bản Chất Kỹ Thuật
+            </h2>
+            <p className="text-xs text-[var(--muted)] mt-0.5 leading-[1.6]">
+              Định nghĩa chuẩn, định dạng wire và các bẫy phổ biến trong môi trường production.
+            </p>
+          </div>
         </div>
 
-        {/* Search input */}
+        {/* Local Search input */}
         <div className="relative min-w-[240px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[var(--muted)] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search keywords..."
-            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-cyan-500"
+            placeholder="Lọc thuật ngữ…"
+            className="w-full h-[36px] bg-[var(--surface-elevated)] border-[1.3px] border-[var(--line-input)] rounded-[9px] pl-9 pr-3 text-xs font-medium text-[var(--ink)] placeholder:text-[var(--muted-2)] focus:outline-none focus:border-[var(--stroke-on)]"
           />
         </div>
       </div>
 
-      {/* Category filter tabs */}
+      {/* Category Filter Tabs */}
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
         {categories.map((cat) => (
           <button
             key={cat}
+            type="button"
             onClick={() => setSelectedCategory(cat)}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-              selectedCategory === cat
-                ? 'bg-cyan-500/15 dark:bg-cyan-500/20 text-cyan-800 dark:text-cyan-300 font-semibold border border-cyan-500/30'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 bg-slate-100 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800'
+            className={`px-3 py-1.5 text-xs whitespace-nowrap cursor-pointer ${
+              selectedCategory === cat ? 'tactile-pop' : 'tactile-ghost'
             }`}
           >
             {cat}
@@ -71,50 +74,77 @@ export const GlossarySection: React.FC<GlossarySectionProps> = ({ keywords }) =>
         ))}
       </div>
 
-      {/* Keyword Cards Grid */}
+      {/* Quick Dotted-Leader Index (.cs-kv) */}
+      {filtered.length > 0 && (
+        <div className="tactile-card bg-[var(--paper-2)] p-4">
+          <div className="text-[11px] font-mono uppercase tracking-wider font-extrabold text-[var(--muted)] mb-2.5">
+            Mục lục nhanh ({filtered.length} thuật ngữ)
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1.5">
+            {filtered.map((kw) => (
+              <div key={`idx-${kw.id}`} className="cs-kv__row">
+                <span className="cs-kv__key text-xs">{kw.term}</span>
+                <span className="cs-kv__dots" aria-hidden="true" />
+                <span className="cs-kv__val text-[10.5px]">{kw.category}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Bento Keyword Cards Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {filtered.map((kw) => (
           <div
             key={kw.id}
-            className="bg-white dark:bg-[#0D1220] border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-sm dark:shadow-lg flex flex-col justify-between hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
+            className="tactile-card p-5 flex flex-col justify-between gap-4 hover:border-[var(--stroke-2)] transition-colors"
           >
-            <div>
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <h4 className="text-sm sm:text-base font-bold font-display text-slate-900 dark:text-slate-100">
-                  {kw.term}
-                </h4>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-950 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800">
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[15px] font-extrabold text-[var(--ink)]">
+                  <span className="tactile-term">{kw.term}</span>
+                </h3>
+                <span
+                  className={`tactile-tag font-mono text-[10.5px] ${
+                    kw.category === 'Anti-Pattern'
+                      ? 'tactile-tag--red'
+                      : kw.category === 'Protocol'
+                        ? 'tactile-tag--blue'
+                        : kw.category === 'Pattern'
+                          ? 'tactile-tag--mint'
+                          : 'tactile-tag--violet'
+                  }`}
+                >
                   {kw.category}
                 </span>
               </div>
 
-              <p className="text-xs font-medium text-cyan-700 dark:text-cyan-300/90 mb-3 leading-relaxed">
+              <p className="text-[13px] font-semibold text-[var(--green-ink)] leading-[1.58]">
                 {kw.shortDefinition}
               </p>
 
-              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed mb-4">
+              <p className="text-[12.5px] text-[var(--ink-2)] leading-[1.65]">
                 {kw.deepExplanation}
               </p>
             </div>
 
-            <div className="flex flex-col gap-3 pt-3 border-t border-slate-200 dark:border-slate-800/80">
-              {/* Pitfall */}
-              <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/30 p-2.5 rounded-lg text-xs text-amber-900 dark:text-amber-200/90 flex items-start gap-2">
-                <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                <div>
-                  <strong className="text-amber-800 dark:text-amber-300">Common Pitfall: </strong>
+            <div className="flex flex-col gap-3 pt-3 border-t border-[var(--line)]">
+              <div className="tactile-callout tactile-callout--warn text-xs">
+                <AlertTriangle className="w-3.5 h-3.5 text-[var(--red-ink)] shrink-0 mt-0.5" />
+                <div className="text-[var(--ink-2)] leading-[1.55]">
+                  <strong className="text-[var(--red-ink)]">Bẫy phổ biến: </strong>
                   <span>{kw.commonPitfall}</span>
                 </div>
               </div>
 
-              {/* Code Snippet if exists */}
               {kw.codeSnippet && (
-                <div className="bg-slate-900 dark:bg-slate-950 p-2 rounded-lg border border-slate-800 font-mono text-[11px] text-slate-200 flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 truncate">
-                    <Terminal className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <span className="truncate">{kw.codeSnippet}</span>
-                  </div>
-                </div>
+                <pre
+                  data-code-surface="dark"
+                  className="p-2.5 rounded-[8px] border font-mono text-[11px] flex items-center gap-2 overflow-x-auto"
+                >
+                  <Terminal className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <code>{kw.codeSnippet}</code>
+                </pre>
               )}
             </div>
           </div>

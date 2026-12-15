@@ -394,10 +394,8 @@ export const EvolutionSection: React.FC<EvolutionSectionProps> = ({
                     key={tab.id}
                     type="button"
                     onClick={() => setDecisionFilter(tab.id)}
-                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-mono transition-colors border tabular-nums ${
-                      isActive
-                        ? 'bg-amber-500/15 dark:bg-amber-500/20 text-amber-800 dark:text-amber-200 border-amber-500/40 font-semibold'
-                        : 'bg-white dark:bg-[#0B0F19] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:text-slate-900 dark:hover:text-slate-200'
+                    className={`px-2.5 py-1.5 text-[11px] font-mono tabular-nums cursor-pointer ${
+                      isActive ? 'tactile-pop' : 'tactile-ghost'
                     }`}
                   >
                     {tab.label} ({count})
