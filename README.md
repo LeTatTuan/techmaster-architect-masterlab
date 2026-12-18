@@ -8,7 +8,7 @@
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FLeTatTuan%2Ftechmaster-architect-masterlab&project-name=techmaster-architect-masterlab&repository-name=techmaster-architect-masterlab)
 
-- **Live Demo (Vercel)**: [https://techmaster-architect-masterlab.vercel.app](https://techmaster-architect-masterlab.vercel.app)
+- **Live Demo (Vercel)**: [https://architect-masterlab.vercel.app](https://architect-masterlab.vercel.app)
 - **Repository**: [https://github.com/LeTatTuan/techmaster-architect-masterlab](https://github.com/LeTatTuan/techmaster-architect-masterlab)
 
 **TechMaster Architect MasterLab** là nền tảng học tập, mô phỏng tương tác và trình chiếu kiến trúc hệ thống phân tán (**Distributed Systems & High Concurrency**) dành cho Backend Engineers, Tech Leads và Solution Architects. Thay vì đọc lý thuyết rời rạc, người học được trực tiếp kích hoạt các kịch bản sự cố thực tế (*Dual-Write Crash, DB Pool Exhaustion, Stale Worker GC Pause, Poison Event, Archive Replay, Cache Stampede, Deadline Cascade*) ngay trên trình duyệt.
@@ -146,7 +146,7 @@ npm run preview
 ### Cách 1: Import Từ GitHub (Khuyên Dùng — Tự Động CI/CD)
 1. Bấm nhanh nút **Deploy with Vercel** ở đầu trang hoặc vào [vercel.com/new](https://vercel.com/new).
 2. Chọn **Import Git Repository** → chọn `LeTatTuan/techmaster-architect-masterlab` (nhánh `main`).
-3. Đặt **Project Name** là `techmaster-architect-masterlab` (để khớp URL `https://techmaster-architect-masterlab.vercel.app`).
+3. Đặt **Project Name** là `architect-masterlab` (hoặc cấu hình domain `https://architect-masterlab.vercel.app` trong **Settings → Domains**).
 4. Vercel sẽ tự đọc file **`vercel.json`** trong repo:
    - **Framework Preset**: `Vite`
    - **Install Command**: `npm install` *(chủ động dùng npm thay vì lệch lockfile)*
